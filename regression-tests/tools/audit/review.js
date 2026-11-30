@@ -47,8 +47,8 @@ function inspect() {
   const shut = (e) => { const d = e.closest('details:not([open])'); return !!d && !e.closest('summary'); };
   const vis = (e) => { if (!e.isConnected || shut(e)) return false; const r = e.getBoundingClientRect(); if (r.width < 2 || r.height < 2) return false; const cs = getComputedStyle(e); return cs.visibility !== 'hidden' && cs.display !== 'none' && +cs.opacity > 0.05 && !!seen(e); };
   // a modal dialog open: only what is in it can be used
-  // (a pop-up of a tool bar, .ss-pp, lies over what is under it: only what is in it is looked at)
-  const modal = [...document.querySelectorAll('dialog[open]')].find((d) => d.matches(':modal')) || [...document.querySelectorAll('.ss-pp:not([hidden])')].find(vis);
+  // (a pop-up of a tool bar, .ss-pp, or an open menu, [role=menu], lies over what is under it: only what is in it is looked at)
+  const modal = [...document.querySelectorAll('dialog[open]')].find((d) => d.matches(':modal')) || [...document.querySelectorAll('.ss-pp:not([hidden]), [role=menu]:not([hidden])')].find(vis);
   const label = (e) => { const t = (e.getAttribute('aria-label') || e.getAttribute('title') || e.innerText || e.value || e.placeholder || '').trim().replace(/\s+/g, ' '); return (e.id ? '#' + e.id + ' ' : '') + e.tagName.toLowerCase() + (t ? ' "' + t.slice(0, 40) + '"' : ''); };
   const where = (e) => { const s = []; let n = e; while (n && n !== document.body && s.length < 4) { s.unshift(n.id ? '#' + n.id : n.tagName.toLowerCase() + (n.classList[0] ? '.' + n.classList[0] : '')); if (n.id) break; n = n.parentElement; } return s.join(' > '); };
   const out = { overlap: [], clipped: [], unnamed: [], focus: [], sideways: [], plain: [], dismiss: [], fill: [], table: [], primary: [], codefont: [], idle: [], cutoff: [] };
@@ -448,17 +448,31 @@ if (require.main === module) (async () => {
     }
     await go('workload'); await p.waitForFunction(() => { const d = document.getElementById('iframe-workload').contentDocument; return d && d.getElementById('dropzone'); }, null, { timeout: 20000 });
     await run('Workload start', 'workload');
-    f = await frameOf('workload'); await f.click('#btn-example'); await f.click('#v-detail').catch(() => {}); await run('Workload model', 'workload');
+    // four steps (steps.js): WM.step opens one; the start has its own Load an example
+    f = await frameOf('workload'); const wstep = (n) => f.evaluate((n) => window.WM && WM.step(n), n);
+    if (await f.isVisible('#start-example').catch(() => false)) await f.click('#start-example'); else await f.click('#btn-example');
+    await wstep(1); await f.click('#v-detail').catch(() => {}); await run('Workload model', 'workload');
     await f.click('[data-tt=stress]'); await run('Workload stress', 'workload'); await f.click('[data-shape=steps]'); await run('Workload stress in steps', 'workload'); await f.click('[data-tt=spike]'); await run('Workload spike', 'workload');
     await f.click('#tt-about [data-about="0"]'); await run('Workload notes hidden', 'workload'); await f.click('#tt-about [data-about="1"]'); await f.click('[data-tt=load]');
     // a recording filled in: every transaction of one iteration in a window
     await f.setInputFiles('#in-fill', COL + 'petstore.octoperf.com.har');
     await f.waitForFunction(() => document.querySelector('[data-txlist]'), null, { timeout: 30000 });
-    await f.evaluate(() => openTxList(document.querySelector('[data-txlist]').dataset.txlist)); await run('Workload transactions', 'workload');
+    await wstep(2); await f.evaluate(() => openTxList(document.querySelector('[data-txlist]').dataset.txlist)); await run('Workload transactions', 'workload');
     await f.evaluate(() => { const d = document.getElementById('wm-tx-dlg'); if (d && d.open) d.close(); });
-    // the scripts as a table (chosen, or by itself from 8 scripts), then back to cards
+    await run('Workload scripts, cards', 'workload');
+    // the scripts as a table (chosen, or by itself from 8 scripts), a row's full card in its pop-up, then back to cards
     await f.click('#sview [data-v=table]'); await p.waitForTimeout(300); await run('Workload table', 'workload');
-    await f.click('#sview [data-v=cards]'); await p.waitForTimeout(300);
+    await f.click('#tv tr[data-id] [data-open] >> nth=0'); await p.waitForTimeout(300); await run('Workload script pop-up', 'workload');
+    await f.evaluate(() => document.getElementById('card-dlg').close());
+    // More and its pop-ups
+    await f.click('#btn-more'); await p.waitForTimeout(150); await run('Workload More menu', 'workload');
+    await f.click('#btn-bulk'); await p.waitForTimeout(150); await run('Workload overwrite', 'workload'); await f.click('#b-x');
+    await f.click('#btn-more'); await f.click('#btn-paste'); await p.waitForTimeout(150); await run('Workload paste', 'workload'); await f.click('#p-x');
+    await f.click('#btn-more'); await f.click('#btn-common'); await p.waitForTimeout(150); await run('Workload defaults', 'workload'); await f.click('#common-pop [data-popclose] >> nth=0');
+    await f.click('#btn-more'); await f.click('#btn-notes'); await p.waitForTimeout(150); await run('Workload notes', 'workload'); await f.click('#notes-pop [data-popclose] >> nth=0');
+    await wstep(3); await run('Workload load generators', 'workload');
+    await wstep(4); await run('Workload result', 'workload');
+    await wstep(2); await f.click('#sview [data-v=cards]'); await p.waitForTimeout(300);
     // a script sent from Script Studio (Plan the load), shown as cards and as a table — the way most people arrive
     await go('studio'); await p.waitForFunction(() => { const x = document.getElementById('iframe-studio').contentWindow; return x && x.document.readyState === 'complete' && typeof x.loadFile === 'function'; }, null, { timeout: 20000 });
     { const sf = await frameOf('studio'); await sf.setInputFiles('#dz1 input[type=file]', COL + 'WebTours.har');

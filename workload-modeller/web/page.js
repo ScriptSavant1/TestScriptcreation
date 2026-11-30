@@ -104,11 +104,12 @@ document.addEventListener("click", (e) => {
   const g = state.groups.find((x) => x.id === b.dataset.goto); if (!g) return;
   if ($(".wm-page").classList.contains("in-hidden")) setLayout("");
   foldSection($("#scripts-card"), false);
-  if (tableView()) {
+  if (window.WM) WM.step(2);
+  if (tableView()) {   // the script's pop-up, at the field (every field is there)
     const tr = $(`#tv tr[data-id="${g.id}"]`);
     if (tr && tr.hidden) { $("#find").value = ""; $('#sfilter [data-f="all"]').click(); }
-    const f = $(`#tv tr[data-id="${g.id}"] [data-k="${b.dataset.field}"]`) || $(`#tv tr[data-id="${g.id}"] [data-k="pacing.mode"]`);
-    if (f) { f.scrollIntoView({ block: "center", behavior: "smooth" }); f.focus({ preventScroll: true }); }
+    openCard(g.id, $(`#tv tr[data-id="${g.id}"]`) ? b.dataset.field : null);
+    if (!$(`#card-dlg-b [data-k="${b.dataset.field}"]`)) { const f = $('#card-dlg-b [data-k="pacing.mode"]'); if (f) f.focus(); }
     return;
   }
   const card = $(`.wm-script[data-id="${g.id}"]`);
@@ -140,6 +141,7 @@ const showNeed = () => ` <button class="wm-goto" data-show-need>Show them</butto
 document.addEventListener("click", (e) => {
   if (!e.target.closest("[data-show-need]")) return;
   if ($(".wm-page").classList.contains("in-hidden")) setLayout("");
+  if (window.WM) WM.step(2);
   foldSection($("#scripts-card"), false);
   $("#find").value = ""; $('#sfilter [data-f="need"]').click();
   $("#scripts-bar").scrollIntoView({ block: "start", behavior: "smooth" });
@@ -179,7 +181,6 @@ function applyFilter(full) {
     const match = (!q || g.name.toLowerCase().includes(q)) && (sFilter === "all" || sFilter === s);
     const show = match || (tableView() ? tvOpen === g.id : !g.folded) || (!full && shownIds && shownIds.has(g.id));
     el.hidden = !show; if (show) { shown++; now.add(g.id); }
-    const card = tableView() && $(`#tv tr[data-card-of="${g.id}"]`); if (card) card.hidden = !show;
   });
   shownIds = now;
   $("#no-match").hidden = !(state.groups.length && !shown);

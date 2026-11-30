@@ -6,6 +6,16 @@ All notable changes, newest first. "Not released yet" lists changes in the curre
 
 ### Workload Modeller
 
+#### Four steps, one task each; 15 scripts in one table
+
+- The page works in four steps, as Script Studio: The test · Scripts · Load generators · Result, with Back and Next. Before, everything was on one page about 3,000 px long with the results in a column beside it.
+- The title row shows the plan in one line — Vusers, TPS, load generators, test length and whether something needs input; a click opens Result. It replaces the folded results strip.
+- With no scripts yet the page opens on the start: drop your scripts, Load an example, or Set up the test first.
+- Scripts: one toolbar — Find, the filter, Cards / Table, Add scripts and More. More holds Overwrite all scripts, Paste from Excel, Fill in with Excel, Defaults for every script, What each box means, Add a script by hand and Clear all scripts; each opens its own pop-up.
+- A table row's full card opens in a pop-up (every field, the plan line and its fixes, previous / next) instead of under the row. The table has the whole width of the step.
+- Load generators shows the machines the plan needs beside the pools. Result shows the checks beside the result on a wide screen.
+- Nothing is removed: every field, button and window is on a step; the plan, the LRE settings and the Excel workbook are unchanged (proved action by action against the previous page).
+
 #### The scripts table shows its scripts again; nothing empty under Result
 
 - Table view showed the headings but no script — also after Plan the load from Script Studio or a converter (BUG-181). The test-type cards had been given the table's class name.

@@ -32,6 +32,8 @@ async function walk(b, url, w, h, fx) {
   p.on('pageerror', (e) => errs.push(e.message)); await p.route('**/analytics/track', (r) => r.fulfill({ status: 204 }));
   const is = (k, v) => { out[k] = typeof v === 'string' ? v.replace(/\s+/g, ' ').trim() : v; };
   const ev = (f, a) => p.evaluate(f, a), wait = (ms) => p.waitForTimeout(ms);
+  // the steps of the new page (Script Studio's way): open the step a control is on; the old page has none
+  const step = async (n) => { await ev((n) => { if (window.WM) WM.step(n); }, n); await wait(60); };
   const part = async (name, f) => { try { await f(); } catch (e) { out[name + ': stopped'] = e.message.split('\n')[0].slice(0, 200); } };
   // what the plan gives: the engine's result and what the page shows of it
   const snap = async (k) => {
@@ -39,7 +41,13 @@ async function walk(b, url, w, h, fx) {
     is(k + ': plan', await ev(() => { const r = last; if (!r) return 'none'; return JSON.stringify({ sc: state.scenario, peak: r.peakVusers, dur: Math.round(r.duration), tot: r.totals && { v: r.totals.vusers, tps: +r.totals.tps.toFixed(3), it: r.totals.iters }, groups: (r.groups || []).map((g) => [g.name, g.vusers, g.pacing && +(+g.pacing.mean).toFixed(3), +(g.tps || 0).toFixed(3)]), actions: r.actions, lgs: r.machines && r.machines.length }); }));
     for (const s of ['#summary', '#tiles', '#checks', '#phases', '#lre', '#sum-test', '#sum-result']) is(k + ': ' + s, await ev((s) => { const e = document.querySelector(s); return e ? e.textContent : 'missing'; }, s));
   };
-  const shown = async (k) => is(k + ': fields shown', await ev(() => [...document.querySelectorAll('#inputs-col input, #inputs-col select, #inputs-col button')].filter((x) => x.offsetParent || x.closest('label.ds-btn')).map((x) => x.id || x.dataset.tt || x.dataset.clear || x.textContent.trim().slice(0, 20)).filter(Boolean).join(' ')));
+  // every field shown, over all the steps, in page order (the old page shows them all at once)
+  const shown = async (k) => {
+    const was = await ev(() => (window.WM ? WM.current() : 0)), seen = new Set();
+    for (const n of (await ev(() => !!window.WM)) ? [1, 2, 3] : [0]) { await step(n); (await ev(() => [...document.querySelectorAll('#inputs-col input, #inputs-col select, #inputs-col button')].map((x, i) => (x.offsetParent || x.closest('label.ds-btn') && x.closest('label.ds-btn').offsetParent ? i : -1)).filter((i) => i >= 0))).forEach((i) => seen.add(i)); }
+    await step(was);
+    is(k + ': fields shown', await ev((ids) => { const l = [...document.querySelectorAll('#inputs-col input, #inputs-col select, #inputs-col button')]; return ids.sort((a, b) => a - b).map((i) => l[i]).map((x) => x.id || x.dataset.tt || x.dataset.clear || x.textContent.trim().slice(0, 20)).filter(Boolean).join(' '); }, [...seen]));
+  };
   const excel = async (k) => {
     const [d] = await Promise.all([p.waitForEvent('download', { timeout: 20000 }), p.click('#btn-xlsx')]);
     const wb = new ExcelJS.Workbook(); await wb.xlsx.readFile(await d.path());
@@ -49,12 +57,15 @@ async function walk(b, url, w, h, fx) {
 
   await p.goto(url); await ev(() => { try { localStorage.clear(); } catch (e) { /* none */ } }); await p.reload(); await ev(() => { document.documentElement.classList.add('embedded'); }); await wait(600);
   await part('start', async () => { await snap('start'); await shown('start'); is('test types', await ev(() => [...document.querySelectorAll('[data-tt]')].map((x) => x.dataset.tt + ' ' + x.querySelector('b').textContent).join(' · '))); });
-  await part('example', async () => { await p.click('#btn-example'); await snap('example'); });
+  await part('example', async () => { await step(1); await p.click('#btn-example'); await snap('example'); });
   await part('excel', async () => { await excel('excel'); });
   await part('layout', async () => {
-    await p.click('#btn-hide-res'); is('results hidden', await ev(() => document.querySelector('.wm-page').classList.contains('res-hidden'))); await ev(() => document.getElementById('rail').click());
-    await p.click('#btn-hide-in'); is('inputs hidden', await ev(() => document.querySelector('.wm-page').classList.contains('in-hidden'))); await ev(() => document.getElementById('rail-in').click());
+    // the columns (old page): hidden to a strip; the new page has one step at a time — a listed difference
+    const cols = await p.locator('#btn-hide-res').isVisible(); is('columns that can be hidden', cols);
+    if (cols) { await p.click('#btn-hide-res'); await ev(() => document.getElementById('rail').click()); await p.click('#btn-hide-in'); await ev(() => document.getElementById('rail-in').click()); }
+    await step(4);
     for (const t of ['per', 'lg', 'how', 'setup']) { await p.click('[role=tab][data-tab=' + t + ']'); await wait(80); is('tab ' + t, await ev(() => [...document.querySelectorAll('.wm-pane.on')].map((s) => s.id + ' ' + s.textContent.replace(/\s+/g, ' '))[0] || 'none')); }
+    await step(1);
   });
   for (const tt of ['load', 'soak', 'stress', 'capacity', 'spike']) await part('type ' + tt, async () => { await p.click('[data-tt=' + tt + ']'); await snap(tt); await shown(tt); });
   await part('stress schedules', async () => {
@@ -75,12 +86,13 @@ async function walk(b, url, w, h, fx) {
     await p.click('[data-clear=test]'); await wait(200); await snap('test reset');
     await p.setInputFiles('#in-fill', fx.zips.concat([fx.har])); await p.waitForFunction(() => state.groups.length >= 4, null, { timeout: 30000 }); await wait(800);
     is('fill: scripts', await ev(() => state.groups.map((g) => [g.name, g.protocol, g.txPerIter, g.thinkPerIter, g.requestsPerIter].join('/')).join(' | '))); await snap('filled');
-    await p.click('[data-tt=stress]'); await snap('filled stress');
+    await step(1); await p.click('[data-tt=stress]'); await snap('filled stress');
   });
-  await part('table', async () => { await p.click('#sview [data-v=table]'); await wait(200); is('table rows', await ev(() => document.getElementById('tv') ? document.getElementById('tv').innerText : 'none')); await p.click('#sview [data-v=cards]'); });
+  await part('table', async () => { await step(2); await p.click('#sview [data-v=table]'); await wait(200); is('table rows', await ev(() => document.getElementById('tv') ? document.getElementById('tv').innerText : 'none')); await p.click('#sview [data-v=cards]'); });
   await part('clear', async () => {
+    await step(2); if (await p.locator('#btn-more').count()) await p.click('#btn-more');   // new page: Clear all is in More
     await p.click('[data-clear=scripts]'); await wait(200); await snap('scripts cleared'); is('undo offered', await ev(() => !document.getElementById('toast').hidden));
-    await p.click('#toast-undo'); await wait(200); await snap('undone');
+    await p.click('#toast-undo'); await wait(200); await snap('undone'); await step(2);
     await p.click('#btn-reset-all'); await wait(200); await snap('start over');
   });
   is('page errors', errs.join(' | '));

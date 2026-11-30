@@ -8,14 +8,20 @@ It runs in your browser: scripts, recordings and Excel sheets are read on your P
 
 Open it from the PerfX Studio sidebar: **Plan → Workload Modeller**.
 
+The page works in four steps, as Script Studio: **1 The test · 2 Scripts · 3 Load generators · 4 Result** — one at a
+time, with **Back** and **Next**; a click on a step opens it. The title row shows the plan in one line (Vusers, TPS,
+load generators, test length and whether something needs input — a click opens Result), **Simple / Detailed**,
+**Start over**, **Copy LRE settings** and **Download Excel**. With no scripts yet the page opens on the start: drop your
+scripts (or click to choose them), **Load an example**, or **Set up the test first**.
+
 ## 1. Quick start
 
 1. **The test** — choose the kind of test (Load, Soak, Stress, Capacity, Spike) and how long full load lasts.
-2. **Scripts** — drop your script ZIPs or HAR recordings on the Scripts section. Each script's transactions, think
+2. **Scripts** — drop your script ZIPs or HAR recordings on the start, or use **Add scripts** in step 2. Each script's transactions, think
    time and requests are filled in. From Script Studio or a converter, **Plan the load** brings the script here by itself.
 3. Give each script its **target** (for example 5 TPS) and a **response time** (your SLA will do).
 4. **Load generators** — choose the machine type: the on-premise Windows servers or AWS c6a.4xlarge.
-5. Read the **Result** and the **Checks**, then use the two buttons at the top of the page — **Copy LRE settings** and
+5. Read the **Result** and the **Checks** (step 4), then use the two buttons in the title row — **Copy LRE settings** and
    **Download Excel** (one sheet: what to type into the LRE scenario and what to expect). They stay in view while you
    scroll.
 
@@ -83,7 +89,7 @@ The page works out the plan as you type. A section you have not touched keeps se
   without its START starts where the previous one ended); without bookmarks, its pages; without pages, a new step after
   a pause over 1.5 s. A transaction's response time is the time its requests ran: a quiet gap over 1.5 s is the user
   (reading, typing, pressing the END bookmark) and counts as think time. The bookmark requests are not requests.
-- **Fill from scripts**: script ZIPs (Web HTTP/HTML or DevWeb; one ZIP may hold several scripts) and HAR files. The
+- **Add scripts** (in the toolbar of step 2; on the start, the large drop area): script ZIPs (Web HTTP/HTML or DevWeb; one ZIP may hold several scripts) and HAR files. The
   import note lists what was read and anything to check: transactions that run once at the start (vuser_init /
   load.initialize) or at the end (vuser_end / load.finalize) and are not counted, transactions inside other
   transactions, a script that ignores its think time, think-time or wait calls whose value the reader cannot work out
@@ -111,9 +117,13 @@ The page works out the plan as you type. A section you have not touched keeps se
 
 Many scripts:
 - **Cards / Table**: the table shows one line per script and is edited like a spreadsheet (arrow keys, Enter, paste a
-  block copied from Excel). When the table does not fit beside the results, the results fold to their strip on the right
-  (click it to see them); on a laptop screen the table is compact — headings on two lines, and **Think time at replay**
-  is in each script's full card (the arrow at the start of its row). Nothing has to be scrolled sideways.
+  block copied from Excel). It has the whole width of the step. The arrow at the start of a row opens the script's
+  full card in a pop-up — every field, the plan line and the ways to fix it, previous / next script; it moves by its bar,
+  Esc or a click outside closes it. On a laptop screen the table is compact — headings on two lines, and **Think time at
+  replay** is in the pop-up. Nothing has to be scrolled sideways.
+- **More** (the toolbar's last button) holds **Overwrite all scripts**, **Paste from Excel**, **Fill in with Excel**,
+  **Defaults for every script**, **What each box means**, **Add a script by hand** and **Clear all scripts** — each opens
+  its own pop-up or acts at once.
 - **Find** and the **filter** (Needs input, Not possible, Ready) narrow the list.
 - **Defaults for every script** stay in force: they fill only empty fields, also in scripts added later.
 - **Overwrite all scripts** writes one value into every script shown, once (you can undo it).
@@ -174,7 +184,7 @@ Choose the **machine type** of each pool:
     group), everything to build the scenario in LRE: Vusers, load generators (LG1, LG2 …), pacing, think time, then
     LRE's own fields **Start (ramp-up)**, **Duration (steady state)** and **Stop (ramp-down)**, times in HH:MM:SS as LRE
     asks for them. By group, every group is "Start Group: Immediately" and "Initialize each Vuser just before it runs".
-    With a schedule for all groups together (by test, real-world, goal-oriented) the steps are listed under the table. While columns are cut off, a line offers **hide the inputs** to see them all. The same
+    With a schedule for all groups together (by test, real-world, goal-oriented) the steps are listed under the table. A table wider than its box scrolls sideways in it. The same
     as text, for **Copy LRE settings**, is folded underneath.
   - **Per script** — the calculation results: iteration time, TPS, response-time limit, iterations per phase.
   - **Load generators** — one row per machine: its scripts and their Vusers, how much of the team rule it uses, the

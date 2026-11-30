@@ -348,6 +348,7 @@ function renderScripts() {
   $("#sview").querySelectorAll("[data-v]").forEach((b) => b.setAttribute("aria-pressed", String((b.dataset.v === "table") === tableView())));
   $("#scripts-bar").hidden = !state.groups.length;
   listChrome();
+  if (tvOpen && typeof cardDraw === "function") cardDraw();
 }
 const STRUCT = new Set(["method", "pacing.mode", "thinkMode", "pool", "protocol", "kind"]);
 function setKey(g, k, v) { if (k.startsWith("pacing.")) { g.pacing = g.pacing || {}; g.pacing[k.slice(7)] = v; } else g[k] = v; }
@@ -357,7 +358,8 @@ $("#scripts-list").addEventListener("input", (e) => {
   let v = el.value;
   if (el.type === "number") { v = parseFloat(v); if (!Number.isFinite(v)) v = null; }
   setKey(g, k, v); g.sample = false;
-  if (k === "name") { el.title = v; const b = el.closest("[data-id]").querySelector(".wm-name"); if (b) { b.textContent = v; b.title = v; } }   // a long name: in full on hover
+  if (k === "name") { el.title = v; const b = el.closest("[data-id]").querySelector(".wm-name"); if (b) { b.textContent = v; b.title = v; } }
+  if (k === "name" && tvOpen === g.id) { $("#card-dlg-t").textContent = v; const n = $(`#tv tr[data-id="${g.id}"] [data-k="name"]`); if (n && n !== el) n.value = v; }   // a long name: in full on hover
   // the number of think times matters only with a limit: shown while one is set (no redraw, the focus stays)
   if (k === "thinkPerIter") { const c = el.closest("[data-id]"); c.querySelectorAll("[data-thinkdep]").forEach((x) => { x.disabled = noThink(g); }); const h = c.querySelector("[data-thinkhelp]"); if (h) { h.textContent = thinkHelp(g); h.classList.toggle("wm-gh", !noThink(g)); } }
   if (["thinkPerIter", "thinkFactor", "thinkMinPct", "thinkMaxPct", "thinkLimit"].includes(k)) { const r = el.closest("[data-id]").querySelector("[data-thinkres]"); if (r) r.textContent = thinkResult(g); }
@@ -371,16 +373,21 @@ $("#scripts").addEventListener("click", (e) => {
     foldCard(g, !g.folded, { only: true });
     return;
   }
+  cardAction(e);
+});
+// a card's own buttons — the ways to fix a plan that is not possible, Remove — in Cards view and in the pop-up
+function cardAction(e) {
   const fx = e.target.closest("[data-fix]");
   if (fx) {
     const g = state.groups.find((x) => x.id === fx.closest("[data-id]").dataset.id), sets = JSON.parse(fx.dataset.fix);
     clearWith(`${g.name}: ${Object.entries(sets).map(([k, v]) => (k === "vusers" ? `${v} Vusers` : `pacing ${v} s`)).join(", ")}.`, () => { Object.entries(sets).forEach(([k, v]) => setKey(g, k, v)); g.sample = false; });
-    return;
+    return true;
   }
-  if (!e.target.closest("[data-del]")) return;
+  if (!e.target.closest("[data-del]")) return false;
   const id = e.target.closest("[data-id]").dataset.id, g = state.groups.find((x) => x.id === id);
   clearWith(`Removed “${g.name}”.`, () => { state.groups = state.groups.filter((x) => x.id !== id); });
-});
+  return true;
+}
 $("#btn-add").addEventListener("click", () => {
   state.groups.forEach((g) => { g.folded = true; }); const g = newScript({ pool: state.pools[0].id }); state.groups.push(g); renderScripts(); calc();
   const f = tableView() && $(`#tv tr[data-id="${g.id}"] [data-k="name"]`); if (f) { f.scrollIntoView({ block: "nearest" }); f.focus(); f.select(); }
@@ -394,7 +401,7 @@ const TGT = { tps: ["targetTps", "TPS"], volume: ["volumePerHour", "/ h"], share
 let sview = null; try { sview = localStorage.getItem("wm-sview"); } catch (e) { /* private window */ }
 // before the user chooses: cards for a few scripts, the table from 8
 const tableView = () => (sview || (state.groups.length >= 8 ? "table" : "cards")) === "table";
-let tvOpen = null;   // the script whose full card is open under its row (one at a time)
+let tvOpen = null;   // the script whose full card is open in the pop-up (#card-dlg)
 const sopt = (list, v, short) => list.map(([k, l]) => `<option value="${k}"${k === v ? " selected" : ""} title="${esc(l)}">${esc(short[k] || l)}</option>`).join("");
 function tvNum(g, k, v, unit, label, ph) {
   return `<div class="wm-tu${unit ? "" : " nu"}"><input class="ds-field" type="number" data-k="${k}" value="${v ?? ""}" min="0" step="any" aria-label="${esc(label)} — ${esc(g.name)}"${ph ? ` placeholder="${esc(ph)}"` : ""}>${unit ? `<span>${unit}</span>` : ""}</div>`;
@@ -415,7 +422,7 @@ function tvRow(g) {
   const rtPh = state.common.rtAvg > 0 ? fmt(state.common.rtAvg, 2) + " — common" : "";
   const X = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
   return `<tr data-id="${g.id}"${open ? ' class="is-open"' : ""}>
-    <td class="c-name"><div class="wm-tn"><button class="wm-chev" data-open aria-expanded="${open}" title="All fields of this script" aria-label="All fields of ${esc(g.name)}">${CHEV}</button><span class="wm-dot" id="tv-s-${g.id}" role="img" aria-label="status"></span><input class="ds-field" type="text" data-k="name" value="${esc(g.name)}" aria-label="Script name" title="${esc(g.name)}${g.source ? " · from " + esc(g.source) : ""}"></div></td>
+    <td class="c-name"><div class="wm-tn"><button class="wm-chev wm-open" data-open aria-haspopup="dialog" aria-expanded="${open}" title="All fields of this script" aria-label="All fields of ${esc(g.name)}">${CHEV}</button><span class="wm-dot" id="tv-s-${g.id}" role="img" aria-label="status"></span><input class="ds-field" type="text" data-k="name" value="${esc(g.name)}" aria-label="Script name" title="${esc(g.name)}${g.source ? " · from " + esc(g.source) : ""}"></div></td>
     <td>${tvSel(g, "method", METHODS, m, METHOD_SHORT, "Target type")}</td>
     <td><div class="wm-tc">${target}</div></td>
     <td>${tvNum(g, "txPerIter", g.txPerIter, "", "Transactions per iteration")}</td>
@@ -424,8 +431,7 @@ function tvRow(g) {
     <td><div class="wm-tc">${pace}</div></td>
     <td><div class="wm-tc">${think}</div></td>
     <td class="num" id="tv-v-${g.id}">—</td><td class="num" id="tv-t-${g.id}">—</td>
-    <td><button class="wm-x" data-del aria-label="Remove ${esc(g.name)}" title="Remove">${X}</button></td></tr>`
-    + (open ? `<tr class="wm-tv-card" data-card-of="${g.id}"><td colspan="11"><div class="wm-tv-cardin">${scriptCard(Object.assign({}, g, { folded: false }))}</div></td></tr>` : "");
+    <td><button class="wm-x" data-del aria-label="Remove ${esc(g.name)}" title="Remove">${X}</button></td></tr>`;
 }
 function tvTable() {
   return `<table class="wm-tt"><thead><tr><th class="c-name">Script</th><th>Target type</th><th>Target</th><th title="Transactions per iteration">Transactions / iteration</th>
@@ -460,14 +466,57 @@ const tvRows = () => [...document.querySelectorAll("#tv tr[data-id]")].filter((r
 // a choice that changes the row's boxes: redraw that row only (and its open card), the focus stays on the same field
 function tvRedraw(g, k) {
   const tr = $(`#tv tr[data-id="${g.id}"]`); if (!tr) { renderScripts(); return; }
-  const inCard = !!(document.activeElement && document.activeElement.closest && document.activeElement.closest(".wm-tv-card"));
-  const old = $(`#tv tr[data-card-of="${g.id}"]`); if (old) old.remove();
+  const inCard = !!(document.activeElement && document.activeElement.closest && document.activeElement.closest("#card-dlg"));
   tr.insertAdjacentHTML("afterend", tvRow(g)); tr.remove();
   tvWidth();
+  if (tvOpen === g.id) cardDraw();
   if (!k) return;
-  const scope = $(inCard ? `#tv tr[data-card-of="${g.id}"]` : `#tv tr[data-id="${g.id}"]`);
+  const scope = inCard ? $("#card-dlg-b") : $(`#tv tr[data-id="${g.id}"]`);
   const f = scope && scope.querySelector(`[data-k="${k}"]`); if (f) f.focus();
 }
+/* one script's full card in a pop-up, as Script Studio's request pop-up: moved by its bar, previous / next, Esc or a
+   click outside closes. Inside #scripts-list, so its fields go through the same input handler (setKey + calc). */
+const cardDlg = $("#card-dlg");
+function cardDraw() {
+  const g = state.groups.find((x) => x.id === tvOpen);
+  if (!g || !tableView()) { if (cardDlg.open) cardDlg.close(); return; }
+  $("#card-dlg-b").innerHTML = scriptCard(Object.assign({}, g, { folded: false }));
+  $("#card-dlg-t").textContent = g.name;
+  const rows = tvRows(), at = rows.findIndex((r) => r.dataset.id === g.id);
+  $("#card-dlg-pos").textContent = at >= 0 ? `${at + 1} of ${rows.length}` : "";
+  if (typeof markHelps === "function") markHelps();
+}
+function openCard(id, field) {
+  if (tvOpen && tvOpen !== id) { const tr = $(`#tv tr[data-id="${tvOpen}"]`); if (tr) { tr.classList.remove("is-open"); const b = tr.querySelector("[data-open]"); if (b) b.setAttribute("aria-expanded", "false"); } }
+  tvOpen = id; cardDraw();
+  const tr = $(`#tv tr[data-id="${id}"]`); if (tr) { tr.classList.add("is-open"); const b = tr.querySelector("[data-open]"); if (b) b.setAttribute("aria-expanded", "true"); }
+  if (!cardDlg.open) { cardDlg.style.cssText = ""; cardDlg.showModal(); }
+  calc();
+  const f = (field && $(`#card-dlg-b [data-k="${field}"]`)) || $("#card-dlg-b .wm-script-body .ds-field");
+  if (f) f.focus({ preventScroll: !field }); if (f && field) f.scrollIntoView({ block: "center" });
+}
+cardDlg.addEventListener("close", () => {
+  const id = tvOpen; tvOpen = null; $("#card-dlg-b").innerHTML = "";
+  const tr = id && $(`#tv tr[data-id="${id}"]`);
+  if (tr) { tr.classList.remove("is-open"); const b = tr.querySelector("[data-open]"); if (b) { b.setAttribute("aria-expanded", "false"); b.focus({ preventScroll: true }); } }
+});
+cardDlg.addEventListener("click", (e) => {
+  if (e.target === cardDlg) { const r = cardDlg.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) cardDlg.close(); return; }
+  if (e.target.closest("[data-card-close]")) { cardDlg.close(); return; }
+  const go = e.target.closest("[data-card-go]");
+  if (go) { const rows = tvRows(), at = rows.findIndex((r) => r.dataset.id === tvOpen), n = rows[at + +go.dataset.cardGo]; if (n) openCard(n.dataset.id); return; }
+  if (e.target.closest("[data-del]")) { const id = tvOpen; cardDlg.close(); tvOpen = null; cardAction({ target: $(`#tv tr[data-id="${id}"] [data-del]`) || e.target }); return; }
+  cardAction(e);
+});
+// moved by its bar (a double-click puts it back in the middle)
+cardDlg.addEventListener("pointerdown", (e) => {
+  const h = e.target.closest(".wm-cdlg-h"); if (!h || e.target.closest("button, input, select")) return;
+  const r = cardDlg.getBoundingClientRect(), ox = e.clientX - r.left, oy = e.clientY - r.top;
+  const mv = (ev) => { cardDlg.style.margin = "0"; cardDlg.style.left = Math.max(0, Math.min(innerWidth - r.width, ev.clientX - ox)) + "px"; cardDlg.style.top = Math.max(0, Math.min(innerHeight - 60, ev.clientY - oy)) + "px"; };
+  const up = () => { document.removeEventListener("pointermove", mv); document.removeEventListener("pointerup", up); };
+  document.addEventListener("pointermove", mv); document.addEventListener("pointerup", up);
+});
+cardDlg.addEventListener("dblclick", (e) => { if (e.target.closest(".wm-cdlg-h") && !e.target.closest("button, input")) cardDlg.style.cssText = ""; });
 function setSView(v) {
   sview = v; try { localStorage.setItem("wm-sview", v); } catch (e) { /* private window */ }
   // back to Cards: the results the table folded by itself open again; a new choice of Table may fold them again
@@ -479,20 +528,12 @@ $("#sview").addEventListener("click", (e) => { const b = e.target.closest("[data
 $("#tv").addEventListener("click", (e) => {
   const tr = e.target.closest("tr[data-id]"); if (!tr) return;
   const g = state.groups.find((x) => x.id === tr.dataset.id);
-  if (e.target.closest("[data-open]")) {
-    const was = tvOpen; tvOpen = was === g.id ? null : g.id;
-    const wg = was && was !== g.id && state.groups.find((x) => x.id === was); if (wg) tvRedraw(wg);
-    tvRedraw(g); calc();
-    const card = $(`#tv tr[data-card-of="${g.id}"]`);
-    if (card) { card.scrollIntoView({ block: "nearest" }); const f = card.querySelector(".wm-script-body .ds-field"); if (f) f.focus({ preventScroll: true }); }
-    else { const b = $(`#tv tr[data-id="${g.id}"] [data-open]`); if (b) b.focus(); }
-    return;
-  }
+  if (e.target.closest("[data-open]")) { openCard(g.id); return; }
   if (e.target.closest("[data-del]")) clearWith(`Removed “${g.name}”.`, () => { state.groups = state.groups.filter((x) => x.id !== g.id); });
 });
 // ↑ / ↓ and Enter (Shift+Enter up) move to the same column in the next row shown — number boxes do not step their value
 $("#tv").addEventListener("keydown", (e) => {
-  const el = e.target; if (!el.matches || !el.matches("input[data-k], select[data-k]") || el.closest(".wm-tv-card") || e.altKey || e.ctrlKey || e.metaKey) return;
+  const el = e.target; if (!el.matches || !el.matches("input[data-k], select[data-k]") || e.altKey || e.ctrlKey || e.metaKey) return;
   const sel = el.tagName === "SELECT";
   const dir = e.key === "Enter" ? (e.shiftKey ? -1 : 1) : !sel && e.key === "ArrowDown" ? 1 : !sel && e.key === "ArrowUp" ? -1 : 0;
   if (!dir) return;
@@ -516,7 +557,7 @@ const tvChoice = (sel, s) => {
   return hit ? hit.value : null;
 };
 $("#tv").addEventListener("paste", (e) => {
-  const el = e.target; if (!el.matches || !el.matches("input[data-k]") || el.closest(".wm-tv-card")) return;
+  const el = e.target; if (!el.matches || !el.matches("input[data-k]")) return;
   const text = ((e.clipboardData || window.clipboardData).getData("text") || "").replace(/\r/g, "").replace(/\n+$/, "");
   const lines = text.split("\n");
   if (lines.length < 2 && !lines[0].includes("\t")) return;   // one value: the box takes it as usual
