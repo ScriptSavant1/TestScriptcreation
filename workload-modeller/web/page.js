@@ -418,12 +418,12 @@ async function fill(files) {
   });
   const xlLines = xlRes.map((x) => applySheet(x));
   const dupes = scripts.length - seen.size;
-  const shown = lines.filter(Boolean);
+  const shown = lines.filter(Boolean), nWarn = scripts.reduce((n, s) => n + (s.warnings ? s.warnings.length : 0), 0);
   const notRead = skipped.length ? `<div class="wm-skip"><b>${skipped.length} file${skipped.length === 1 ? " was" : "s were"} not read:</b><ul>${skipped.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>` : "";
   note.className = "ds-note wm-import " + (scripts.length || xlRes.length ? "ok" : "warn");
   note.innerHTML = `<div style="flex:1">${xlLines.join("")}${seen.size || !xlRes.length ? `<b>${seen.size ? `${seen.size} script${seen.size === 1 ? "" : "s"} filled in` : "No script found"} from ${all} file${all === 1 ? "" : "s"}.</b>` : ""}
     ${seen.size ? (tableView() ? " Next: enter each script's target in the Target column — or paste a column of numbers from Excel into it." : " Next: give each script its target — open its card and enter the TPS, transactions per hour or Vusers it must reach.") : ""}${dupes ? ` (${dupes} script${dupes === 1 ? " was" : "s were"} in more than one file — the last one was used.)` : ""}
-    ${!shown.length ? "" : shown.length > 8 ? `${warnSummary(scripts)}<details class="wm-more"><summary>All ${shown.length} scripts read</summary><ul>${shown.join("")}</ul></details>` : `<ul>${shown.join("")}</ul>`}${notRead}${seen.size ? `<span class="wm-muted">Loops are counted once: if a script repeats steps, correct its transaction count.</span>` : ""}</div>
+    ${!shown.length ? "" : (shown.length > 8 ? warnSummary(scripts) : "") + `<details class="wm-more"><summary>${shown.length > 8 ? `All ${shown.length} scripts read` : shown.length === 1 ? "The script read" : `The ${shown.length} scripts read`}${nWarn ? ` — ${nWarn} note${nWarn === 1 ? "" : "s"} to read` : ""}</summary><ul>${shown.join("")}</ul>${seen.size ? `<span class="wm-muted">Loops are counted once: if a script repeats steps, correct its transaction count.</span>` : ""}</details>`}${notRead}</div>
     <button class="wm-x" id="import-close" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>`;
   foldSection($("#scripts-card"), false);
   $("#dropzone").classList.toggle("compact", state.groups.length > 0);

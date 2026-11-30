@@ -212,7 +212,9 @@
   function hideTip() { clearTimeout(tipTimer); tip.classList.remove("show"); }
   $$(".sb .sb-item").forEach((el) => {
     el.addEventListener("mouseenter", () => showTip(el)); el.addEventListener("mouseleave", hideTip);
-    el.addEventListener("focus", () => showTip(el)); el.addEventListener("blur", hideTip);
+    // keyboard focus only: a clicked item keeps the focus, and its tooltip stayed over the page (a file dropped next)
+    el.addEventListener("focus", () => { if (el.matches(":focus-visible")) showTip(el); }); el.addEventListener("blur", hideTip);
+    el.addEventListener("click", hideTip);
   });
 
   // ── top bar ──

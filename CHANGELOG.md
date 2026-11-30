@@ -15,6 +15,9 @@ All notable changes, newest first. "Not released yet" lists changes in the curre
 - A table row's full card opens in a pop-up (every field, the plan line and its fixes, previous / next) instead of under the row. The table has the whole width of the step.
 - Load generators shows the machines the plan needs beside the pools. Result, Checks and Details are full width, one under the other; the tiles in even rows.
 - The test: About this test across the full width under the test types, the fields under it.
+- Result: the chart, its phase bar and legend in one box, so the phases stay under the time axis at any width; on a wide screen the phase table beside the chart.
+- Scripts: the import note is one line, the scripts read (and their notes) one click away; with room to spare the name and target boxes are wider (no sideways scroll from 1280 to 3840 wide).
+- Load generators: the explanation folded under one line; a pool's three groups side by side on a wide screen.
 - Folding: where a step has more than one section (Result, Checks, Details; The test and Fine tuning in Detailed) each can be folded to its one-line summary, remembered as before. A section alone on its step (Scripts, Load generators, The test in Simple) has nothing to fold. The columns to hide are gone with the columns.
 - Nothing is removed: every field, button and window is on a step; the plan, the LRE settings and the Excel workbook are unchanged (proved action by action against the previous page).
 
@@ -470,6 +473,10 @@ All notable changes, newest first. "Not released yet" lists changes in the curre
 - The Correlation Advisor is shown whenever a recording is loaded, also when it found nothing, so Paste & Detect, Add Manual and the Request Inspector are always at hand (BUG-140).
 
 ### Portal
+
+#### The menu's tooltip no longer stays over the page
+
+- With the menu folded, a clicked item kept its tooltip (it opened on focus, and the focus stays on a clicked item) — after dropping a file the label stayed over the page. It now opens on hover or keyboard focus only and closes on a click.
 
 #### Clear is now Start over
 

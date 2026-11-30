@@ -573,5 +573,22 @@ dialog.wm-cdlg::backdrop { background: rgba(10, 8, 25, .5); }
   .ds-card[data-fold="lg"] > .ds-card-body > #lg-need { grid-column: 2; grid-row: 1 / span 20; margin-top: 0; }
 }
 
-body.wm-step-4 .wm-chart { max-height: 320px; }
+/* the chart, its phase bar and legend share one box no wider than the chart can be (300 px high), so the bar's phases
+   stay under the chart's time axis; on a wide screen the phase table sits beside it */
+.wm-chartbox { max-width: 1010px; }
+@media (min-width: 1400px) {
+  body.wm-step-4 .wm-chartrow { display: grid; grid-template-columns: minmax(0, 1010px) minmax(320px, 1fr); gap: 24px; align-items: center; }
+  body.wm-step-4 .wm-chartrow > .wm-phases { margin-top: 14px; }
+}
+/* the scripts table with room to spare: the name and the target boxes wider (the unit never on the number) */
+@container wmtv (min-width: 1461px) {   /* the compact table (≤ 1460) keeps its own widths */
+  .wm-tt th.c-name { width: 22%; }
+  .wm-tt tr[data-id] .wm-tn .ds-field { width: auto; flex: 1; min-width: 170px; }
+  .wm-tt tr[data-id] .wm-tu .ds-field { width: 86px; padding-right: 36px; }
+  .wm-tt tr[data-id] .wm-tu.nu .ds-field { width: 64px; padding-right: 8px; }
+}
+/* Load generators: the explanation folded under one line; a pool's three groups side by side on a wide screen */
+.wm-lghelp { margin-bottom: 12px; }
+.wm-lghelp > .wm-help { margin: 8px 0 0; }
+@media (min-width: 1300px) { body.wm-stepped #pools .wm-script-body { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 22px; align-items: start; } }
 @media (min-width: 1400px) { body.wm-step-4 .wm-tiles { grid-template-columns: repeat(6, minmax(0, 1fr)); } }   /* the result full width: tiles in even rows (6 + 5), not 10 + 1 */

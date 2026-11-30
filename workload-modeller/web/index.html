@@ -203,7 +203,7 @@
         <button class="ds-btn ds-btn-sm ds-btn-ghost" data-clear="lg" title="Back to one pool and the starting protocol assumptions"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>Reset</button>
         <button class="ds-btn ds-btn-sm" id="btn-pool" title="Add another group of machines, for example AWS next to the on-premise servers">Add a pool</button></div>
       <div class="ds-card-body">
-        <p class="wm-help">The machines that run the Vusers (load generators). Choose the machine type — the on-premise Windows servers or AWS c6a.4xlarge (Linux or Windows); “Another machine” is for a project with its own load generators. Add a pool when a test uses two kinds, for example on-premise and AWS. Vusers per machine is the smallest of the team rule (web pages / API calls, read from each script), the machine’s CPU and its memory; a figure from a past run is better if you have one.</p>
+        <details class="wm-more wm-lghelp"><summary>The machines that run the Vusers (load generators) — more about them</summary><p class="wm-help">Choose the machine type — the on-premise Windows servers or AWS c6a.4xlarge (Linux or Windows); “Another machine” is for a project with its own load generators. Add a pool when a test uses two kinds, for example on-premise and AWS. Vusers per machine is the smallest of the team rule (web pages / API calls, read from each script), the machine’s CPU and its memory; a figure from a past run is better if you have one.</p></details>
         <p class="wm-sub" style="margin-bottom:6px">How the Vusers go onto the machines</p>
         <div class="wm-seg" id="lg-fill" role="group" aria-label="How the Vusers go onto the machines"></div>
         <div id="pools"></div>
@@ -257,10 +257,11 @@
         <div class="ds-note wm-summary" id="summary"></div>
         <div class="wm-tiles" id="tiles"></div>
         <details class="wm-more wm-notes" id="res-notes" open></details>
+        <div class="wm-chartrow"><div class="wm-chartbox">
         <svg class="wm-chart" id="chart" viewBox="0 0 640 190" role="img" aria-label="Vusers and expected TPS over the test"></svg>
         <div class="wm-phbar" id="phbar" aria-hidden="true"></div>
-        <div class="wm-legend"><span><i style="background:var(--c-work)"></i>Vusers</span><span><i style="background:repeating-linear-gradient(90deg,var(--ds-ok) 0 6px,transparent 6px 9px)"></i>Expected TPS (right axis)</span><span id="lg-phase"></span></div>
-        <table class="wm-phases" id="phases"></table>
+        <div class="wm-legend"><span><i style="background:var(--c-work)"></i>Vusers</span><span><i style="background:repeating-linear-gradient(90deg,var(--ds-ok) 0 6px,transparent 6px 9px)"></i>Expected TPS (right axis)</span><span id="lg-phase"></span></div></div>
+        <table class="wm-phases" id="phases"></table></div>
       </div>
     </section>
     <section class="ds-card" aria-labelledby="hc" data-fold="checks">
