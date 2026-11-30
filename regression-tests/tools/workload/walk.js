@@ -119,6 +119,24 @@ const plan = (p) => p.evaluate(() => ({ peak: last.peakVusers, vusers: last.tota
   ok('… the plan in one line in the title row, with the step counts', /Vusers/.test(await p.locator('#wm-sum').innerText()) && (await p.locator('#st-n2').innerText()) === '3');
   await p.click('#wm-sum'); await p.waitForTimeout(100);
   ok('a click on the plan opens Result: the result, checks and details, no inputs', (await p.evaluate(() => WM.current())) === 4 && await vis(p, '#tiles') && await vis(p, '#checks') && !(await vis(p, '#scripts-card')));
+  // fold buttons where a step has more than one section; none where a section is alone
+  const chev = (k) => p.locator('[data-fold="' + k + '"] > .ds-card-head > .wm-chev').isVisible();
+  ok('Result: Result, Checks and Details can each be folded', await chev('result') && await chev('checks') && await chev('details'));
+  await p.click('[data-fold="details"] > .ds-card-head > .wm-chev'); await p.waitForTimeout(100);
+  ok('… Details folded: its body hidden, its header stays', await p.evaluate(() => document.querySelector('[data-fold="details"]').classList.contains('is-folded')) && !(await vis(p, '#setup')) && await vis(p, '[data-fold="details"] h2'));
+  await p.click('[data-fold="result"] > .ds-card-head h2'); await p.waitForTimeout(100);
+  ok('… Result folded by its title: the figures stay in its one line', /Vusers/.test(await p.locator('#sum-result').innerText()) && await vis(p, '#sum-result') && !(await vis(p, '#tiles')));
+  await p.reload(); await p.waitForTimeout(500); await step(p, 0); await p.click('#start-example'); await p.waitForTimeout(200); await step(p, 4);
+  ok('… remembered after a reload', await p.evaluate(() => ['result', 'details'].every((k) => document.querySelector('[data-fold="' + k + '"]').classList.contains('is-folded')) && !document.querySelector('[data-fold="checks"]').classList.contains('is-folded')));
+  await p.click('[data-fold="result"] > .ds-card-head > .wm-chev'); await p.click('[data-fold="details"] > .ds-card-head > .wm-chev'); await p.waitForTimeout(100);
+  ok('… and opened again', await vis(p, '#tiles') && await vis(p, '#setup'));
+  await step(p, 1); ok('The test in Simple: alone on its step, no fold button', !(await chev('test')));
+  await p.click('#v-detail'); await p.waitForTimeout(100);
+  ok('The test in Detailed: The test and Fine tuning can each be folded', await chev('test') && await chev('tune'));
+  await p.click('[data-fold="tune"] > .ds-card-head > .wm-chev'); await p.waitForTimeout(100); ok('… Fine tuning folded', !(await vis(p, '#sc-headroom')));
+  await p.click('[data-fold="tune"] > .ds-card-head > .wm-chev'); await p.click('#v-simple'); await p.waitForTimeout(100);
+  await step(p, 2); ok('Scripts and Load generators: alone on their step, no fold button', !(await chev('scripts')) && (await step(p, 3), !(await chev('lg'))));
+  await step(p, 4);
   await p.click('#st-back'); ok('Back: Load generators, the machines this plan needs beside the pools', (await p.evaluate(() => WM.current())) === 3 && await vis(p, '#pools') && /LG1/.test(await p.locator('#lg-need').innerText()));
   await p.click('#st-next'); ok('Next: Result again', (await p.evaluate(() => WM.current())) === 4);
   await step(p, 2);
@@ -158,10 +176,11 @@ const plan = (p) => p.evaluate(() => ({ peak: last.peakVusers, vusers: last.tota
       const bad = [];
       for (const n of [1, 2, 3, 4]) {
         await step(q, n); await q.waitForTimeout(150);
-        const s = await q.evaluate(() => { const v = (sel) => [...document.querySelectorAll(sel)].filter((e) => e.offsetParent); return { cards: v('[data-fold]').map((e) => e.dataset.fold).filter((k) => k !== 'tune'), folded: v('[data-fold].is-folded').length, chrome: v('.wm-colbar, .wm-rail, [data-all]').length, cls: document.querySelector('.wm-page').className, side: document.documentElement.scrollWidth - innerWidth }; });
-        if (s.cards.join() !== OWN[n].join() || s.folded || s.chrome || s.cls !== 'wm-page' || s.side > 0) bad.push({ step: n, ...s });
+        const s = await q.evaluate(() => { const v = (sel) => [...document.querySelectorAll(sel)].filter((e) => e.offsetParent); return { cards: v('[data-fold]').map((e) => e.dataset.fold).filter((k) => k !== 'tune'), folded: v('[data-fold="test"].is-folded, [data-fold="scripts"].is-folded, [data-fold="lg"].is-folded').length, rfold: v('#results-col > [data-fold].is-folded').length, chrome: v('.wm-colbar, .wm-rail, [data-all]').length, cls: document.querySelector('.wm-page').className, side: document.documentElement.scrollWidth - innerWidth }; });
+        const rWant = n === 4 && name === 'sections folded' ? 3 : 0;   // Result, Checks, Details keep the fold the user left
+        if (s.cards.join() !== OWN[n].join() || s.folded || s.rfold !== rWant || s.chrome || s.cls !== 'wm-page' || s.side > 0) bad.push({ step: n, ...s });
       }
-      ok('remembered ' + name + ': opens on The test after the upload, every step shows only its own sections, nothing folded, no column bar', first === 1 && !bad.length, { first, bad });
+      ok('remembered ' + name + ': opens on The test after the upload, every step shows only its own sections, a section alone on its step never folded, no column bar', first === 1 && !bad.length, { first, bad });
       ok('remembered ' + name + ': no "results folded" message', !/folded to the strip/.test(await q.evaluate(() => document.body.innerText)));
       ok('remembered ' + name + ': no page errors', !q.errs.length, q.errs);
       await q.close();

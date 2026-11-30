@@ -442,10 +442,11 @@ body.wm-stepped .wm-page, body.wm-stepped .wm-page.res-hidden, body.wm-stepped .
 /* the columns' folded state (wm-layout, or folded by the table before) has no place in steps: steps.js never lets it in */
 body.wm-stepped .wm-sticky { position: static; max-height: none; overflow: visible; padding-right: 0; }
 body.wm-stepped .wm-colbar, body.wm-stepped .wm-rail, body.wm-stepped .wm-page.res-hidden #rail, body.wm-stepped .wm-page.in-hidden #rail-in { display: none; }
-body.wm-stepped .ds-card[data-fold] > .ds-card-head > .wm-chev { display: none; }
-body.wm-stepped .ds-card[data-fold] > .ds-card-head h2 { pointer-events: none; cursor: default; }
+/* a section alone on its step has nothing to fold; The test (with Fine tuning in Detailed) and Result (Result, Checks,
+   Details) keep their fold buttons, remembered as before */
+body.wm-stepped .ds-card:is([data-fold="scripts"], [data-fold="lg"]) > .ds-card-head > .wm-chev, body.wm-stepped.simple .ds-card[data-fold="test"] > .ds-card-head > .wm-chev { display: none; }
+body.wm-stepped .ds-card:is([data-fold="scripts"], [data-fold="lg"]) > .ds-card-head h2, body.wm-stepped.simple .ds-card[data-fold="test"] > .ds-card-head h2 { pointer-events: none; cursor: default; }
 body.wm-stepped .ds-card[data-fold] > .ds-card-head .wm-n { display: none; }
-body.wm-stepped .wm-fold-sum { display: none !important; }
 body.wm-stepped #tv-wide-or, body.wm-stepped #setup-more { display: none !important; }
 body.wm-stepped .wm-dropzone.compact { display: none; }
 body.wm-stepped:not(.wm-step-0) .wm-band { display: none; }
@@ -511,15 +512,6 @@ body.wm-stepped .wm-wrap { padding-top: 16px; }
 .wm-start-alt { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 12px; padding: 20px 22px; border: 1px solid var(--ds-border-2); border-radius: 18px; background: var(--ds-surface); }
 .wm-start-alt p { margin: 0; font-size: var(--ds-fs-sm); color: var(--ds-text-2); }
 
-/* step 1: About this test beside the fields on a wide screen */
-@media (min-width: 1500px) {
-  .ds-card[data-fold="test"] > .ds-card-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 420px); column-gap: 18px; align-items: start; }
-  .ds-card[data-fold="test"] > .ds-card-body > :not(#tt-about):not(.wm-grid) { grid-column: 1 / -1; }
-  .ds-card[data-fold="test"] > .ds-card-body > .wm-grid { grid-column: 1; grid-row: 3; }
-  .ds-card[data-fold="test"] > .ds-card-body > #tt-about { grid-column: 2; grid-row: 3; }
-  #tt-about .wm-about { margin: 0; }
-  #tt-about .wm-about-b, #tt-about .wm-about-facts { grid-template-columns: minmax(0, 1fr); }
-}
 
 /* step 2: the toolbar and its More menu */
 #scripts-bar .wm-grow { flex: 1; }
@@ -581,11 +573,5 @@ dialog.wm-cdlg::backdrop { background: rgba(10, 8, 25, .5); }
   .ds-card[data-fold="lg"] > .ds-card-body > #lg-need { grid-column: 2; grid-row: 1 / span 20; margin-top: 0; }
 }
 
-/* step 4: the result and the checks side by side on a wide screen, the details under them */
-@media (min-width: 1500px) {
-  body.wm-step-4 #results-col { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(320px, 1fr); gap: var(--ds-gap); align-items: start; }
-  body.wm-step-4 #results-col > [data-fold="result"] { grid-column: 1; grid-row: 1; }
-  body.wm-step-4 #results-col > [data-fold="checks"] { grid-column: 2; grid-row: 1; }
-  body.wm-step-4 #results-col > [data-fold="details"] { grid-column: 1 / -1; }
-}
 body.wm-step-4 .wm-chart { max-height: 320px; }
+@media (min-width: 1400px) { body.wm-step-4 .wm-tiles { grid-template-columns: repeat(6, minmax(0, 1fr)); } }   /* the result full width: tiles in even rows (6 + 5), not 10 + 1 */

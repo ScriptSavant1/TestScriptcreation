@@ -120,7 +120,8 @@
   // the columns' folded state (remembered, or set by old code) never applies in steps
   body.classList.add("wm-stepped");
   if (typeof setLayout === "function") { const setLayout0 = setLayout; let inside = false; setLayout = (mode, focusEl) => { if (inside) return; inside = true; try { setLayout0("", focusEl, false); } finally { inside = false; } }; setLayout(""); }
-  document.querySelectorAll("[data-fold]").forEach((sec) => { if (sec.classList.contains("is-folded")) foldSection(sec, false); });
+  // a section alone on its step is never folded (Result, Checks, Details and Fine tuning keep the fold the user left)
+  document.querySelectorAll('[data-fold="test"], [data-fold="scripts"], [data-fold="lg"]').forEach((sec) => { if (sec.classList.contains("is-folded")) foldSection(sec, false); });
 
   // the step bar sits under the title row, whatever its height (it wraps on a narrow window)
   const top = $(".wm-top"), topH = () => document.documentElement.style.setProperty("--wm-top-h", Math.round(top.getBoundingClientRect().height) + "px");

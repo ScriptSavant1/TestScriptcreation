@@ -13,7 +13,8 @@ time, with **Back** and **Next**; a click on a step opens it. The title row show
 load generators, test length and whether something needs input — a click opens Result), **Simple / Detailed**,
 **Start over**, **Copy LRE settings** and **Download Excel**. With no scripts yet the page opens on the start: drop your
 scripts (or click to choose them), **Load an example**, or **Set up the test first**. Scripts added there open
-**The test** first; **Next** goes on to Scripts.
+**The test** first; **Next** goes on to Scripts. Where a step has more than one section (Result, Checks and Details; The
+test and Fine tuning in Detailed) each folds to a one-line summary — its title or the arrow — remembered for the next visit.
 
 ## 1. Quick start
 

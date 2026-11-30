@@ -6,7 +6,7 @@ Every bug found in PerfX Studio, newest first. Open bugs are at the top; fixed b
 
 | Bug | Severity | Description |
 |-----|----------|-------------|
-| — | — | No open bugs. |
+| BUG-188 | Low | **Results Analyser: a tab clicked while a run is still being read throws** ("Cannot read properties of null (reading 'transactions' / 'errors' / 'lifecycle' / 'insights')" in app.js). Seen once in the design review at 1366 light (the tabs were clicked before the example run had finished loading). Nothing shown to the user breaks after the run loads; the tab code should wait for the model or ignore the click until it exists. Not yet fixed. |
 
 ## Known limitations
 

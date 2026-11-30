@@ -13,7 +13,9 @@ All notable changes, newest first. "Not released yet" lists changes in the curre
 - With no scripts yet the page opens on the start: drop your scripts, Load an example, or Set up the test first. Scripts added there open The test first, then Next: Scripts.
 - Scripts: one toolbar — Find, the filter, Cards / Table, Add scripts and More. More holds Overwrite all scripts, Paste from Excel, Fill in with Excel, Defaults for every script, What each box means, Add a script by hand and Clear all scripts; each opens its own pop-up.
 - A table row's full card opens in a pop-up (every field, the plan line and its fixes, previous / next) instead of under the row. The table has the whole width of the step.
-- Load generators shows the machines the plan needs beside the pools. Result shows the checks beside the result on a wide screen.
+- Load generators shows the machines the plan needs beside the pools. Result, Checks and Details are full width, one under the other; the tiles in even rows.
+- The test: About this test across the full width under the test types, the fields under it.
+- Folding: where a step has more than one section (Result, Checks, Details; The test and Fine tuning in Detailed) each can be folded to its one-line summary, remembered as before. A section alone on its step (Scripts, Load generators, The test in Simple) has nothing to fold. The columns to hide are gone with the columns.
 - Nothing is removed: every field, button and window is on a step; the plan, the LRE settings and the Excel workbook are unchanged (proved action by action against the previous page).
 
 #### The scripts table shows its scripts again; nothing empty under Result
