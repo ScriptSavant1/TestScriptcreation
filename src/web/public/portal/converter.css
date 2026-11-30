@@ -40,7 +40,6 @@ body.has-shell #portal-converter { position: fixed; inset: var(--tb-h) 0 0 var(-
 .cx-filecard { display: flex; flex-direction: column; justify-content: center; padding: 6px 0; border-radius: 18px; }
 .cx-filecard .cx-in { grid-row: auto; padding: 18px clamp(16px, 2.4cqw, 34px); gap: clamp(10px, 1.8vh, 20px); }
 .cx-what { padding: 22px 24px; border-radius: 18px; }
-.cx-links { display: flex; justify-content: center; gap: 24px; }
 @container cx (max-width: 980px) { #portal-converter .ds-start-cards { grid-template-columns: minmax(0, 1fr); } }
 .cx-in { grid-row: 2; width: 100%; padding: 20px clamp(16px, 4cqw, 72px); display: grid; gap: clamp(12px, 2.3vh, 26px); justify-items: center; text-align: center; }
 #portal-converter .cx-in h2 { font-size: clamp(20px, 1.7cqw, 28px); line-height: 1.2; font-weight: 700; letter-spacing: -.02em; } #portal-converter .cx-in > p { color: var(--ds-text-2); font-size: var(--ds-fs-md); margin-top: -8px; } #portal-converter .cx-in > .cx-muted { font-size: var(--ds-fs-sm); margin: 0; }

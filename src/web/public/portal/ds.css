@@ -278,12 +278,12 @@ html[data-theme="light"] .ds-hand { color: #1a4fbf; }
 .ds-start { display: flex; flex-direction: column; justify-content: center; gap: 16px; width: 100%; max-width: max(1480px, 80%); margin: auto; }
 .ds-start-cards { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 18px; align-items: stretch; }
 @media (max-width: 900px) { .ds-start-cards { grid-template-columns: minmax(0, 1fr); } }
-.ds-what { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.ds-what { display: flex; flex-direction: column; justify-content: center; gap: 10px; min-width: 0; }
 .ds-what-h { margin: 0; font-size: var(--ds-fs-md); font-weight: 700; }
 .ds-what-lead { margin: 0; font-size: var(--ds-fs-sm); line-height: 1.55; color: var(--ds-text); }
 .ds-steps-line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0; padding: 0; list-style: none; font-size: var(--ds-fs-xs); font-weight: 600; color: var(--ds-text-2); }
 .ds-steps-line li { display: inline-flex; align-items: center; gap: 8px; }
 .ds-steps-line li > span { padding: 4px 10px; border-radius: 99px; background: var(--ds-surface-2); border: 1px solid var(--ds-border); }
-.ds-steps-line li + li::before { content: "→"; color: var(--ds-text-3); }
+.ds-steps-line li:not(:last-child)::after { content: "→"; color: var(--ds-text-3); }
 .ds-what-sep { width: 100%; margin: 4px 0; border: 0; border-top: 1px solid var(--ds-border); }
 .ds-what ul { margin: 0; padding-left: 18px; display: grid; gap: 5px; font-size: var(--ds-fs-sm); }

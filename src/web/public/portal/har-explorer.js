@@ -650,6 +650,8 @@
   function syncFindSheet() {
     var d = $("#hx-det"), on = !!M && M.view === "find";
     d.classList.toggle("hx-find-sheet", on); if (findScrim) findScrim.hidden = !on;
+    // one main button in sight: while Find a value is open its own Add to Script Studio is the main one
+    var sb = $("#hx-studio"); if (sb) sb.classList.toggle("ds-btn-primary", !on);
     var h = d.querySelector(".hx-fh");
     if (on && h && !h.querySelector("#hx-find-close")) h.insertAdjacentHTML("beforeend", '<button type="button" class="ds-btn ds-btn-sm ds-btn-ghost hx-find-close" id="hx-find-close" title="Close (Esc)" aria-label="Close Find a value"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>');
   }

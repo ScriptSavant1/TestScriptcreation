@@ -434,6 +434,7 @@ if (require.main === module) (async () => {
     // heavy: the group rows (transaction headers, "n left out" lines) must not outweigh the requests — at most half of the
     // list's height (a transaction of one request has a header about the size of its row: half is the floor, not a third), and a header with a filled band counts as heavy (owner's friend: "it feels so heavy", 2026-11-27)
     {
+      await p.mouse.move(1, 1); await p.waitForTimeout(150);   // the look at rest: a header under the pointer shows its hover colour
       const h = await f.evaluate(() => {
         const sum = (s) => [...document.querySelectorAll(s)].filter((e) => e.offsetParent).reduce((a, e) => a + e.getBoundingClientRect().height, 0);
         const chrome = sum('#ss-reqs .ss-txn') + sum('#ss-reqs .ss-outrow'), reqs = sum('#ss-reqs .ss-rq');

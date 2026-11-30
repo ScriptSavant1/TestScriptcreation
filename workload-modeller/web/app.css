@@ -458,7 +458,7 @@ body.wm-step-1 #inputs-col > [data-fold]:not([data-fold="test"]):not([data-fold=
 body.wm-step-2 #inputs-col > [data-fold]:not([data-fold="scripts"]),
 body.wm-step-3 #inputs-col > [data-fold]:not([data-fold="lg"]) { display: none; }
 #inputs-col, #results-col { display: flex; flex-direction: column; gap: var(--ds-gap); }
-body.wm-stepped .wm-wrap { padding-top: 16px; }
+body.wm-stepped .wm-wrap { padding-top: 16px; --band-top: 16px; }
 
 /* the title row: the plan in one line (a click opens Result) */
 .wm-top .wm-top-r { margin-left: auto; }
@@ -509,6 +509,10 @@ body.wm-stepped .wm-wrap { padding-top: 16px; }
 .wm-start-drop > b { font-size: var(--ds-fs-md); }
 .wm-start-drop > span:not(.ds-btn) { font-size: var(--ds-fs-sm); color: var(--ds-text-2); max-width: 540px; }
 .wm-start-alt { padding: 22px 24px; border-radius: 18px; }
+.wm-start-card { display: flex; flex-direction: column; gap: 14px; padding: 22px; border-radius: 18px; }
+.wm-start-card .wm-start-drop { flex: 1; border-radius: 12px; }
+.wm-start-priv { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0; font-size: var(--ds-fs-sm); color: var(--ds-text-3); }
+.wm-start-priv svg { width: 16px; height: 16px; flex: none; }
 .wm-start-alt p:not(.ds-what-lead) { margin: 0; font-size: var(--ds-fs-sm); color: var(--ds-text-2); }
 .wm-start-btns { display: flex; gap: 10px; flex-wrap: wrap; }
 

@@ -481,6 +481,9 @@ All notable changes, newest first. "Not released yet" lists changes in the curre
 - Results Analyser: What is read and Very large runs fold, so the start fits a laptop screen. The handwritten captions under the old band pictures are gone.
 - Nothing else changed: every button, file input and text is still there (old against new: Explorer 616 behaviours, Analyser 234, Workload Modeller 392 — only the start text differs; the converters' 65 runs give the same scripts).
 - On very wide screens the two cards grow to 80% of the page; on narrow ones they stack.
+- Afterwards: Workload Modeller's drop area sits in a card with the privacy line, as on the other tools, and its band no longer sits 16 px low; the three-step line never starts a row with an arrow; "What it does" keeps its words in the middle when the card beside it is taller; the converters show How it works · Open the Help once, under Convert; HAR Explorer's When to use it list is spaced as the others.
+- HAR Explorer: while Find a value is open, its Add to Script Studio is the only main button (the file bar's Open in Script Studio becomes a plain button until it closes).
+- Fixed: Results Analyser tabs clicked while a run is read (BUG-188); a converter message left over another tool (BUG-189).
 
 
 #### The menu's tooltip no longer stays over the page

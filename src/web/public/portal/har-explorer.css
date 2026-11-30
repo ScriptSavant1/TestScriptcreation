@@ -47,9 +47,9 @@ html.embedded .hx-start { min-height: calc(100vh - 150px); }
 
 .hx-why { padding: 22px 24px; border-radius: 18px; }
 .hx-load { border-radius: 18px; }
-.hx-why h2:not(.ds-what-h) { margin: 0 0 10px; font-size: var(--ds-fs-md); font-weight: 700; }
-.hx-why ul { margin: 0 0 18px; padding-left: 18px; color: var(--ds-text-2); }
-.hx-why li { margin: 6px 0; }
+.hx-why h2:not(.ds-what-h) { margin: 0; font-size: var(--ds-fs-md); font-weight: 700; }
+.hx-why ul { margin: 0 0 8px; padding-left: 18px; color: var(--ds-text-2); }
+.hx-why li { margin: 0; }
 .hx-why li b { color: var(--ds-text); }
 .hx-why .ds-note { margin: 0; color: var(--ds-text-2); }
 .hx-why .ds-note svg { width: 18px; height: 18px; color: var(--ds-accent-text); }

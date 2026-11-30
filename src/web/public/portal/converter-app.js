@@ -511,8 +511,7 @@
       fileList(kind, false) +
       '<button type="button" class="ds-btn ds-btn-primary cx-go" id="cx-go-' + kind + '" data-act="convert"' + (ready && t.status !== "up" ? "" : " disabled") + ">" + (t.status === "up" ? '<span class="cx-spin"></span>Converting…' : "Convert" + i("next")) + "</button>" +
       '<p class="cx-muted">' + (ready ? "You choose the script format and the settings next. " : "Add the " + (kind === "pm" ? "collection" : "test plan") + " to start. ") + "Uploaded files are deleted when the conversion ends — nothing kept on the server. " +
-      '<button type="button" class="cx-link" data-dlg="how">How it works</button></p></div></section>' + whatHtml(kind) + "</div>" +
-      '<div class="cx-links"><button type="button" class="cx-link" data-dlg="how">How it works</button><button type="button" class="cx-link" data-act="help">Open the Help</button></div></div></div>';
+      '<button type="button" class="cx-link" data-dlg="how">How it works</button> · <button type="button" class="cx-link" data-act="help">Open the Help</button></p></div></section>' + whatHtml(kind) + "</div></div></div>";
   }
 
   // ── drawing: the workspace ──
@@ -733,6 +732,8 @@
     var e = document.createElement("div"); e.className = "cx-toast ds-brand"; e.setAttribute("role", "status"); e.innerHTML = "<span>" + msg + "</span>" + (un ? '<button type="button">Undo</button>' : "");
     if (un) e.querySelector("button").onclick = function () { e.remove(); un(); };
     ($("cx-dlg") && $("cx-dlg").open ? $("cx-dlg") : document.body).appendChild(e); setTimeout(function () { e.remove(); }, 6000);
+    // it belongs to this page: gone as soon as another tool is opened (it sat over that tool before)
+    var page = $("portal-converter"), seen = setInterval(function () { if (!e.isConnected || (page && !page.offsetParent && getComputedStyle(page).display === "none")) { clearInterval(seen); e.remove(); } }, 250);
   }
 
   // ── what a click does ──
