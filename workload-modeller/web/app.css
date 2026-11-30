@@ -439,7 +439,7 @@ body.wm-working .wm-wrap { padding-top: 16px; }
 /* ── Four steps, as in Script Studio (steps.js): The test · Scripts · Load generators · Result — one task per screen.
    The sections are the same; only the one of the current step is shown. No columns to hide, no sections to fold. ── */
 body.wm-stepped .wm-page, body.wm-stepped .wm-page.res-hidden, body.wm-stepped .wm-page.in-hidden { grid-template-columns: minmax(0, 1fr); }
-body.wm-stepped .wm-page.res-hidden #results-col > :not(#rail), body.wm-stepped .wm-page.in-hidden #inputs-col > :not(#rail-in) { display: revert; }
+/* the columns' folded state (wm-layout, or folded by the table before) has no place in steps: steps.js never lets it in */
 body.wm-stepped .wm-sticky { position: static; max-height: none; overflow: visible; padding-right: 0; }
 body.wm-stepped .wm-colbar, body.wm-stepped .wm-rail, body.wm-stepped .wm-page.res-hidden #rail, body.wm-stepped .wm-page.in-hidden #rail-in { display: none; }
 body.wm-stepped .ds-card[data-fold] > .ds-card-head > .wm-chev { display: none; }

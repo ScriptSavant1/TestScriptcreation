@@ -12,7 +12,8 @@ The page works in four steps, as Script Studio: **1 The test · 2 Scripts · 3 L
 time, with **Back** and **Next**; a click on a step opens it. The title row shows the plan in one line (Vusers, TPS,
 load generators, test length and whether something needs input — a click opens Result), **Simple / Detailed**,
 **Start over**, **Copy LRE settings** and **Download Excel**. With no scripts yet the page opens on the start: drop your
-scripts (or click to choose them), **Load an example**, or **Set up the test first**.
+scripts (or click to choose them), **Load an example**, or **Set up the test first**. Scripts added there open
+**The test** first; **Next** goes on to Scripts.
 
 ## 1. Quick start
 

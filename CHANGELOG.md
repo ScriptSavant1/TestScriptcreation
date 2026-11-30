@@ -10,7 +10,7 @@ All notable changes, newest first. "Not released yet" lists changes in the curre
 
 - The page works in four steps, as Script Studio: The test · Scripts · Load generators · Result, with Back and Next. Before, everything was on one page about 3,000 px long with the results in a column beside it.
 - The title row shows the plan in one line — Vusers, TPS, load generators, test length and whether something needs input; a click opens Result. It replaces the folded results strip.
-- With no scripts yet the page opens on the start: drop your scripts, Load an example, or Set up the test first.
+- With no scripts yet the page opens on the start: drop your scripts, Load an example, or Set up the test first. Scripts added there open The test first, then Next: Scripts.
 - Scripts: one toolbar — Find, the filter, Cards / Table, Add scripts and More. More holds Overwrite all scripts, Paste from Excel, Fill in with Excel, Defaults for every script, What each box means, Add a script by hand and Clear all scripts; each opens its own pop-up.
 - A table row's full card opens in a pop-up (every field, the plan line and its fixes, previous / next) instead of under the row. The table has the whole width of the step.
 - Load generators shows the machines the plan needs beside the pools. Result shows the checks beside the result on a wide screen.

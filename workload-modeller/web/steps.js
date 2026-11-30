@@ -29,7 +29,7 @@
   function stepsUi(r) {
     if (!r) return;
     const n = real(), needs = r.groups.filter((g) => g.status === "needs-input").length;
-    if (step === 0 && n) setStep(2);
+    if (step === 0 && n) setStep(1);   // scripts added on the start: The test first, then Next: Scripts
     const rc = $("#rail-c"), status = rc ? chip(rc.classList.contains("bad") ? "bad" : rc.classList.contains("warn") ? "warn" : "ok", rc.textContent) : "";
     const fig = (v, l, opt) => `<span class="wm-fig${opt ? " wm-opt" : ""}"><b>${v}</b><small>${l}</small></span>`;
     $("#wm-sum").innerHTML = '<i aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5M4 19h16"/><path d="M7 15l4-4 3 3 5-6"/></svg></i>' +
@@ -113,10 +113,13 @@
 
   // a hand-off from another tool (Plan the load) or a file: Scripts
   const add0 = window.WorkloadModeller && window.WorkloadModeller.addScripts;
-  if (add0) window.WorkloadModeller.addScripts = (files) => { const p = add0(files); Promise.resolve(p).then(() => { if (real()) setStep(2); }); return p; };
+  // from the start: The test (as a drop there); while working: Scripts, where the new scripts are
+  if (add0) window.WorkloadModeller.addScripts = (files) => { const from = step, p = add0(files); Promise.resolve(p).then(() => { if (real()) setStep(from === 0 ? 1 : 2); }); return p; };
 
   // one screen per step: no columns to hide, no sections to fold
-  if (typeof setLayout === "function") setLayout("", null, false);
+  // the columns' folded state (remembered, or set by old code) never applies in steps
+  body.classList.add("wm-stepped");
+  if (typeof setLayout === "function") { const setLayout0 = setLayout; let inside = false; setLayout = (mode, focusEl) => { if (inside) return; inside = true; try { setLayout0("", focusEl, false); } finally { inside = false; } }; setLayout(""); }
   document.querySelectorAll("[data-fold]").forEach((sec) => { if (sec.classList.contains("is-folded")) foldSection(sec, false); });
 
   // the step bar sits under the title row, whatever its height (it wraps on a narrow window)

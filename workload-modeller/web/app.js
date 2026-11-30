@@ -446,7 +446,8 @@ const tvWidth = () => {
   const tv = $("#tv"); if (!tv) return;
   if (!tv.hidden) tv.style.setProperty("--tvw", (tv.clientWidth - 2) + "px");
   const page = $(".wm-page"), over = !tv.hidden && tv.scrollWidth > tv.clientWidth + 2;
-  if (over && !resAuto.declined && !page.classList.contains("res-hidden") && !page.classList.contains("in-hidden")) {
+  // in steps (steps.js) the results are never beside the table: nothing to fold
+  if (over && !document.body.classList.contains("wm-stepped") && !resAuto.declined && !page.classList.contains("res-hidden") && !page.classList.contains("in-hidden")) {
     const rc = $("#results-col").getBoundingClientRect(), tr = tv.getBoundingClientRect();
     if (rc.width > 0 && rc.left >= tr.right - 1) {   // the results beside the table (not under it, as on narrow screens)
       resAuto.folded = true; setLayout("res-hidden", null, false);

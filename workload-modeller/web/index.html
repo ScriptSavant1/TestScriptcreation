@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="wm/app.css">
 <script>/* the remembered theme before the first paint */ try { var t = localStorage.getItem("wm-theme"); if (t) document.documentElement.setAttribute("data-theme", t); } catch (e) { /* storage blocked */ }</script>
 </head>
-<body class="simple">
+<body class="simple wm-stepped">
 <header class="wm-top">
   <div class="wm-brand"><span class="ds-ico" style="--c: var(--c-work)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19V5M4 19h16"/><path d="M7 15l4-4 3 3 5-6"/></svg></span>Workload Modeller <span class="ds-chip">LRE scenario design</span></div>
   <button type="button" class="wm-sum" id="wm-sum" hidden title="Runs in your browser — nothing is uploaded. A click opens Result."></button>

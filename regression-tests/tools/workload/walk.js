@@ -114,7 +114,8 @@ const plan = (p) => p.evaluate(() => ({ peak: last.peakVusers, vusers: last.tota
   await p.click('#start-test'); await p.waitForTimeout(100);
   ok('Set up the test first: step 1, the test types, no band', (await p.evaluate(() => WM.current())) === 1 && await vis(p, '#test-types') && !(await vis(p, '.wm-band')) && (await p.getAttribute('#wm-steps [data-step="1"]', 'aria-current')) === 'step');
   await step(p, 0); await p.click('#start-example'); await p.waitForTimeout(200);
-  ok('Load an example: Scripts, its three scripts', (await p.evaluate(() => WM.current())) === 2 && (await p.evaluate(() => state.groups.length)) === 3 && await vis(p, '#scripts-card') && !(await vis(p, '[data-fold=test]')));
+  ok('Load an example from the start: The test first, its three scripts counted on Scripts', (await p.evaluate(() => WM.current())) === 1 && (await p.evaluate(() => state.groups.length)) === 3 && await vis(p, '[data-fold=test]') && !(await vis(p, '#scripts-card')) && (await p.locator('#st-next-t').innerText()) === 'Next: Scripts');
+  await p.click('#st-next'); ok('… Next: Scripts', (await p.evaluate(() => WM.current())) === 2 && await vis(p, '#scripts-card'));
   ok('… the plan in one line in the title row, with the step counts', /Vusers/.test(await p.locator('#wm-sum').innerText()) && (await p.locator('#st-n2').innerText()) === '3');
   await p.click('#wm-sum'); await p.waitForTimeout(100);
   ok('a click on the plan opens Result: the result, checks and details, no inputs', (await p.evaluate(() => WM.current())) === 4 && await vis(p, '#tiles') && await vis(p, '#checks') && !(await vis(p, '#scripts-card')));
@@ -142,6 +143,31 @@ const plan = (p) => p.evaluate(() => ({ peak: last.peakVusers, vusers: last.tota
   ok('no page errors', !p.errs.length, p.errs);
   await p.close();
 
+  // ── what an earlier visit remembered: every step still shows its own sections, no column bar, strip or fold ──
+  {
+    const har = require('fs').readFileSync(path.resolve(__dirname, '../../../collection-examples/petstore.octoperf.com.har'), 'utf8');
+    const PREFS = { 'Table view': { 'wm-sview': 'table' }, 'results hidden': { 'wm-layout': 'res-hidden' }, 'inputs hidden': { 'wm-layout': 'in-hidden' },
+      'sections folded': { 'wm-folds': JSON.stringify({ test: true, scripts: true, lg: true, tune: true, result: true, checks: true, details: true }) }, 'Detailed, notes closed': { 'wm-view': 'detail', 'wm-notes': 'closed', 'wm-about': 'hidden' } };
+    const OWN = { 1: ['test'], 2: ['scripts'], 3: ['lg'], 4: ['result', 'checks', 'details'] };
+    for (const [name, pre] of Object.entries(PREFS)) {
+      const q = await page(b, 1835, 870);
+      await q.evaluate((pre) => Object.entries(pre).forEach(([k, v]) => localStorage.setItem(k, v)), pre); await q.reload(); await q.waitForTimeout(500);
+      await q.evaluate((h) => WorkloadModeller.addScripts([new File([h], 'petstore.octoperf.com.har')]), har); await q.waitForTimeout(1200);
+      const first = await q.evaluate(() => WM.current());
+      await q.evaluate(() => { const i = document.querySelector('[data-k=targetTps]'); i.value = '10'; i.dispatchEvent(new Event('input', { bubbles: true })); }); await q.waitForTimeout(200);
+      const bad = [];
+      for (const n of [1, 2, 3, 4]) {
+        await step(q, n); await q.waitForTimeout(150);
+        const s = await q.evaluate(() => { const v = (sel) => [...document.querySelectorAll(sel)].filter((e) => e.offsetParent); return { cards: v('[data-fold]').map((e) => e.dataset.fold).filter((k) => k !== 'tune'), folded: v('[data-fold].is-folded').length, chrome: v('.wm-colbar, .wm-rail, [data-all]').length, cls: document.querySelector('.wm-page').className, side: document.documentElement.scrollWidth - innerWidth }; });
+        if (s.cards.join() !== OWN[n].join() || s.folded || s.chrome || s.cls !== 'wm-page' || s.side > 0) bad.push({ step: n, ...s });
+      }
+      ok('remembered ' + name + ': opens on The test after the upload, every step shows only its own sections, nothing folded, no column bar', first === 1 && !bad.length, { first, bad });
+      ok('remembered ' + name + ': no "results folded" message', !/folded to the strip/.test(await q.evaluate(() => document.body.innerText)));
+      ok('remembered ' + name + ': no page errors', !q.errs.length, q.errs);
+      await q.close();
+    }
+  }
+
   // ── the team settings file decides ──
   p = await page(b, 1600, 900, (j) => { j.testTypes.load.fullLoadMin = 90; j.testTypes.stress = { shape: 'steps' }; });
   ok('team file: load starts at 90 min', (await p.inputValue('#sc-steady')) === '90');
@@ -168,6 +194,7 @@ const plan = (p) => p.evaluate(() => ({ peak: last.peakVusers, vusers: last.tota
     await q.evaluate(() => localStorage.setItem('wm-sview', 'table')); await q.reload(); await q.waitForTimeout(500);
     const har = require('fs').readFileSync(path.resolve(__dirname, '../../../collection-examples/petstore.octoperf.com.har'), 'utf8');
     await q.evaluate((t) => WorkloadModeller.addScripts([new File([t], 'petstore.octoperf.com.har')]), har); await q.waitForTimeout(1500);
+    ok('Plan the load onto an empty page: The test first', (await q.evaluate(() => WM.current())) === 1); await step(q, 2);
     ok('Plan the load into Table view: the script is a row people can see', await tableOk(q), await tableInfo(q));
     await q.click('#sview [data-v=cards]'); await q.waitForTimeout(150); await q.click('#sview [data-v=table]'); await q.waitForTimeout(150);
     ok('… and after switching to cards and back', await tableOk(q), await tableInfo(q));
