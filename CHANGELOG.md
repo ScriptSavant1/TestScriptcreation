@@ -596,6 +596,14 @@ All notable changes, newest first. "Not released yet" lists changes in the curre
 
 ### Converters
 
+#### One list for all files
+
+- The start page's three boxes are one list, "Your files". **Add files** (or a drop anywhere on the page) takes the collection, the environment and the certificates (JMeter: the test plan, CSV data files and certificates) all at once, in any order.
+- Each file is read for what is inside it, not for its name or the order it came in, and says what it was read as (for example: Postman environment "Test" · 6 values). A **Use as** menu changes that.
+- A file that is not used — a second environment or collection, a text file, a Java keystore, more than 10 certificates — stays in the list with the reason; before, it was left out without a word. Nothing is sent for it.
+- Each kind not added yet keeps its own row with its file types, Needed / Optional and its own Choose file. The Files window after a conversion is the same list (the collection keeps its Change button).
+- What is sent to the server is unchanged: the same fields and files, so the scripts are the same.
+
 #### A new page for Postman / Bruno and JMeter
 
 - The start page has three boxes for the files and one Convert button. Then one screen shows the script: domains, requests, values and code.

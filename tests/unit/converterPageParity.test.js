@@ -26,6 +26,15 @@ describe('wiring', () => {
   test.each(['panel-bruno', 'panel-jmx', 'cx-dlg', 'fi-col', 'fi-env', 'fi-bru-cert', 'fi-jmx', 'fi-csv', 'fi-cert'])('#%s is on the page and the app uses it', (id) => {
     expect(partial).toContain('id="' + id + '"'); expect(app + index).toContain(id);
   });
+  test('one list for all files: one Add files input per converter, every kind the server takes, read for what is inside', () => {
+    expect(partial).toContain('id="fi-all-pm" accept=".json,.yml,.yaml,.bru,.zip,.p12,.pfx,.pem,.crt,.cer,.key" multiple');
+    expect(partial).toContain('id="fi-all-jmx" accept=".jmx,.csv,.p12,.pfx,.pem,.crt,.cer,.key" multiple');
+    expect(app).toContain('data-pick="fi-all-'); expect(app).toContain('return [{ input: $("fi-all-" + cur()), files: files }];');
+    expect(app).toContain('addAll(x.id.slice(7), x.files)');
+    // the form sent is built from the same file places as before (the server sees no difference)
+    expect(app).toContain('fd.append("collection", t.files.main); if (t.files.env) fd.append("environment", t.files.env);');
+    expect(app).not.toContain('sortFiles'); expect(app).not.toContain('cx-tile');
+  });
   test('file kinds as the server accepts them', () => {
     expect(partial).toContain('id="fi-col" accept=".json,.yml,.yaml,.bru,.zip"'); expect(partial).toContain('id="fi-env" accept=".json,.bru"');
     expect(partial.match(/accept="\.p12,\.pfx,\.pem,\.crt,\.cer,\.key" multiple/g)).toHaveLength(2); expect(partial).toContain('id="fi-csv" accept=".csv" multiple');

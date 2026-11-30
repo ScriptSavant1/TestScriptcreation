@@ -327,6 +327,8 @@ if (require.main === module) (async () => {
       await win('Postman how it works', PM, 'how');
       await p.setInputFiles('#fi-col', COL + 'advanced_enterprise_postman_collection.json'); await p.setInputFiles('#fi-env', COL + 'advanced_enterprise_environment.json'); await p.setInputFiles('#fi-bru-cert', FX + 'converter/inputs/client.pem');
       await run('Postman files added'); expect(await seenAll(PM + '.cx-go'));
+      // files that are not used (a JMeter test plan, a text file): listed with the reason, Convert still in view
+      await p.setInputFiles('#fi-all-pm', [FX + 'converter/inputs/simple.jmx', FX + 'converter/inputs/notes.txt']); await p.waitForTimeout(400); await run('Postman files to look at'); expect(await seenAll(PM + '.cx-go'));
       await p.click('#cx-go-pm'); await ws('pm'); await run('Postman script'); expect(await seenAll(PM + '[data-act=dl]', PM + '[data-dlg=sett]', PM + '.cx-dom', PM + '.cx-left', PM + '.cx-right'));
       await p.click(PM + '[data-req="9"]'); await run('Postman request chosen'); expect([(await p.$$(PM + '.hl')).length ? '' : 'its code is not marked']);
       await p.click(PM + '[data-rtab=req]'); await run('Postman request details'); await p.click(PM + '.cx-ph [data-rtab=code]');
