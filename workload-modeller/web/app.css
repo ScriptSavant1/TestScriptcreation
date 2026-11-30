@@ -501,16 +501,16 @@ body.wm-stepped .wm-wrap { padding-top: 16px; }
 @media (max-width: 860px) { .wm-step .wm-cnt { display: none; } }
 
 /* the start: no scripts yet */
-.wm-start { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: var(--ds-gap); margin-top: 4px; }
+.wm-start { display: flex; min-height: calc(100vh - 150px); padding: 4px 0 20px; }
 .wm-start[hidden] { display: none; }
-@media (max-width: 900px) { .wm-start { grid-template-columns: minmax(0, 1fr); } }
 .wm-start-drop { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; min-height: 220px; padding: 24px; border: 2px dashed var(--ds-accent-line); border-radius: 18px; background: var(--ds-surface); text-align: center; cursor: pointer; }
 .wm-start-drop:hover, .wm-start-drop:focus-visible, .wm-start-drop.drop-over { border-color: var(--ds-accent); background: var(--ds-accent-soft); outline: none; }
 .wm-start-drop > svg { width: 34px; height: 34px; color: var(--ds-accent-text); }
 .wm-start-drop > b { font-size: var(--ds-fs-md); }
 .wm-start-drop > span:not(.ds-btn) { font-size: var(--ds-fs-sm); color: var(--ds-text-2); max-width: 540px; }
-.wm-start-alt { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 12px; padding: 20px 22px; border: 1px solid var(--ds-border-2); border-radius: 18px; background: var(--ds-surface); }
-.wm-start-alt p { margin: 0; font-size: var(--ds-fs-sm); color: var(--ds-text-2); }
+.wm-start-alt { padding: 22px 24px; border-radius: 18px; }
+.wm-start-alt p:not(.ds-what-lead) { margin: 0; font-size: var(--ds-fs-sm); color: var(--ds-text-2); }
+.wm-start-btns { display: flex; gap: 10px; flex-wrap: wrap; }
 
 
 /* step 2: the toolbar and its More menu */

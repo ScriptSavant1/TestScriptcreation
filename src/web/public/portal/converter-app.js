@@ -487,19 +487,32 @@
     pm: ["api", "Postman / Bruno", "Turn an API collection into a load test script", "Add a Postman or Bruno collection — and, if you have one, its environment file. You get a ready-to-run script, Web HTTP/HTML or DevWeb, with correlation, parameters and authentication handled.", "API collection", "From API collection<br>to a script that replays", "A Postman or Bruno collection, then convert and correlate, then a VuGen script"],
     jmx: ["mig", "JMeter", "Move a JMeter test plan to LoadRunner", "Add a JMeter test plan (.jmx) with the CSV data files and certificates it uses. You get a script, Web HTTP/HTML or DevWeb, one per thread group if you choose, and a Workload Model Excel.", "JMeter test plan", "Keep your test logic,<br>change the tool", "A JMeter test plan, then convert and correlate, then a VuGen script"],
   };
+  // the short band of every tool's start (ds.css .ds-band-short): icon, name, tagline — its lead and three steps are in
+  // the "What it does" card beside the files
   function bandHtml(kind) {
-    var b = BAND[kind], step = function (ic, x) { return "<li><span>" + i(ic) + "</span><b>" + x + "</b></li>"; };
-    return '<header class="ds-band ds-band-panel cx-band"><div class="ds-band-text"><div class="ds-band-title"><span class="ds-band-ico">' + i(b[0]) + "</span><div><h1>" + b[1] + '</h1><p class="ds-band-tag">' + b[2] + '</p></div></div><p class="ds-band-lead">' + b[3] + "</p></div>" +
-      '<figure class="ds-flow" aria-label="' + b[6] + '"><ol>' + step("doc", b[4]) + step("sliders", "Convert &amp; Correlate") + step("script", "VuGen script") + '</ol><figcaption class="ds-hand"><span>' + b[5] + '</span><svg viewBox="0 0 40 30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 27c12 0 22-6 30-19"/><path d="m26 9 7-2 1 7"/></svg></figcaption></figure></header>';
+    var b = BAND[kind];
+    return '<header class="ds-band ds-band-panel ds-band-short cx-band"><div class="ds-band-text"><div class="ds-band-title"><span class="ds-band-ico">' + i(b[0]) + "</span><div><h1>" + b[1] + '</h1><p class="ds-band-tag">' + b[2] + "</p></div></div></div></header>";
+  }
+  var MADE = {
+    pm: ["Detects correlations, JWT, auth, proxy, headers and classifies all variables into 3 tiers.", "Creates a complete LR script with all config files — per-request transactions included.", "Get a .zip. Open the .usr in VuGen or upload directly to LoadRunner Enterprise."],
+    jmx: ["DevWeb JS or VuGen C script per thread group", "Regex / JSON / Boundary / XPath / CSS extractors", "Global + per-request headers correctly scoped", "Loop / If / ForEach controller context preserved", "CSV parameter files + dependency report", "Workload Model Excel (.xlsx)"],
+  };
+  function whatHtml(kind) {
+    var b = BAND[kind];
+    return '<aside class="ds-card ds-what cx-what" aria-labelledby="cx-what-' + kind + '"><h3 class="ds-what-h" id="cx-what-' + kind + '">What it does</h3><p class="ds-what-lead">' + b[3] + "</p>" +
+      '<ol class="ds-steps-line" aria-label="' + b[6] + '"><li><span>' + b[4] + "</span></li><li><span>Convert &amp; Correlate</span></li><li><span>VuGen script</span></li></ol>" +
+      '<hr class="ds-what-sep"><h3 class="ds-what-h">What gets generated</h3><ul>' + MADE[kind].map(function (x) { return "<li>" + x + "</li>"; }).join("") + "</ul>" +
+      '<div class="cx-chips" aria-label="Formats">' + (kind === "pm" ? ["Postman v2.1 JSON", "Bruno JSON / YAML / .bru"] : ["JMeter .jmx"]).concat(["DevWeb JS output", "VuGen C output"]).map(function (x) { return '<span class="cx-tag">' + x + "</span>"; }).join("") + "</div></aside>";
   }
   function startHtml(kind) {
     var t = T[kind], ready = !!t.files.main;
-    return bandHtml(kind) + '<div class="cx-start"><section class="cx-stage"><div class="cx-in"><h2>Add your files</h2><p>Drop them anywhere on this page, or add them here.</p>' +
+    return bandHtml(kind) + '<div class="cx-start"><div class="ds-start"><div class="ds-start-cards"><section class="ds-card cx-filecard" aria-label="Your files"><div class="cx-in"><h2>Add your files</h2><p>Drop them anywhere on this page, or add them here.</p>' +
       (t.err ? '<div class="cx-note bad" role="alert" id="cx-err-' + kind + '">' + i("warn") + "<span><b>Conversion failed.</b> " + esc(t.err) + '</span><button type="button" class="ds-btn ds-btn-sm" data-act="convert">Try again</button><button type="button" class="cx-icon" data-act="noerr" aria-label="Close this message">' + i("x") + "</button></div>" : "") +
       fileList(kind, false) +
       '<button type="button" class="ds-btn ds-btn-primary cx-go" id="cx-go-' + kind + '" data-act="convert"' + (ready && t.status !== "up" ? "" : " disabled") + ">" + (t.status === "up" ? '<span class="cx-spin"></span>Converting…' : "Convert" + i("next")) + "</button>" +
       '<p class="cx-muted">' + (ready ? "You choose the script format and the settings next. " : "Add the " + (kind === "pm" ? "collection" : "test plan") + " to start. ") + "Uploaded files are deleted when the conversion ends — nothing kept on the server. " +
-      '<button type="button" class="cx-link" data-dlg="how">How it works</button></p></div></section></div>';
+      '<button type="button" class="cx-link" data-dlg="how">How it works</button></p></div></section>' + whatHtml(kind) + "</div>" +
+      '<div class="cx-links"><button type="button" class="cx-link" data-dlg="how">How it works</button><button type="button" class="cx-link" data-act="help">Open the Help</button></div></div></div>';
   }
 
   // ── drawing: the workspace ──
@@ -670,7 +683,7 @@
     g.querySelectorAll("[data-hide]").forEach(function (b) { var k = b.getAttribute("data-hide"), last = k !== "d" && ui.hide[k === "l" ? "r" : "l"]; b.disabled = !!last; if (last) b.title = "The last panel shown stays"; });
     var rs = g.querySelector(".cx-rs"), off = !!(ui.hide.l || ui.hide.r); rs.classList.toggle("off", off); rs.tabIndex = off ? -1 : 0;
   }
-  var SCROLL = [".cx-dom .cx-pb", ".cx-left .cx-pb", ".cx-right .cx-pb", ".cx-stage"], FOCUS = ["data-set", "data-tick", "data-fold", "data-vfold", "data-fold-dom", "data-tab", "data-rtab", "data-req", "data-act", "data-host", "data-ren", "data-edit", "data-in", "data-file", "data-pick", "data-use", "data-rmf", "data-dlg", "data-hide", "data-show"];
+  var SCROLL = [".cx-dom .cx-pb", ".cx-left .cx-pb", ".cx-right .cx-pb", ".cx-start"], FOCUS = ["data-set", "data-tick", "data-fold", "data-vfold", "data-fold-dom", "data-tab", "data-rtab", "data-req", "data-act", "data-host", "data-ren", "data-edit", "data-in", "data-file", "data-pick", "data-use", "data-rmf", "data-dlg", "data-hide", "data-show"];
   function draw(kind) {
     var box = $(PANEL[kind]); if (!box) return;
     var t = T[kind], a = document.activeElement, inside = a && box.contains(a), sel = "", at = null, typed = null, keep = {};

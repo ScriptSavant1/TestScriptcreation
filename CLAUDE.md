@@ -405,7 +405,7 @@ Route registration: `tests/unit/serverRoutes.test.js` starts the real app (free 
 ## CSS / Design System
 **`src/web/public/portal/ds.css` is the design system (v4)** — tokens `--ds-*` for both themes and shared
 components `ds-btn`, `ds-card`, `ds-chip`, `ds-tile`, `ds-seg`, `ds-tabs`, `ds-panel`, `ds-table`, `ds-code`,
-`ds-drop`, `ds-note`, and (v5) the tool header band `ds-band` (soft blue, edge to edge; `ds-band-title` icon tile + h1,
+`ds-drop`, `ds-note`, the tool start `ds-start` > `ds-start-cards` (two cards, centred: the main action + `ds-what` "What it does" with `ds-what-lead`, `ds-steps-line`, `ds-what-sep`; under the short band `ds-band-short` — used by the converters, Workload Modeller, Results Analyser, HAR Explorer), and (v5) the tool header band `ds-band` (soft blue, edge to edge; `ds-band-title` icon tile + h1,
 `ds-band-lead`, `ds-flow` three-step picture with `is-tool`, `ds-hand` handwritten caption; the page sets `--band-top` = its top
 padding) — the Home page's look on every tool page. Every tool uses the panel layout `ds-band-panel` (tool name + `ds-band-tag`
 tagline, short lead, the picture in a soft panel, the note in a tilted card; in the portal, converter.css / help.css narrow the

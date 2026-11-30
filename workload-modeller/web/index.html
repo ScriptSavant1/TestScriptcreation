@@ -42,26 +42,19 @@
 </nav>
 
 <div class="wm-wrap">
-<header class="ds-band ds-band-panel wm-band" style="--c: var(--c-work)">
+<header class="ds-band ds-band-panel ds-band-short wm-band" style="--c: var(--c-work)">
   <div class="ds-band-text">
     <div class="ds-band-title"><span class="ds-band-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19V5M4 19h16"/><path d="M7 15l4-4 3 3 5-6"/></svg></span>
       <div><h1>Workload Modeller</h1><p class="ds-band-tag">From the load you need to an LRE scenario</p></div></div>
-    <p class="ds-band-lead">Tell it what each script must reach — transactions per second (TPS), transactions per hour, or a number of virtual users (Vusers) — and which machines run the test.
-      The modeller works out Vusers, pacing, ramp-up and ramp-down, load generators, TPS and iterations, warns when something cannot work,
-      and gives the LRE settings to copy and an Excel workbook.</p>
   </div>
-  <figure class="ds-flow" aria-label="Targets and scripts, then the modeller, then the LRE scenario">
-    <ol>
-      <li><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg></span><b>Targets &amp; scripts</b></li>
-      <li class="is-tool" style="--c: var(--c-work)"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19V5M4 19h16"/><path d="M7 15l4-4 3 3 5-6"/></svg></span><b>Model</b></li>
-      <li><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/></svg></span><b>LRE settings &amp; Excel</b></li>
-    </ol>
-    <figcaption class="ds-hand"><span>Vusers, pacing, ramp<br>and LGs worked out</span><svg viewBox="0 0 40 30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 27c12 0 22-6 30-19"/><path d="m26 9 7-2 1 7"/></svg></figcaption>
-  </figure>
 </header>
 <section class="wm-start" id="wm-start" aria-label="Start" hidden>
+ <div class="ds-start"><div class="ds-start-cards">
   <div class="wm-start-drop" id="start-drop" role="button" tabindex="0" aria-label="Add scripts: choose script ZIPs, HAR recordings or the filled-in Excel sheet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4"/><path d="M7 9l5-5 5 5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg><b>Drop your scripts here — or click to choose them</b><span>Script ZIPs (Web HTTP/HTML or DevWeb; one ZIP may hold several scripts), HAR recordings, or the filled-in Excel sheet. Each script is read: its transactions, think time and requests; you add what it must reach.</span><span class="ds-btn ds-btn-primary" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4"/><path d="M7 9l5-5 5 5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>Choose files</span></div>
-  <div class="wm-start-alt"><b>No scripts at hand?</b><p>See it working with a three-script example, or set up the test first and add the scripts after.</p><button type="button" class="ds-btn" id="start-example">Load an example</button><button type="button" class="ds-btn" id="start-test">Set up the test first</button></div>
+  <aside class="ds-card ds-what wm-start-alt" aria-labelledby="wm-what-h"><h2 class="ds-what-h" id="wm-what-h">What it does</h2><p class="ds-what-lead">Tell it what each script must reach — transactions per second (TPS), transactions per hour, or a number of virtual users (Vusers) — and which machines run the test. The modeller works out Vusers, pacing, ramp-up and ramp-down, load generators, TPS and iterations, warns when something cannot work, and gives the LRE settings to copy and an Excel workbook.</p>
+    <ol class="ds-steps-line" aria-label="Targets and scripts, then the modeller, then the LRE scenario"><li><span>Targets &amp; scripts</span></li><li><span>Model</span></li><li><span>LRE settings &amp; Excel</span></li></ol>
+    <hr class="ds-what-sep"><h3 class="ds-what-h">No scripts at hand?</h3><p>See it working with a three-script example, or set up the test first and add the scripts after.</p><div class="wm-start-btns"><button type="button" class="ds-btn" id="start-example">Load an example</button><button type="button" class="ds-btn" id="start-test">Set up the test first</button></div></aside>
+ </div></div>
 </section>
 
 <main class="wm-page">

@@ -474,6 +474,15 @@ All notable changes, newest first. "Not released yet" lists changes in the curre
 
 ### Portal
 
+#### One start page for every tool, as Script Studio
+
+- Postman / Bruno, JMeter, Workload Modeller, Results Analyser and HAR Explorer open on the same start as Script Studio: a short band (icon, name, tagline) and two cards in the middle of the page — the main action (add your files, drop your scripts, pick the run, drop a .har file) and "What it does".
+- "What it does" holds the band's old text word for word and its three steps as one line (for example LRE raw results → Analyse → Report), then each tool's own extras: What gets generated (converters), No scripts at hand? (Workload Modeller), What you get (Results Analyser), When to use it (HAR Explorer).
+- Results Analyser: What is read and Very large runs fold, so the start fits a laptop screen. The handwritten captions under the old band pictures are gone.
+- Nothing else changed: every button, file input and text is still there (old against new: Explorer 616 behaviours, Analyser 234, Workload Modeller 392 — only the start text differs; the converters' 65 runs give the same scripts).
+- On very wide screens the two cards grow to 80% of the page; on narrow ones they stack.
+
+
 #### The menu's tooltip no longer stays over the page
 
 - With the menu folded, a clicked item kept its tooltip (it opened on focus, and the focus stays on a clicked item) — after dropping a file the label stayed over the page. It now opens on hover or keyboard focus only and closes on a click.

@@ -35,24 +35,15 @@
 
     <main class="hx-page">
       <!-- header band (portal/ds.css .ds-band-panel) — the same look as every tool page -->
-      <header class="ds-band ds-band-panel hx-band" style="--c:var(--c-explore)">
+      <header class="ds-band ds-band-panel ds-band-short hx-band" style="--c:var(--c-explore)">
         <div class="ds-band-text">
           <div class="ds-band-title"><span class="ds-band-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/><path d="M8 11h6M11 8v6"/></svg></span><div><h1 id="hx-h1">HAR Explorer</h1><p class="ds-band-tag">Find where every dynamic value comes from</p></div></div>
-          <p class="ds-band-lead">Open a recording, click any request to see its headers, payload and response, and look up any value: where the
-            server first sent it, every request that sends it back, and what to do in the script — then correlate it in one click.</p>
         </div>
-        <figure class="ds-flow" aria-label="A recording, then investigate it here, then correlate in Script Studio">
-          <ol>
-            <li><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/></svg></span><b>Recording</b></li>
-            <li><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/><path d="M8 11h6M11 8v6"/></svg></span><b>Investigate</b></li>
-            <li><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg></span><b>Correlate</b></li>
-          </ol>
-          <figcaption class="ds-hand"><span>Works where DevTools<br>is switched off</span><svg viewBox="0 0 40 30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 27c12 0 22-6 30-19"/><path d="m26 9 7-2 1 7"/></svg></figcaption>
-        </figure>
       </header>
 
       <!-- ── start ── -->
       <section id="hx-start" class="hx-start" aria-labelledby="hx-h1">
+       <div class="ds-start"><div class="ds-start-cards">
         <div class="ds-card hx-load">
           <div class="hx-drop" id="hx-drop">
             <span class="hx-drop-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3"/><path d="m7 8 5-5 5 5"/><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg></span>
@@ -71,7 +62,10 @@
             <li><i>3</i><span><b>Correlate it</b>The extractor is built for VuGen or DevWeb — continue in Script Studio with it added.</span></li>
           </ol>
         </div>
-        <aside class="ds-card hx-why" aria-labelledby="hx-why-h">
+        <aside class="ds-card ds-what hx-why" aria-labelledby="hx-what-h">
+          <h2 class="ds-what-h" id="hx-what-h">What it does</h2>
+          <p class="ds-what-lead">Open a recording, click any request to see its headers, payload and response, and look up any value: where the server first sent it, every request that sends it back, and what to do in the script — then correlate it in one click.</p>
+          <hr class="ds-what-sep">
           <h2 id="hx-why-h">When to use it</h2>
           <ul>
             <li><b>A replay fails on a value</b> — see where the server sent it and where it goes next</li>
@@ -82,6 +76,7 @@
           <p class="ds-note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
             <span>The file is read in your browser — nothing is uploaded.</span></p>
         </aside>
+       </div></div>
       </section>
 
       <!-- ── workspace (after a file is loaded) ── -->
