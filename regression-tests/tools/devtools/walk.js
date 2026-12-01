@@ -187,6 +187,10 @@ function ok(name, cond, extra) { total++; if (cond) passed++; else console.log('
   await p.click('#tb-help'); await p.waitForTimeout(800);
   ok('Help section', await vis('#hacc-devtools'));
 
+  await p.evaluate(() => PerfxShell.go('dev-url', { instant: true })); await settle(); await frame(); await f.click('#dt-in'); await p.keyboard.press('Control+k'); await settle();
+  ok('Ctrl+K from inside a tool opens the quick search', await p.evaluate(() => { const e = document.querySelector('.pal-scrim'); return !!e && !e.closest('[hidden]'); }));
+  await p.keyboard.press('Escape'); await settle();
+
   // ── icon rail ──
   await p.click('.sb-item[data-page="home"]'); await p.waitForTimeout(400);
   await p.click('.sb-collapse'); await p.waitForTimeout(400);

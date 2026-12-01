@@ -6,7 +6,7 @@ Every bug found in PerfX Studio, newest first. Open bugs are at the top; fixed b
 
 | Bug | Severity | Description |
 |-----|----------|-------------|
-| — | — | No open bugs. |
+| BUG-191 | Low | **Home: at 1366 px the label "LRE scenario (Vusers, pacing)" runs past its box** in the welcome picture (light and dark). Found by eye on 2026-12-01; it was there before the Developer tools. Not fixed. |
 
 ## Known limitations
 
