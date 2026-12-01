@@ -64,7 +64,7 @@
         '<button type="button" data-fmt="web" aria-pressed="' + isWeb + '">VuGen Web HTTP/HTML</button><button type="button" data-fmt="devweb" aria-pressed="' + !isWeb + '">DevWeb</button></div></div>' +
         '<p class="dt-hint">' + where[isWeb ? 0 : 1] + '</p><pre class="dt-code" data-code>' + esc(small(text)) + "</pre>" +
         (use ? '<p class="dt-hint">' + esc(use[isWeb ? 0 : 1]) + "</p>" : "") + "</div>",
-      copy: { label: isWeb ? "Copy VuGen code" : "Copy DevWeb code", text: text },
+      copy: { label: "Copy code", text: text },
     };
   }
   var READS = ["Action.c — put it just before the request whose response it reads.", "main.js — put it in extractors: [ … ] of that new load.WebRequest."];
@@ -160,7 +160,7 @@
   // ── the testers: the value a path reaches, then the extractor for it ──
   function valueBox(count, note, text) {
     if (!count) return '<h3 class="dt-h3">Value <span class="ds-chip warn">No match</span></h3>';
-    return '<h3 class="dt-h3">' + (count === 1 || note !== ", all are saved" ? "Value" : "Values") + ' <span class="ds-chip ok">' + n(count) + (count === 1 ? " match" : " matches" + note) + '</span></h3><pre class="dt-code dt-values">' + esc(small(text)) + "</pre>";
+    return '<h3 class="dt-h3">' + (count === 1 || note !== ", all are saved" ? "Value" : "Values") + ' <span class="ds-chip ok">' + n(count) + (count === 1 ? " match" : " matches" + note) + '</span></h3><pre class="dt-code' + (count > 1 && note === ", all are saved" ? " dt-values" : "") + '">' + esc(small(text)) + "</pre>";
   }
   function extractorArea(kind, path, selectAll, use) {
     var code = K.extractor(kind, path, GEN, selectAll);
@@ -228,6 +228,7 @@
   function clicked(box) {
     var s = state[tool];
     if (tool !== "json" || s.mode !== "path") return;
+    if (box.selectionStart !== box.selectionEnd) return;   // text selected (to copy it): not a click on a value
     // the box's own text: its places are what the click gives (a file's line ends differ)
     var text = box.value, p = null;
     try {

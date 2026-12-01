@@ -10,7 +10,7 @@ All notable changes, newest first. "Not released yet" lists changes in the curre
 
 - Path tester: a click on a name or value gives its path, value and extractor, and marks what was clicked. Inside a list: this one or all of the list; on a list of objects: choose the field. It starts empty.
 - A path with `[*]` or `.*` saves every match (`SelectAll` for VuGen Web HTTP/HTML, a list for DevWeb); before, only the first.
-- Request body, Path tester and XPath tester show one script format, chosen with a switch and remembered; the Copy button names it.
+- Request body, Path tester and XPath tester show one script format, chosen with a switch and remembered; one Copy code button.
 
 #### JWT decoder, JSON formatter, XML formatter, URL encoder and Base64, inside the portal
 

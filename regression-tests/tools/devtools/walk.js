@@ -101,13 +101,15 @@ function ok(name, cond, extra) { total++; if (cond) passed++; else console.log('
   ok('the box keeps the focus and nothing is selected', await f.evaluate(() => { const e = document.activeElement; return e.id === 'dt-in' && e.selectionStart === e.selectionEnd; }));
   ok('one format shown, named in full on the switch', (await pressed('[data-fmt]')) === 'VuGen Web HTTP/HTML' && !/JsonPathExtractor/.test(await txt('#dt-out')) && (await f.$$('#dt-out [data-code]')).length === 1);
   await f.click('#dt-copy');
-  ok('Copy VuGen code', (await clip()) === (await code()));
+  ok('Copy code, VuGen', (await txt('#dt-copy')) === 'Copied' && (await clip()) === (await code()));
   await fmt('devweb');
-  ok('DevWeb', (await code()) === 'new load.JsonPathExtractor("access_token", "$.access_token")' && !/web_reg_save/.test(await txt('#dt-out')) && (await txt('#dt-copy')) === 'Copy DevWeb code' && await f.evaluate(() => document.activeElement.getAttribute('data-fmt') === 'devweb'));
+  ok('DevWeb', (await code()) === 'new load.JsonPathExtractor("access_token", "$.access_token")' && !/web_reg_save/.test(await txt('#dt-out')) && (await txt('#dt-copy')) === 'Copy code' && await f.evaluate(() => document.activeElement.getAttribute('data-fmt') === 'devweb'));
   await f.click('#dt-copy');
-  ok('Copy DevWeb code', (await clip()) === 'new load.JsonPathExtractor("access_token", "$.access_token")');
+  ok('Copy code, DevWeb', (await clip()) === 'new load.JsonPathExtractor("access_token", "$.access_token")');
   await fmt('web');
 
+  await f.evaluate(() => { const t = document.getElementById('dt-in'); t.setSelectionRange(0, 12); t.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
+  ok('selecting text in the box leaves the path', (await path_()) === '$.access_token');
   await clickText('MS-118');
   ok('inside a list: this one', (await path_()) === '$.items[1].sku' && (await pressed('[data-take]')) === 'This one' && /All in the list \(2\)/.test(await txt('#dt-out')));
   await f.click('[data-take="all"]'); await settle();
@@ -153,7 +155,7 @@ function ok(name, cond, extra) { total++; if (cond) passed++; else console.log('
   ok('request body, DevWeb only', /^body: \{/.test(await code()) && !/BodyBinary/.test(await txt('#dt-out')));
   ok('the mark is only for the path tester', (await marked()) === null);
   await fmt('web'); await f.click('#dt-sample'); await settle();
-  ok('request body, VuGen only', /^"BodyBinary=\{\\"orderId\\":\\"A-10442\\"/.test(await code()) && !/body: \{/.test(await txt('#dt-out')) && (await txt('#dt-copy')) === 'Copy VuGen code');
+  ok('request body, VuGen only', /^"BodyBinary=\{\\"orderId\\":\\"A-10442\\"/.test(await code()) && !/body: \{/.test(await txt('#dt-out')) && (await txt('#dt-copy')) === 'Copy code');
   await mode('format');
   await paste('{\n  "a": 1,\n}');
   ok('a mistake: line and column', /Not valid JSON\. Line 3, column 1/.test(await txt('#dt-out')) && (await txt('#dt-status')) === 'Mistake on line 3' && await f.isDisabled('#dt-copy'));
