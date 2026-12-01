@@ -32,7 +32,11 @@
             <button type="button" class="ds-btn ds-btn-sm" id="dt-sample">Sample</button>
             <button type="button" class="ds-btn ds-btn-sm" id="dt-clear">Clear</button>
           </div>
-          <textarea class="dt-in" id="dt-in" spellcheck="false" autocomplete="off" autocapitalize="off" aria-labelledby="dt-in-h" placeholder="Paste here, or drop a file"></textarea>
+          <div class="dt-inwrap">
+            <!-- behind the text: marks what was clicked in the JSON path tester -->
+            <div class="dt-back" id="dt-back" aria-hidden="true"></div>
+            <textarea class="dt-in" id="dt-in" spellcheck="false" autocomplete="off" autocapitalize="off" aria-labelledby="dt-in-h" placeholder="Paste here, or drop a file"></textarea>
+          </div>
           <div class="dt-size" id="dt-size"></div>
         </section>
 

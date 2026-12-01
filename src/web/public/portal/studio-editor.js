@@ -436,7 +436,7 @@
     }
     return out;
   }
-  return { picksOf: picksOf, check: check, checkText: checkText, sameReq: sameReq, jget: jget, listValues: listValues, jsonAll: jsonAll, boundAll: boundAll, regexAll: regexAll, attrPattern: attrPattern, listFrom: listFrom, readWith: readWith, headersWith: headersWith, fromSelection: fromSelection, compile: compile, rx: rx, readable: readable, nameBefore: nameBefore, nameOfXpath: nameOfXpath, valuesOf: valuesOf, sentIndex: sentIndex, laterValues: laterValues };
+  return { picksOf: picksOf, check: check, checkText: checkText, sameReq: sameReq, jget: jget, jnodes: jnodes, listValues: listValues, jsonAll: jsonAll, boundAll: boundAll, regexAll: regexAll, attrPattern: attrPattern, listFrom: listFrom, readWith: readWith, headersWith: headersWith, fromSelection: fromSelection, compile: compile, rx: rx, readable: readable, nameBefore: nameBefore, nameOfXpath: nameOfXpath, valuesOf: valuesOf, sentIndex: sentIndex, laterValues: laterValues };
 });
 
 (function () {

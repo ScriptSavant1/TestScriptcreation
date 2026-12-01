@@ -6,6 +6,12 @@ All notable changes, newest first. "Not released yet" lists changes in the curre
 
 ### Developer tools
 
+#### Click in the JSON to get the path; one script format at a time
+
+- Path tester: a click on a name or value gives its path, value and extractor, and marks what was clicked. Inside a list: this one or all of the list; on a list of objects: choose the field. It starts empty.
+- A path with `[*]` or `.*` saves every match (`SelectAll` for VuGen Web HTTP/HTML, a list for DevWeb); before, only the first.
+- Request body, Path tester and XPath tester show one script format, chosen with a switch and remembered; the Copy button names it.
+
 #### JWT decoder, JSON formatter, XML formatter, URL encoder and Base64, inside the portal
 
 - Five pages under one foldable menu group "Developer tools" (closed at first, remembered; with the menu folded to icons, one icon opens the list), with a strip on Home, quick search entries and a Help section. Everything is worked out in the browser: nothing pasted is sent or saved.

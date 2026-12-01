@@ -1,7 +1,8 @@
 /* Developer tools — the page: five tools, one on screen (the portal's menu chooses: window.DevTools.open(name)).
  * The work is ../engine/dev-tools.js (DevKit); extractor and body code are Script Studio's (studio-codegen.js), a JSON path is
- * read as Studio reads it (StudioEdit.jget), an XPath in the local-name() form VuGen gets (VugenCodegen.vugenXpath).
- * Privacy: what is pasted lives only in this page's memory — never in storage, never sent. */
+ * read as Studio reads it (StudioEdit.jget / jnodes), an XPath in the local-name() form VuGen gets (VugenCodegen.vugenXpath).
+ * Privacy: what is pasted lives only in this page's memory — never in storage, never sent. The one thing kept in the
+ * browser is the script format chosen (perfx-dev-fmt). */
 (function () {
   "use strict";
   var K = window.DevKit;
@@ -35,10 +36,12 @@
   var state = {};
   Object.keys(TOOLS).forEach(function (k) {
     var m = TOOLS[k].modes[0];
-    state[k] = { input: "", mode: m ? m[0] : "", path: k === "json" ? "$.access_token" : "/order/id", safe: false, full: false, showPassword: false };
+    state[k] = { input: "", mode: m ? m[0] : "", path: k === "json" ? "" : "/order/id", pick: null, safe: false, full: false, showPassword: false };
   });
   var tool = "jwt";
   var result = null;      // what Copy takes: { text, label } of the screen as drawn
+  var FMT_KEY = "perfx-dev-fmt", fmt = "web";   // the script format shown: "web" (VuGen Web HTTP/HTML) | "devweb"
+  try { if (localStorage.getItem(FMT_KEY) === "devweb") fmt = "devweb"; } catch (e) { /* private window */ }
 
   function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
   function n(v) { return v.toLocaleString("en-GB"); }
@@ -53,13 +56,19 @@
       (cut ? '<div class="dt-row"><span class="dt-hint">The first ' + n(BIG) + " of " + n(text.length) + ' characters are shown. Copy takes everything.</span><button type="button" class="ds-btn ds-btn-sm" data-act="full">Show all</button></div>' : "");
   }
   function small(text) { return text.length > BIG ? text.slice(0, BIG) + "…" : text; }
-  // one script format: its name and file, where the code goes, its own Copy
-  var blocks = [];
-  function block(title, where, text) {
-    blocks.push(text);
-    return '<div class="dt-block"><div class="dt-row"><h3 class="dt-h3">' + title + '</h3><span class="dt-grow"></span><button type="button" class="ds-btn ds-btn-sm" data-copy="' + (blocks.length - 1) + '" aria-label="Copy the ' + title.replace(/ \(.*/, "") + ' code">Copy</button></div>' +
-      '<p class="dt-hint">' + where + "</p>" + '<pre class="dt-code">' + esc(small(text)) + "</pre></div>";
+  // the script code, one format at a time (the switch) → { html, copy }
+  function codeArea(web, devweb, where, use) {
+    var isWeb = fmt === "web", text = isWeb ? web : devweb;
+    return {
+      html: '<div class="dt-block"><div class="dt-row"><div class="ds-seg" role="group" aria-label="Script format">' +
+        '<button type="button" data-fmt="web" aria-pressed="' + isWeb + '">VuGen Web HTTP/HTML</button><button type="button" data-fmt="devweb" aria-pressed="' + !isWeb + '">DevWeb</button></div></div>' +
+        '<p class="dt-hint">' + where[isWeb ? 0 : 1] + '</p><pre class="dt-code" data-code>' + esc(small(text)) + "</pre>" +
+        (use ? '<p class="dt-hint">' + esc(use[isWeb ? 0 : 1]) + "</p>" : "") + "</div>",
+      copy: { label: isWeb ? "Copy VuGen code" : "Copy DevWeb code", text: text },
+    };
   }
+  var READS = ["Action.c — put it just before the request whose response it reads.", "main.js — put it in extractors: [ … ] of that new load.WebRequest."];
+  var SENDS = ["Action.c — goes inside web_custom_request( … ).", "main.js — goes inside new load.WebRequest({ … })."];
   function problem(title, why) { return '<div class="ds-note bad dt-note" role="alert"><span><b>' + esc(title) + "</b> " + esc(why) + "</span></div>"; }
   function table(head, rows) {
     return '<table class="dt-table"><thead><tr><th scope="col">' + head[0] + '</th><th scope="col">' + head[1] + "</th></tr></thead><tbody>" +
@@ -92,12 +101,12 @@
         out.html = codeBox(text, s.mode === "format", true);
         out.copy = { label: label, text: text };
       } else if (s.mode === "body") {
-        out.html = block("VuGen Web HTTP/HTML (Action.c)", "Goes inside web_custom_request( … ).", K.bodyWeb(s.input, window.escBodyBinary)) +
-          block("DevWeb (main.js)", "Goes inside new load.WebRequest({ … }).", K.bodyDevWeb(s.input));
-      } else out.html = tester("jsonpath", s, function (path) {
-        var r = window.StudioEdit.jget(JSON.parse(s.input), path);
-        return r.unknown ? { unknown: true } : r.none ? { count: 0 } : { count: 1, value: r.value };
-      });
+        var body = codeArea(K.bodyWeb(s.input, window.escBodyBinary), K.bodyDevWeb(s.input), SENDS);
+        out.html = body.html; out.copy = body.copy;
+      } else {
+        var found = jsonTester(s);
+        out.html = found.html; out.copy = found.copy;
+      }
       return out;
     },
     xml: function (s) {
@@ -111,16 +120,7 @@
       if (why) return { html: problem("Not well-formed XML.", why), status: "Not well-formed XML", kind: "bad", failed: true, copy: label ? { label: label, text: null } : null };
       var out = { status: "Well-formed XML", kind: "ok", copy: null };
       if (s.mode !== "path") { out.html = codeBox(text, false, true); out.copy = { label: label, text: text }; }
-      else out.html = tester("xpath", s, function (path) {
-        var r;
-        try { r = doc.evaluate(window.VugenCodegen.vugenXpath(path), doc, null, XPathResult.ANY_TYPE, null); } catch (e) { return { bad: true }; }
-        if (r.resultType === XPathResult.NUMBER_TYPE) return { count: 1, value: String(r.numberValue) };
-        if (r.resultType === XPathResult.STRING_TYPE) return { count: 1, value: r.stringValue };
-        if (r.resultType === XPathResult.BOOLEAN_TYPE) return { count: 1, value: String(r.booleanValue) };
-        var nodes = [], node;
-        while ((node = r.iterateNext())) nodes.push(node);
-        return nodes.length ? { count: nodes.length, value: nodes[0].textContent } : { count: 0 };
-      });
+      else { var found = xpathTester(s, doc); out.html = found.html; out.copy = found.copy; }
       return out;
     },
     url: function (s) {
@@ -157,19 +157,120 @@
     },
   };
 
-  // the value a path reaches, then the extractor for it in both script formats
-  function tester(kind, s, read) {
-    var path = s.path.trim();
-    if (!path) return '<p class="dt-hint">Type a path above to see its value and the extractor.</p>';
-    var r = read(path), value;
-    if (r.bad) return problem("Not an XPath.", "The browser cannot read this expression.");
+  // ── the testers: the value a path reaches, then the extractor for it ──
+  function valueBox(count, note, text) {
+    if (!count) return '<h3 class="dt-h3">Value <span class="ds-chip warn">No match</span></h3>';
+    return '<h3 class="dt-h3">' + (count === 1 || note !== ", all are saved" ? "Value" : "Values") + ' <span class="ds-chip ok">' + n(count) + (count === 1 ? " match" : " matches" + note) + '</span></h3><pre class="dt-code dt-values">' + esc(small(text)) + "</pre>";
+  }
+  function extractorArea(kind, path, selectAll, use) {
+    var code = K.extractor(kind, path, GEN, selectAll);
+    return codeArea(code.web, code.devweb, READS, use && use(code.name));
+  }
+  // what was clicked: which field of a list of objects, this one or all of them
+  function pickRows(p) {
+    var out = "";
+    if (!p) return out;
+    var seg = function (label, buttons) { return '<div class="dt-pick"><b>' + label + '</b><div class="ds-seg" role="group" aria-label="' + label + '">' + buttons + "</div></div>"; };
+    if (p.kind === "fields") out += seg("Field", p.fields.map(function (f, i) { return '<button type="button" data-field="' + i + '" aria-pressed="' + (f === p.chosen) + '">' + esc(f) + "</button>"; }).join(""));
+    if (p.choice) {
+      out += seg("Take", '<button type="button" data-take="one" aria-pressed="' + !p.all + '">' + (p.kind === "fields" ? "The first" : "This one") + "</button>" +
+        '<button type="button" data-take="all" aria-pressed="' + p.all + '">All in the list (' + n(p.count) + ")</button>");
+    }
+    return out;
+  }
+  function jsonTester(s) {
+    var p = s.pick, rows = pickRows(p), path = s.path.trim();
+    if (p && p.kind === "fields" && !p.chosen) {
+      var name = p.path.length ? "The list " + p.path[p.path.length - 1] : "The list";
+      return { html: rows + '<p class="dt-hint">' + esc(name) + " holds " + n(p.count) + (p.count === 1 ? " item" : " items") + ". Choose the field you need from each.</p>", copy: null };
+    }
+    if (!path) {
+      if (p) return { html: rows + '<p class="dt-hint">A path cannot hold this name.</p>', copy: null };
+      return { html: '<div class="dt-empty"><b>Click a name or a value on the left</b>Its path appears here, with the value and the script code. You can also type a path above.</div>', copy: null };
+    }
+    var doc = JSON.parse(s.input.replace(/^\uFEFF/, "")), many = /\[\*\]|\.\*/.test(path), value, count = 0;
+    var r = many ? window.StudioEdit.jnodes(doc, path) : window.StudioEdit.jget(doc, path);
     if (r.unknown) value = '<p class="dt-hint">This tester does not follow this path (.., filters and functions are not read here). The code is written for it all the same.</p>';
-    else if (!r.count) value = '<h3 class="dt-h3">Value <span class="ds-chip warn">No match</span></h3>';
-    else value = '<h3 class="dt-h3">Value <span class="ds-chip ok">' + n(r.count) + (r.count === 1 ? " match" : " matches, the first is saved") + '</span></h3><pre class="dt-code">' + esc(small(r.value)) + "</pre>";
-    var code = K.extractor(kind, path, GEN);
-    return value +
-      block("VuGen Web HTTP/HTML (Action.c)", "Put it just before the request whose response it reads.", code.web) +
-      block("DevWeb (main.js)", "Put it in extractors: [ … ] of that new load.WebRequest.", code.devweb);
+    else if (r.none) value = valueBox(0);
+    else {
+      var values = many ? r.nodes.map(function (v) { return v !== null && typeof v === "object" ? JSON.stringify(v) : String(v); }) : [r.value];
+      count = values.length;
+      value = valueBox(count, ", all are saved", values.join("\n"));
+    }
+    var code = extractorArea("jsonpath", path, many, many && function (v) {
+      return [
+        "The script then has {" + v + "_1}" + (count === 1 ? "" : " … {" + v + "_" + (count || "N") + "}") + ", and the number found in {" + v + "_count}.",
+        "The values are a list on the response: response.extractors." + v + "[0]" + (count === 1 ? "" : " … [" + (count ? count - 1 : "N") + "]") + ", where response is what sendSync() returned.",
+      ];
+    });
+    return { html: rows + value + code.html, copy: code.copy };
+  }
+  function xpathTester(s, doc) {
+    var path = s.path.trim();
+    if (!path) return { html: '<p class="dt-hint">Type a path above to see its value and the extractor.</p>', copy: null };
+    var r, count = 0, text = "";
+    try { r = doc.evaluate(window.VugenCodegen.vugenXpath(path), doc, null, XPathResult.ANY_TYPE, null); }
+    catch (e) { return { html: problem("Not an XPath.", "The browser cannot read this expression."), copy: null }; }
+    if (r.resultType === XPathResult.NUMBER_TYPE) { count = 1; text = String(r.numberValue); }
+    else if (r.resultType === XPathResult.STRING_TYPE) { count = 1; text = r.stringValue; }
+    else if (r.resultType === XPathResult.BOOLEAN_TYPE) { count = 1; text = String(r.booleanValue); }
+    else {
+      var first = r.iterateNext();
+      if (first) text = first.textContent;
+      for (var node = first; node; node = r.iterateNext()) count++;
+    }
+    var code = extractorArea("xpath", path, false);
+    return { html: valueBox(count, ", the first is saved", text) + code.html, copy: code.copy };
+  }
+
+  // ── click in the JSON to get the path ──
+  var read = { text: null, nodes: null };
+  function clicked(box) {
+    var s = state[tool];
+    if (tool !== "json" || s.mode !== "path") return;
+    // the box's own text: its places are what the click gives (a file's line ends differ)
+    var text = box.value, p = null;
+    try {
+      if (read.text !== text) { read.nodes = K.jsonCheck(text).ok ? K.jsonNodes(text) : null; read.text = text; }
+      p = read.nodes && K.jsonPick(read.nodes, box.selectionStart);
+    } catch (e) { p = null; }
+    if (!p) return;
+    clearTimeout(timer);
+    p.all = false;
+    if (p.kind === "fields") { p.chosen = null; p.choice = false; s.path = ""; }
+    else {
+      if (p.choice) { var every = window.StudioEdit.jnodes(JSON.parse(text.replace(/^\uFEFF/, "")), K.jsonPathOf(K.jsonPathAll(p.path)) || ""); p.count = every.nodes ? every.nodes.length : 0; }
+      s.path = K.jsonPathOf(p.path) || "";
+      if (!s.path) p.choice = false;
+    }
+    s.pick = p;
+    $("dt-path").value = s.path;
+    draw();
+    $("dt-out").scrollTop = 0;
+  }
+  function chooseField(i) {
+    var s = state[tool], p = s.pick;
+    p.chosen = p.fields[i];
+    p.choice = true;
+    p.full = p.path.concat([0, p.chosen]);
+    var every = window.StudioEdit.jnodes(JSON.parse(s.input.replace(/^\uFEFF/, "")), K.jsonPathOf(K.jsonPathAll(p.full)));
+    p.count = every.nodes ? every.nodes.length : 0;
+    take(true);
+  }
+  function take(all) {
+    var s = state[tool], p = s.pick, path = p.kind === "fields" ? p.full : p.path;
+    p.all = all;
+    s.path = K.jsonPathOf(all ? K.jsonPathAll(path) : path) || "";
+    $("dt-path").value = s.path;
+    draw();
+  }
+  function mark() {
+    var s = state[tool], box = $("dt-in"), back = $("dt-back"), v = box.value;
+    var m = tool === "json" && s.mode === "path" && s.pick && v.length <= BIG && s.pick.mark;
+    if (!m) { back.textContent = ""; return; }
+    back.style.width = box.clientWidth + "px";
+    back.innerHTML = esc(v.slice(0, m[0])) + "<mark>" + esc(v.slice(m[0], m[1])) + "</mark>" + esc(v.slice(m[1])) + "\n";
+    back.scrollTop = box.scrollTop;
   }
 
   // ── drawing ──
@@ -192,12 +293,11 @@
     if (path) {
       $("dt-path").value = s.path;
       $("dt-path").setAttribute("aria-label", tool === "json" ? "JSON path" : "XPath");
-      $("dt-path-hint").textContent = tool === "json" ? "JSON path, for example $.items[0].sku" : "XPath, for example /order/id or //item/@sku";
+      $("dt-path-hint").textContent = tool === "json" ? "Click in the JSON on the left, or type a path such as $.items[0].sku" : "XPath, for example /order/id or //item/@sku";
     }
   }
   function draw() {
     var s = state[tool];
-    blocks = [];
     var r;
     $("dt-size").textContent = size(s.input);
     $("dt-clear").disabled = !s.input;
@@ -215,12 +315,12 @@
     }
     result = r;
     $("dt-out").innerHTML = r.html;
-    // where two scripts are shown each has its own Copy; otherwise the one main button, saying what it takes
-    var copy = $("dt-copy"), shown = r.copy || (blocks.length ? null : { label: "Copy", text: null });
-    copy.hidden = !shown;
-    if (shown) { copy.textContent = shown.label; copy.disabled = !shown.text; }
+    // the one main button, saying what it takes
+    var copy = $("dt-copy"), shown = r.copy || { label: "Copy", text: null };
+    copy.textContent = shown.label; copy.disabled = !shown.text;
     $("dt-status").textContent = r.status;
     $("dt-status").setAttribute("data-kind", r.kind);
+    mark();
   }
   var timer = 0;
   function later() {
@@ -232,7 +332,7 @@
 
   function setInput(text) {
     var s = state[tool];
-    s.input = text; s.full = false; s.showPassword = false;
+    s.input = text; s.full = false; s.showPassword = false; s.pick = null;
     $("dt-in").value = text;
     draw();
   }
@@ -240,7 +340,7 @@
     if (!TOOLS[name]) return;
     clearTimeout(timer);
     tool = name;
-    if (text != null) { state[name].input = text; state[name].full = false; state[name].showPassword = false; }
+    if (text != null) { state[name].input = text; state[name].full = false; state[name].showPassword = false; state[name].pick = null; }
     $("dt-in").value = state[name].input;
     head(); draw();
   }
@@ -267,7 +367,7 @@
     if (file.size > MAX_FILE) { fail("The file is larger than 10 MB."); return; }
     var into = tool, reader = new FileReader();
     reader.onload = function () {
-      state[into].input = String(reader.result); state[into].full = false; state[into].showPassword = false;
+      state[into].input = String(reader.result); state[into].full = false; state[into].showPassword = false; state[into].pick = null;
       if (into === tool) { $("dt-in").value = state[into].input; draw(); }
     };
     reader.onerror = function () { fail("The file could not be read."); };
@@ -275,8 +375,11 @@
   }
 
   // ── what a click or a key does ──
-  $("dt-in").addEventListener("input", function () { var s = state[tool]; s.input = this.value; s.full = false; s.showPassword = false; later(); });
-  $("dt-path").addEventListener("input", function () { state[tool].path = this.value; later(); });
+  $("dt-in").addEventListener("input", function () { var s = state[tool]; s.input = this.value; s.full = false; s.showPassword = false; s.pick = null; mark(); later(); });
+  $("dt-in").addEventListener("click", function () { clicked(this); });
+  $("dt-in").addEventListener("scroll", function () { $("dt-back").scrollTop = this.scrollTop; });
+  if (window.ResizeObserver) new ResizeObserver(mark).observe($("dt-in"));
+  $("dt-path").addEventListener("input", function () { state[tool].path = this.value; state[tool].pick = null; mark(); later(); });
   $("dt-safe").addEventListener("change", function () { state[tool].safe = this.checked; draw(); });
   $("dt-modes").addEventListener("click", function (e) {
     var b = e.target.closest("[data-mode]");
@@ -289,15 +392,25 @@
   $("dt-sample").addEventListener("click", function () {
     var m = state[tool].mode;
     setInput(tool === "jwt" ? sampleJwt() : SAMPLES[tool + m] || SAMPLES[tool]);
-    if (tool === "json" || tool === "xml") { state[tool].path = tool === "json" ? "$.access_token" : "/order/id"; head(); draw(); }
+    if (tool === "json" || tool === "xml") { state[tool].path = tool === "json" ? "" : "/order/id"; head(); draw(); }
   });
   $("dt-clear").addEventListener("click", function () { setInput(""); $("dt-in").focus(); });
   $("dt-open").addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $("dt-file").click(); } });
   $("dt-file").addEventListener("change", function () { readFile(this.files[0]); this.value = ""; });
   $("dt-copy").addEventListener("click", function () { if (result && result.copy && result.copy.text != null) copyText(result.copy.text, this); });
+  // a button that draws the result again keeps the keyboard focus
+  function refocus(selector) { var b = $("dt-out").querySelector(selector); if (b) b.focus(); }
   $("dt-out").addEventListener("click", function (e) {
-    var c = e.target.closest("[data-copy]");
-    if (c) { copyText(blocks[+c.dataset.copy], c); return; }
+    var f = e.target.closest("[data-fmt]");
+    if (f) {
+      fmt = f.dataset.fmt;
+      try { localStorage.setItem(FMT_KEY, fmt); } catch (err) { /* private window */ }
+      draw(); refocus('[data-fmt="' + fmt + '"]'); return;
+    }
+    var t = e.target.closest("[data-take]");
+    if (t) { var which = t.dataset.take; take(which === "all"); refocus('[data-take="' + which + '"]'); return; }
+    var field = e.target.closest("[data-field]");
+    if (field) { var i = +field.dataset.field; chooseField(i); refocus('[data-field="' + i + '"]'); return; }
     var a = e.target.closest("[data-act]");
     if (!a) return;
     if (a.dataset.act === "full") { state[tool].full = true; draw(); }

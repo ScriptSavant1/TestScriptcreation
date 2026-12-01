@@ -519,6 +519,11 @@ if (require.main === module) (async () => {
       await shot('Dev tools JWT', 'jwt', '');
       await shot('Dev tools JSON', 'json', 'format');
       await shot('Dev tools JSON path', 'json', 'path', null, '$.access_token');
+      // click to get the path: nothing yet, a list of objects with a field chosen (DevWeb), a value inside a list
+      await shot('Dev tools JSON path empty', 'json', 'path');
+      const clickText = (what) => f.evaluate((w) => { const t = document.getElementById('dt-in'), i = t.value.indexOf(w) + 1; t.setSelectionRange(i, i); t.dispatchEvent(new MouseEvent('click', { bubbles: true })); }, what);
+      await clickText('"items"'); await f.click('[data-field="0"]'); await f.click('[data-fmt="devweb"]'); await p.waitForTimeout(300); await run('Dev tools JSON path field', 'devtools');
+      await f.click('[data-fmt="web"]'); await clickText('MS-118'); await p.waitForTimeout(300); await run('Dev tools JSON path in a list', 'devtools');
       await shot('Dev tools JSON body', 'json', 'body');
       await shot('Dev tools JSON mistake', 'json', 'format', '{"a":1,}');
       await shot('Dev tools wrong paste', 'json', 'format', '<a><b>1</b></a>');

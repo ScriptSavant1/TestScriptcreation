@@ -199,8 +199,8 @@ Proof for any page change: `regression-tests/tools/workload/behave.js` (old page
 |------|---------|
 | `developer-tools/config/dev-tools.json` | The on / off switch `{ "enabled": true }`, read on every request (no restart); unreadable → on, with a warning |
 | `developer-tools/server.js` | `enabled()`, `mount()`: `/dev-tools` page + `/dt` files, 404 while off; `server.js` loads it if the folder is there and passes `devTools` to index.ejs |
-| `developer-tools/engine/dev-tools.js` | UMD `DevKit`: JSON (token based: literals kept), XML, JWT, Base64, URL, `detect`, `extractor` (Studio's `webHttpCorrCode` / `devwebExtractorDecl`), request body (`escBodyBinary`) |
-| `developer-tools/web/` | One page (`data-portal-tool="devtools"`), five tools, `window.DevTools.open(name)`; loads `studio-codegen.js`, `shared/vugen-codegen.js`, `portal/studio-editor.js` (`StudioEdit.jget`). Nothing pasted goes to storage or the server |
+| `developer-tools/engine/dev-tools.js` | UMD `DevKit`: JSON (token based: literals kept), XML, JWT, Base64, URL, `detect`, `extractor` (Studio's `webHttpCorrCode` / `devwebExtractorDecl`; 4th argument selectAll), request body (`escBodyBinary`), click-to-path (`jsonNodes`, `jsonPick`, `jsonPathOf` — null = `[*]`, `jsonPathAll` = innermost list) |
+| `developer-tools/web/` | One page (`data-portal-tool="devtools"`), five tools, `window.DevTools.open(name)`; loads `studio-codegen.js`, `shared/vugen-codegen.js`, `portal/studio-editor.js` (`StudioEdit.jget` / `jnodes`). Click in the JSON (Path tester) → path (`clicked`, offsets from the box's own text), mark drawn by a hidden copy behind the box (`#dt-back`); one script format at a time (pref `perfx-dev-fmt`), the one Copy button names it. Nothing pasted goes to storage or the server |
 | Portal parts | shell.ejs group `#sb-dev-head` / `#sb-dev-rail` / `#sb-dev`, shell.js pages `dev-jwt` … `dev-b64` (pref `perfx-dev-nav`), Home strip `.hm-dev`, Help `hacc-devtools`, panel `portal-devtools` — each only while on. No usage ping |
 
 Proof: `developer-tools/tests/` and `regression-tests/tools/devtools/walk.js`.

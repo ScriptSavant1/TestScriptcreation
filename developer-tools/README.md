@@ -14,6 +14,10 @@ The next page load has no menu group, no Home strip, no Help section and no quic
 
 Copying a new release over the server replaces this file: check it afterwards if the tools should stay off.
 
+## JSON path tester and script formats
+
+A click on a name, value or bracket in the JSON gives its path; a value in a list offers this one or all of the list, a list of objects asks for the field. A path with `[*]` or `.*` saves every match. The testers and the request body show one script format at a time; the choice is the only thing the tools keep in the browser (`perfx-dev-fmt`).
+
 ## Files
 
 | Path | What it holds |

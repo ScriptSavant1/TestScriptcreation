@@ -111,6 +111,74 @@
     return "body: " + jsonFormat(text, 4) + ",";
   }
 
+  // ── click to get the path ──
+  // Where everything is in a JSON text (the text must be valid) → nodes in text order:
+  // { path: [names, numbers], type: "object" | "list" | "value", s, e, key: { s, e } | null, close: { s, e }, kids }
+  function jsonNodes(text) {
+    var re = /"(?:\\.|[^"\\])*"|[{}\[\]:,]|[^\s{}\[\]:,"]+/g, str = String(text), m, all = [], open = [], name = null;
+    while ((m = re.exec(str))) {
+      var v = m[0], from = m.index, to = from + v.length, top = open[open.length - 1];
+      if (v === "," || v === ":") continue;
+      if (v === "}" || v === "]") { top.close = { s: from, e: to }; top.e = to; open.pop(); continue; }
+      if (top && top.type === "object" && !name) { name = { s: from, e: to, text: JSON.parse(v) }; continue; }
+      var node = { path: top ? top.path.concat([top.type === "object" ? name.text : top.kids.length]) : [], type: v === "{" ? "object" : v === "[" ? "list" : "value", s: from, e: to, key: name };
+      name = null;
+      if (top) top.kids.push(node);
+      all.push(node);
+      if (node.type !== "value") { node.kids = []; open.push(node); }
+    }
+    return all;
+  }
+  // names and numbers → "$.items[0].sku"; null in the list = every item ([*]). A name no path can hold → null.
+  function jsonPathOf(path) {
+    var out = "$";
+    for (var i = 0; i < path.length; i++) {
+      var p = path[i];
+      if (p === null) out += "[*]";
+      else if (typeof p === "number") out += "[" + p + "]";
+      else if (/^[A-Za-z_$][\w$-]*$/.test(p)) out += "." + p;
+      else if (p === "*" || /[\u0000-\u001f]/.test(p) || (p.indexOf("'") >= 0 && p.indexOf('"') >= 0)) return null;
+      else out += p.indexOf("'") >= 0 ? '["' + p + '"]' : "['" + p + "']";
+    }
+    return out;
+  }
+  // the same path, taking every item of its innermost list instead of one
+  function jsonPathAll(path) {
+    var out = path.slice();
+    for (var i = out.length - 1; i >= 0; i--) if (typeof out[i] === "number") { out[i] = null; break; }
+    return out;
+  }
+  // what a click at a place in the text means (a name, a value or a bracket; anywhere else → null):
+  //   { kind: "path", mark: [from, to], path, choice }        choice: this one or all in its list
+  //   { kind: "fields", mark, path, fields, count }           a list of objects: which field of each
+  function jsonPick(nodes, pos) {
+    var inside = function (a, edge) { return !!a && pos >= a.s && (edge ? pos <= a.e : pos < a.e); };
+    var node = null, mark = null;
+    // a click on the right half of the last character puts the cursor after it: second round, ends included
+    for (var edge = 0; edge < 2 && !node; edge++) {
+      for (var i = nodes.length - 1; i >= 0 && !node; i--) {
+        var n = nodes[i];
+        if (inside(n.key, edge)) { node = n; mark = [n.key.s, n.key.e]; }
+        else if (n.type === "value" ? inside(n, edge) : inside({ s: n.s, e: n.s + 1 }, edge) || inside(n.close, edge)) { node = n; mark = [n.s, n.type === "value" ? n.e : n.s + 1]; }
+      }
+    }
+    if (!node) return null;
+    if (node.type === "list" && node.kids.length) {
+      if (node.kids.every(function (k) { return k.type === "object"; })) {
+        var fields = [], seen = Object.create(null);
+        node.kids.forEach(function (k) {
+          k.kids.forEach(function (f) {
+            var name = f.path[f.path.length - 1];
+            if (f.type === "value" && !seen[name] && jsonPathOf([name])) { seen[name] = true; fields.push(name); }
+          });
+        });
+        if (fields.length) return { kind: "fields", mark: mark, path: node.path, fields: fields, count: node.kids.length };
+      } else if (node.kids.every(function (k) { return k.type === "value"; })) return { kind: "path", mark: mark, path: node.path.concat([null]), choice: false };
+    }
+    if (!node.path.length) return null;   // the whole text
+    return { kind: "path", mark: mark, path: node.path, choice: node.type === "value" && node.path.some(function (p) { return typeof p === "number"; }) };
+  }
+
   // ── Base64 and bytes ──
   function bytesOf(b64) {
     var bin = atob(b64), a = new Uint8Array(bin.length);
@@ -285,9 +353,10 @@
     var n = words ? words[words.length - 1].replace(/[^A-Za-z0-9_]/g, "_") : "";
     return /^[A-Za-z]/.test(n) ? n : "value";
   }
-  // kind: "jsonpath" | "xpath"; gen = { webHttpCorrCode, devwebExtractorDecl } of Script Studio
-  function extractor(kind, path, gen) {
+  // kind: "jsonpath" | "xpath"; gen = { webHttpCorrCode, devwebExtractorDecl } of Script Studio; selectAll: every match
+  function extractor(kind, path, gen, selectAll) {
     var corr = { name: pathName(path), extractorType: kind, extractorConfig: { path: String(path) } };
+    if (selectAll) corr.extractorConfig.selectAll = true;
     // Studio indents the call by one tab (it sits inside Action()); a snippet starts at the margin
     var web = gen.webHttpCorrCode(corr, "\t").replace(/^\t/gm, "").replace(/\s+$/, "");
     return { name: corr.name, web: web, devweb: gen.devwebExtractorDecl(corr) };
@@ -295,6 +364,7 @@
 
   return {
     jsonCheck: jsonCheck, jsonFormat: jsonFormat, jsonMinify: jsonMinify, unsafeForJs: unsafeForJs, bodyWeb: bodyWeb, bodyDevWeb: bodyDevWeb,
+    jsonNodes: jsonNodes, jsonPathOf: jsonPathOf, jsonPathAll: jsonPathAll, jsonPick: jsonPick,
     b64Decode: b64Decode, b64Encode: b64Encode, basicAuth: basicAuth, decodeJwt: decodeJwt, span: span,
     urlDecode: urlDecode, urlEncode: urlEncode, queryTable: queryTable,
     xmlFormat: xmlFormat, xmlMinify: xmlMinify, detect: detect, pathName: pathName, extractor: extractor,

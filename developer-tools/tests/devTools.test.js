@@ -257,3 +257,80 @@ describe('the on / off switch', () => {
     } finally { listener.close(); }
   });
 });
+
+describe('click to get the path', () => {
+  const E = require('../../src/web/public/portal/studio-editor.js');
+  const text = [
+    '{',
+    '  "id": "A-1",',
+    '  "customer": { "email": "a@example.com", "content type": "x", "it\'s": 1 },',
+    '  "items": [',
+    '    { "sku": "B-1", "tags": ["new", "gift"] },',
+    '    { "sku": "P-4", "tags": [] }',
+    '  ],',
+    '  "empty": [],',
+    '  "mixed": [1, { "a": 2 }],',
+    '  "orders": [ { "lines": [ { "n": 1 }, { "n": 2 } ] } ],',
+    '  "last": null',
+    '}',
+  ].join('\n');
+  const nodes = D.jsonNodes(text);
+  const at = (what, from) => text.indexOf(what, from ? text.indexOf(from) : 0) + 1;
+  const pick = (what, from) => D.jsonPick(nodes, at(what, from));
+  const pathOf = (what, from) => D.jsonPathOf(pick(what, from).path);
+
+  test('a value or its name gives the same path', () => {
+    expect(pathOf('a@example.com')).toBe('$.customer.email');
+    expect(pathOf('"email"')).toBe('$.customer.email');
+    expect(pick('a@example.com').choice).toBe(false);
+    expect(text.slice(...pick('a@example.com').mark)).toBe('"a@example.com"');
+    expect(pathOf('null')).toBe('$.last');
+  });
+  test('names that need brackets', () => {
+    expect(pathOf('content type')).toBe("$.customer['content type']");
+    expect(pathOf('it\'s')).toBe('$.customer["it\'s"]');
+    expect(D.jsonPathOf(['*'])).toBeNull();
+    expect(D.jsonPathOf(['a\'b"c'])).toBeNull();
+  });
+  test('inside a list: this one, or all of the innermost list', () => {
+    const p = pick('P-4');
+    expect(p.choice).toBe(true);
+    expect(D.jsonPathOf(p.path)).toBe('$.items[1].sku');
+    expect(D.jsonPathOf(D.jsonPathAll(p.path))).toBe('$.items[*].sku');
+    const deep = pick('2 }', '"orders"');
+    expect(D.jsonPathOf(deep.path)).toBe('$.orders[0].lines[1].n');
+    expect(D.jsonPathOf(D.jsonPathAll(deep.path))).toBe('$.orders[0].lines[*].n');
+  });
+  test('a list: of objects asks which field, of values takes all, otherwise the list itself', () => {
+    expect(pick('"items"')).toMatchObject({ kind: 'fields', fields: ['sku'], count: 2, path: ['items'] });
+    expect(D.jsonPathOf(pick('"tags"').path)).toBe('$.items[0].tags[*]');
+    expect(pathOf('"empty"')).toBe('$.empty');
+    expect(pathOf('"mixed"')).toBe('$.mixed');
+  });
+  test('brackets, the end of a word, the whole text and blank places', () => {
+    expect(D.jsonPathOf(D.jsonPick(nodes, text.indexOf('{ "email"')).path)).toBe('$.customer');
+    expect(D.jsonPathOf(D.jsonPick(nodes, text.indexOf('"A-1"') + 5).path)).toBe('$.id');
+    expect(D.jsonPick(nodes, 0)).toBeNull();
+    expect(D.jsonPick(nodes, 2)).toBeNull();
+    const list = '[{"a":1},{"a":2}]';
+    expect(D.jsonPick(D.jsonNodes(list), 0)).toMatchObject({ kind: 'fields', fields: ['a'], path: [] });
+    expect(D.jsonPathOf(D.jsonPick(D.jsonNodes(list), list.indexOf('2')).path)).toBe('$[1].a');
+  });
+  test('every path a click can give is one Studio\'s reader follows to the clicked value', () => {
+    const doc = JSON.parse(text);
+    nodes.filter((n) => n.type === 'value').forEach((n) => {
+      const found = E.jnodes(doc, D.jsonPathOf(n.path));
+      expect(found.nodes).toEqual([JSON.parse(text.slice(n.s, n.e))]);
+    });
+  });
+  test('very deep JSON is walked without running out of stack', () => {
+    const deep = '['.repeat(20000) + ']'.repeat(20000);
+    expect(D.jsonNodes(deep).length).toBe(20000);
+  });
+  test('all matches: SelectAll and a list in the code', () => {
+    const one = D.extractor('jsonpath', '$.items[1].sku', studio), all = D.extractor('jsonpath', '$.items[*].sku', studio, true);
+    expect(one.web).not.toMatch(/SelectAll/);
+    expect(all.web).toMatch(/"SelectAll=Yes",/);
+    expect(all.devweb).toBe('new load.JsonPathExtractor("sku", "$.items[*].sku", true)');
+  });
+});

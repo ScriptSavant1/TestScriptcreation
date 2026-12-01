@@ -3,9 +3,11 @@
 // Developer tools, clicked through as a user: menu group, icon rail, each tool and mode, Copy, the wrong paste, files,
 // privacy (nothing kept in the browser, nothing sent), themes, Home, quick search, widths.
 //   node walk.js [portalUrl=http://localhost:3999/converter/]
-const path = require('path'), fs = require('fs'), os = require('os');
+const path = require('path');
 const { chromium } = require(path.resolve(__dirname, '../../../cdp-recorder/recorder/node_modules/playwright-core'));
 const BASE = process.argv[2] || 'http://localhost:3999/converter/';
+
+const asFile = (name, text) => ({ name, mimeType: 'application/json', buffer: Buffer.from(text, 'utf8') });
 
 let passed = 0, total = 0;
 function ok(name, cond, extra) { total++; if (cond) passed++; else console.log('FAIL ' + name + (extra !== undefined ? ' — ' + JSON.stringify(extra).slice(0, 300) : '')); }
@@ -72,22 +74,86 @@ function ok(name, cond, extra) { total++; if (cond) passed++; else console.log('
   await f.click('#dt-copy');
   ok('Copy JSON', /\n    "access_token": "9f3c1e7a52b8",/.test(await clip()));
   await mode('path');
+  const path_ = () => f.inputValue('#dt-path');
+  const code = () => f.evaluate(() => { const e = document.querySelector('#dt-out [data-code]'); return e ? e.textContent : ''; });
+  const fmt = async (x) => { await f.click('[data-fmt="' + x + '"]'); await settle(); };
+  const pressed = (s) => f.evaluate((x) => [...document.querySelectorAll(x + '[aria-pressed="true"]')].map((b) => b.textContent).join(), s);
+  // a real mouse click in the middle of a piece of the text in the box
+  const clickText = async (what, from) => {
+    const at = await f.evaluate(([w, fr]) => {
+      const ta = document.getElementById('dt-in'), v = ta.value, i = v.indexOf(w, fr ? v.indexOf(fr) : 0) + Math.floor(w.length / 2);
+      const c = getComputedStyle(ta), d = document.createElement('div');
+      ['font', 'padding', 'boxSizing', 'lineHeight', 'overflowWrap'].forEach((k) => { d.style[k] = c[k]; });
+      Object.assign(d.style, { position: 'fixed', left: '0', top: '0', whiteSpace: 'pre-wrap', width: ta.clientWidth + 'px', visibility: 'hidden' });
+      d.textContent = v; document.body.appendChild(d);
+      const range = document.createRange(); range.setStart(d.firstChild, i); range.setEnd(d.firstChild, i + 1);
+      const r = range.getBoundingClientRect(), box = ta.getBoundingClientRect(); d.remove();
+      return { x: r.left + r.width / 4, y: r.top + r.height / 2 - ta.scrollTop };
+    }, [what, from]);
+    await f.click('#dt-in', { position: at }); await settle();
+  };
+  const marked = () => txt('#dt-back mark');
+  ok('path tester starts empty and says to click', (await path_()) === '' && /Click a name or a value on the left/.test(await txt('#dt-out')) && await f.isDisabled('#dt-copy'));
+  await clickText('9f3c1e7a52b8');
   out = await txt('#dt-out');
-  ok('path tester: value and both extractors', /1 match/.test(out) && /9f3c1e7a52b8/.test(out) && /web_reg_save_param_json\("ParamName=access_token",/.test(out) && /new load\.JsonPathExtractor\("access_token", "\$\.access_token"\)/.test(out), out);
-  ok('the VuGen code starts at the margin', /^web_reg_save_param_json/.test(await f.evaluate(() => document.querySelectorAll('#dt-out .dt-block pre')[0].textContent)));
-  ok('both script formats are named in full', /VuGen Web HTTP\/HTML \(Action\.c\)/.test(out) && /DevWeb \(main\.js\)/.test(out));
-  ok('no main Copy where each block has its own', !(await f.isVisible('#dt-copy')) && (await f.$$('[data-copy]')).length === 2);
-  await f.click('[data-copy="1"]');
-  ok('Copy of the DevWeb block', (await clip()) === 'new load.JsonPathExtractor("access_token", "$.access_token")');
+  ok('click a value: its path, value and code', (await path_()) === '$.access_token' && /1 match/.test(out) && /9f3c1e7a52b8/.test(out) && /^web_reg_save_param_json\("ParamName=access_token",/.test(await code()), [await path_(), out]);
+  ok('what was clicked is marked', (await marked()) === '"9f3c1e7a52b8"', await marked());
+  ok('the box keeps the focus and nothing is selected', await f.evaluate(() => { const e = document.activeElement; return e.id === 'dt-in' && e.selectionStart === e.selectionEnd; }));
+  ok('one format shown, named in full on the switch', (await pressed('[data-fmt]')) === 'VuGen Web HTTP/HTML' && !/JsonPathExtractor/.test(await txt('#dt-out')) && (await f.$$('#dt-out [data-code]')).length === 1);
+  await f.click('#dt-copy');
+  ok('Copy VuGen code', (await clip()) === (await code()));
+  await fmt('devweb');
+  ok('DevWeb', (await code()) === 'new load.JsonPathExtractor("access_token", "$.access_token")' && !/web_reg_save/.test(await txt('#dt-out')) && (await txt('#dt-copy')) === 'Copy DevWeb code' && await f.evaluate(() => document.activeElement.getAttribute('data-fmt') === 'devweb'));
+  await f.click('#dt-copy');
+  ok('Copy DevWeb code', (await clip()) === 'new load.JsonPathExtractor("access_token", "$.access_token")');
+  await fmt('web');
+
+  await clickText('MS-118');
+  ok('inside a list: this one', (await path_()) === '$.items[1].sku' && (await pressed('[data-take]')) === 'This one' && /All in the list \(2\)/.test(await txt('#dt-out')));
+  await f.click('[data-take="all"]'); await settle();
+  out = await txt('#dt-out');
+  ok('all in the list: every value, SelectAll', (await path_()) === '$.items[*].sku' && /2 matches, all are saved/.test(out) && /KB-201\nMS-118/.test(out) && /"SelectAll=Yes",/.test(await code()) && /\{sku_1\} … \{sku_2\}/.test(out) && /\{sku_count\}/.test(out), out);
+  await fmt('devweb');
+  ok('all, DevWeb', (await code()) === 'new load.JsonPathExtractor("sku", "$.items[*].sku", true)' && /response\.extractors\.sku\[0\] … \[1\]/.test(await txt('#dt-out')));
+  await fmt('web');
+  await f.click('[data-take="one"]'); await settle();
+  ok('back to this one', (await path_()) === '$.items[1].sku' && !/SelectAll/.test(await code()));
+
+  await clickText('"items"');
+  ok('a list of objects: which field', (await path_()) === '' && /The list items holds 2 items/.test(await txt('#dt-out')) && (await f.$$eval('[data-field]', (l) => l.map((b) => b.textContent).join())) === 'sku,qty,price' && await f.isDisabled('#dt-copy'));
+  await f.click('[data-field="0"]'); await settle();
+  ok('a field: all of them', (await path_()) === '$.items[*].sku' && (await pressed('[data-field]')) === 'sku' && (await pressed('[data-take]')) === 'All in the list (2)');
+  await f.click('[data-field="2"]'); await settle();
+  ok('another field can be chosen', (await path_()) === '$.items[*].price' && /24\.5\n12/.test(await txt('#dt-out')));
+  await f.click('[data-take="one"]'); await settle();
+  ok('the first only', (await path_()) === '$.items[0].price' && (await pressed('[data-take]')) === 'The first');
+  await clickText('"customer"');
+  ok('an object: its path', (await path_()) === '$.customer' && /"region":"EU"/.test(await txt('#dt-out')));
+
   await f.fill('#dt-path', '$.items[1].sku'); await settle();
-  ok('another path', /MS-118/.test(await txt('#dt-out')) && /ParamName=sku/.test(await txt('#dt-out')) && await f.evaluate(() => document.activeElement.id === 'dt-path'));
+  ok('a typed path; the mark goes', /MS-118/.test(await txt('#dt-out')) && /ParamName=sku/.test(await code()) && (await marked()) === null && await f.evaluate(() => document.activeElement.id === 'dt-path'));
+  await f.fill('#dt-path', '$.items[*].sku'); await settle();
+  ok('a typed [*] takes all', /2 matches, all are saved/.test(await txt('#dt-out')) && /SelectAll/.test(await code()));
   await f.fill('#dt-path', '$.nothing'); await settle();
   ok('no match is said', /No match/.test(await txt('#dt-out')));
   await f.fill('#dt-path', '$..sku'); await settle();
-  ok('a path the tester does not follow is said', /does not follow/.test(await txt('#dt-out')) && /JsonPathExtractor\("sku"/.test(await txt('#dt-out')));
+  ok('a path the tester does not follow is said', /does not follow/.test(await txt('#dt-out')) && /ParamName=sku/.test(await code()));
+
+  // typing in the box works as before; a file with Windows line ends is clicked where it shows
+  await clickText('A-10442'); await f.press('#dt-in', 'End'); await f.type('#dt-in', ' '); await settle();
+  ok('typing after a click edits the text and drops the mark', (await marked()) === null && /\$\.orderId/.test(await path_()));
+  const crlf = '\ufeff{\r\n  "a": 1,\r\n  "b": 2,\r\n  "c": {\r\n    "tags": ["x", "y"]\r\n  }\r\n}\r\n';
+  await f.setInputFiles('#dt-file', asFile('crlf.json', crlf)); await settle(); await settle();
+  await clickText('"tags"');
+  ok('a file with CRLF and a byte order mark: the click lands; plain list takes all', (await path_()) === '$.c.tags[*]' && (await marked()) === '"tags"' && /x\ny/.test(await txt('#dt-out')), [await path_(), await marked(), await txt('#dt-out')]);
+  await fmt('devweb'); await go('url'); await go('json');
+  ok('path, mark and format stay when you come back', (await path_()) === '$.c.tags[*]' && (await marked()) === '"tags"' && (await pressed('[data-fmt]')) === 'DevWeb');
+
   await mode('body');
-  out = await txt('#dt-out');
-  ok('request body for both formats', /"BodyBinary=\{\\"orderId\\":\\"A-10442\\"/.test(out) && /body: \{\n    "orderId": "A-10442",/.test(out), out.slice(0, 200));
+  ok('request body, DevWeb only', /^body: \{/.test(await code()) && !/BodyBinary/.test(await txt('#dt-out')));
+  ok('the mark is only for the path tester', (await marked()) === null);
+  await fmt('web'); await f.click('#dt-sample'); await settle();
+  ok('request body, VuGen only', /^"BodyBinary=\{\\"orderId\\":\\"A-10442\\"/.test(await code()) && !/body: \{/.test(await txt('#dt-out')) && (await txt('#dt-copy')) === 'Copy VuGen code');
   await mode('format');
   await paste('{\n  "a": 1,\n}');
   ok('a mistake: line and column', /Not valid JSON\. Line 3, column 1/.test(await txt('#dt-out')) && (await txt('#dt-status')) === 'Mistake on line 3' && await f.isDisabled('#dt-copy'));
@@ -104,7 +170,10 @@ function ok(name, cond, extra) { total++; if (cond) passed++; else console.log('
   await f.click('#dt-sample'); await settle(); await mode('path');
   out = await txt('#dt-out');
   ok('XPath finds the value in a document with a namespace', /1 match/.test(out) && /A-10442/.test(out), out);
-  ok('XPath extractors: local-name() for VuGen, plain for DevWeb', /local-name\(\)='order'/.test(out) && /new load\.XpathExtractor\("id", "\/order\/id"\)/.test(out));
+  ok('XPath, VuGen: local-name()', /local-name\(\)='order'/.test(await code()));
+  await fmt('devweb');
+  ok('XPath, DevWeb: plain names', (await code()) === 'new load.XpathExtractor("id", "/order/id")');
+  await fmt('web');
   await f.fill('#dt-path', '//item/@sku'); await settle();
   ok('several matches: the first is saved', /2 matches, the first is saved/.test(await txt('#dt-out')) && /KB-201/.test(await txt('#dt-out')));
   await f.fill('#dt-path', '///'); await settle();
@@ -157,8 +226,7 @@ function ok(name, cond, extra) { total++; if (cond) passed++; else console.log('
   ok('Clear', (await f.inputValue('#dt-in')) === '' && await f.isDisabled('#dt-clear'));
 
   // files and large input
-  const big = path.join(os.tmpdir(), 'devtools-walk-big.json');
-  fs.writeFileSync(big, JSON.stringify(new Array(6000).fill({ key: 'value-0123456789', n: 1 })));
+  const big = asFile('big.json', JSON.stringify(new Array(6000).fill({ key: 'value-0123456789', n: 1 })));
   await go('json'); await mode('format');
   await f.setInputFiles('#dt-file', big); await p.waitForTimeout(1500);
   ok('a file is opened; large result is cut with Show all', /characters are shown/.test(await txt('#dt-out')) && (await f.$('[data-act="full"]')) !== null);
@@ -166,11 +234,11 @@ function ok(name, cond, extra) { total++; if (cond) passed++; else console.log('
   ok('Copy takes everything', (await clip()).length > 300000);
   await f.click('[data-act="full"]'); await p.waitForTimeout(800);
   ok('Show all', !(await f.$('[data-act="full"]')));
-  fs.unlinkSync(big);
 
   // ── privacy ──
   await paste('{"marker":"zzz-private-zzz"}');
   const kept = await f.evaluate(() => JSON.stringify([Object.assign({}, localStorage), Object.assign({}, sessionStorage), document.cookie]));
+  ok('the format chosen is kept', await f.evaluate(() => localStorage.getItem('perfx-dev-fmt') === 'web'));
   ok('nothing pasted is kept in the browser', !/zzz-private|not-a-real-password/.test(kept), kept);
   ok('nothing pasted is sent', !sent.some((r) => /zzz-private|not-a-real-password/.test(r.url + r.body)) && !sent.some((r) => r.method === 'POST'), sent.filter((r) => r.method === 'POST'));
   ok('no request leaves this server', sent.every((r) => r.url.startsWith(new URL(BASE).origin) || /^(data|blob|about):|localhost:8787/.test(r.url)), sent.filter((r) => !r.url.startsWith(new URL(BASE).origin)).map((r) => r.url));
