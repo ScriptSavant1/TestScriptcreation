@@ -46,6 +46,7 @@
   --c-explore: #f06aa8;
   --c-work: #a3e635;
   --c-help: #e3b341;
+  --c-dev: #4fd1c5;
   /* code / syntax (shared by every script preview) */
   --ds-code-bg: #0b1019;
   --ds-code-text: #d7dfeb;
@@ -94,6 +95,7 @@
   --c-explore: #d02f7a;
   --c-work: #4d7c0f;
   --c-help: #c08a00;
+  --c-dev: #0f766e;
   --ds-code-bg: #f7f9fc;
   --ds-code-text: #1e293b;
   --ds-syn-key: #7c3aed; --ds-syn-str: #15803d; --ds-syn-num: #b45309; --ds-syn-com: #5a6a80; --ds-syn-fn: #1d4ed8;

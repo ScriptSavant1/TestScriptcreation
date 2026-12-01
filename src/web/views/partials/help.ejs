@@ -58,6 +58,14 @@
                   <button class="htoc-link" onclick="haccJump('hacc-analyser')"><span class="htoc-link-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 15v-4M11 15V8M15 15v-6M19 15V5"/></svg></span>Results Analyser</button>
                 </div>
               </div>
+<% if (locals.devTools !== false) { %>
+              <div class="htoc-group">
+                <div class="htoc-group-label">Utilities</div>
+                <div class="htoc-links">
+                  <button class="htoc-link" onclick="haccJump('hacc-devtools')"><span class="htoc-link-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.2 5.2L3 18l3 3 6.5-6.5a4 4 0 0 0 5.2-5.2l-2.6 2.6-2.4-.6-.6-2.4z"/></svg></span>Developer tools</button>
+                </div>
+              </div>
+<% } %>
               <div class="htoc-group">
                 <div class="htoc-group-label">Capabilities</div>
                 <div class="htoc-grid">
@@ -610,6 +618,49 @@
     </div>
   </div>
 
+<% if (locals.devTools !== false) { %>
+  <h2 class="help-group-h">Utilities</h2>
+
+  <div id="hacc-devtools" class="help-acc-item open" style="--c-tool:var(--c-dev)">
+    <button class="help-acc-hdr" onclick="haccToggle('hacc-devtools')">
+      <div class="help-acc-hdr-left">
+        <div class="help-acc-icon" style="--c-tool:var(--c-dev)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.2 5.2L3 18l3 3 6.5-6.5a4 4 0 0 0 5.2-5.2l-2.6 2.6-2.4-.6-.6-2.4z"/></svg></div>
+        <div>
+          <div class="help-acc-title">Developer tools</div>
+          <div class="help-acc-sub">JWT decoder · JSON and XML formatter · URL encoder · Base64 — in your browser</div>
+        </div>
+      </div>
+      <svg class="help-acc-chevron" aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="5 8 10 13 15 8"/></svg>
+    </button>
+    <div class="help-acc-body">
+      <div class="help-acc-inner">
+        <div class="help-tool-badge help-badge-purple"><svg class="help-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.2 5.2L3 18l3 3 6.5-6.5a4 4 0 0 0 5.2-5.2l-2.6 2.6-2.4-.6-.6-2.4z"/></svg>Developer tools</div>
+        <p class="help-p">Five small tools for the values you meet while scripting, so that nothing has to be pasted into an online site. Everything is worked out by your browser — <strong>nothing is sent or saved</strong>. Each tool keeps its text until you leave the portal or press <strong>Clear</strong>.</p>
+        <h3 class="help-h3">How to use them</h3>
+        <ol class="help-steps-list">
+          <li>Open <strong>Developer tools</strong> in the sidebar (or the strip on Home) and choose a tool. With the sidebar folded to icons, its one icon opens the list.</li>
+          <li>Paste on the left, drop a file, or use <strong>Open file</strong>; <strong>Sample</strong> shows an example. The result follows as you type.</li>
+          <li>Take the result with the <strong>Copy</strong> button. If you paste the wrong kind of text (XML into the JSON formatter, say), the tool offers to open the right one with it.</li>
+        </ol>
+        <h3 class="help-h3">The tools</h3>
+        <ul class="help-list">
+          <li><strong>JWT decoder</strong> — header, payload, the issue and expiry times in your local time and how long is left. The signature is shown but <strong>not checked</strong>.</li>
+          <li><strong>JSON formatter</strong> — <strong>Format</strong> and <strong>Minify</strong> (numbers and escapes stay exactly as written); <strong>Path tester</strong>: the value at a JSON path and the extractor for VuGen Web HTTP/HTML and DevWeb; <strong>Request body</strong>: the JSON written as a body for both.</li>
+          <li><strong>XML formatter</strong> — <strong>Format</strong>, <strong>Minify</strong> and <strong>XPath tester</strong> with the extractor for both script formats. VuGen gets <code>local-name()</code> steps, which also match documents with namespaces.</li>
+          <li><strong>URL encoder</strong> — <strong>Decode</strong>, <strong>Encode</strong> (one value or a whole address, encoded as one value) and <strong>Query table</strong>.</li>
+          <li><strong>Base64</strong> — <strong>Decode</strong> and <strong>Encode</strong>, with the <strong>URL-safe</strong> form. A <code>Basic</code> sign-in header is read as user and password; the password stays hidden until you show it.</li>
+        </ul>
+        <h3 class="help-h3">Limits</h3>
+        <ul class="help-list">
+          <li>Files up to 10 MB. Of a very large result only the beginning is drawn (<strong>Show all</strong>); Copy takes everything.</li>
+          <li>The JSON path tester does not follow <code>..</code>, filters or functions; it still writes the extractor.</li>
+          <li>Encrypted tokens (JWE) cannot be read without their key.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+<% } %>
   <h2 class="help-group-h">Capabilities</h2>
 
   <!-- 3. Output Formats -->
@@ -981,6 +1032,7 @@
     'hacc-explorer':     'HAR Explorer',
     'hacc-workload':     'Workload Modeller',
     'hacc-analyser':     'Results Analyser',
+    'hacc-devtools':     'Developer tools',
     'hacc-capabilities': 'Capabilities',
     'hacc-privacy':      'Privacy & Security',
     'hacc-glossary':     'Glossary',

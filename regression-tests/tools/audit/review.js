@@ -434,7 +434,8 @@ if (require.main === module) (async () => {
     // heavy: the group rows (transaction headers, "n left out" lines) must not outweigh the requests — at most half of the
     // list's height (a transaction of one request has a header about the size of its row: half is the floor, not a third), and a header with a filled band counts as heavy (owner's friend: "it feels so heavy", 2026-11-27)
     {
-      await p.mouse.move(1, 1); await p.waitForTimeout(150);   // the look at rest: a header under the pointer shows its hover colour
+      // the look at rest: a header under the pointer, or holding the keyboard focus the checks above left, shows its hover colour
+      await p.mouse.move(1, 1); await f.evaluate(() => document.activeElement && document.activeElement.blur()); await p.waitForTimeout(150);
       const h = await f.evaluate(() => {
         const sum = (s) => [...document.querySelectorAll(s)].filter((e) => e.offsetParent).reduce((a, e) => a + e.getBoundingClientRect().height, 0);
         const chrome = sum('#ss-reqs .ss-txn') + sum('#ss-reqs .ss-outrow'), reqs = sum('#ss-reqs .ss-rq');
@@ -504,6 +505,34 @@ if (require.main === module) (async () => {
       await f.evaluate(() => { const b = [...document.querySelectorAll('#tabs [role=tab], #tabs button')].find((x) => /transactions/i.test(x.textContent)); b && b.click(); }); await p.waitForTimeout(300);
       await f.evaluate(() => { const r = document.querySelector('#tab-transactions tbody tr'); r && r.click(); }); await p.waitForTimeout(1200); await run('Analyser transaction drawer', 'analyser'); await f.evaluate(() => { const c = document.getElementById('drawer-close'); c && c.click(); }); await p.waitForTimeout(300);
       await f.click('#btn-settings').catch(() => {}); await p.waitForTimeout(300); await run('Analyser settings', 'analyser'); await f.click('#btn-settings').catch(() => {}); }
+    // Developer tools: each tool with its example, the testers, the two scripts, mistakes, and the folded menu's list
+    {
+      await go('dev-jwt'); await p.waitForTimeout(900);
+      const f = await frameOf('devtools');
+      const shot = async (name, tool, mode, text, path) => {
+        await go('dev-' + tool);
+        await f.evaluate(([t, m, x, y]) => { DevTools.open(t); if (m) document.querySelector('#dt-modes [data-mode="' + m + '"]').click(); if (x == null) document.getElementById('dt-sample').click(); else DevTools.open(t, x);
+          if (y) { const e = document.getElementById('dt-path'); e.value = y; e.dispatchEvent(new Event('input')); } }, [tool, mode, text, path]);
+        await p.waitForTimeout(500); await run(name, 'devtools');
+      };
+      await shot('Dev tools JWT empty', 'jwt', '', '');
+      await shot('Dev tools JWT', 'jwt', '');
+      await shot('Dev tools JSON', 'json', 'format');
+      await shot('Dev tools JSON path', 'json', 'path', null, '$.access_token');
+      await shot('Dev tools JSON body', 'json', 'body');
+      await shot('Dev tools JSON mistake', 'json', 'format', '{"a":1,}');
+      await shot('Dev tools wrong paste', 'json', 'format', '<a><b>1</b></a>');
+      await shot('Dev tools XML XPath', 'xml', 'path', null, '/order/id');
+      await shot('Dev tools URL query', 'url', 'query');
+      await shot('Dev tools Base64 encode', 'b64', 'encode');
+      await shot('Dev tools Basic header', 'b64', 'decode', 'Basic ' + Buffer.from('loaduser:not-a-real-password').toString('base64'));
+      const folded = await p.evaluate(() => document.documentElement.classList.contains('sb-collapsed'));
+      if (w > 900) {
+        if (!folded) await p.click('.sb-collapse');
+        await p.waitForTimeout(300); await p.click('#sb-dev-rail'); await p.waitForTimeout(200); await run('Dev tools folded menu', 'devtools');
+        await p.keyboard.press('Escape'); if (!folded) await p.click('.sb-collapse'); await p.waitForTimeout(300);
+      }
+    }
     await go('help'); await run('Help');
     await p.evaluate(() => { haccJump('hacc-studio'); }); await p.waitForTimeout(400); await p.evaluate(() => window.scrollTo(0, 1500)); await p.waitForTimeout(300); await run('Help in this section');
     await p.evaluate(() => { window.scrollTo(0, 0); haccJump('hacc-faq'); }); await p.waitForTimeout(300); await p.click('.help-faq-topics [data-topic=recording]').catch(() => {}); await run('Help FAQ topics');

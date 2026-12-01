@@ -101,6 +101,19 @@
       </button>
       <% }) %>
     </div>
+<% if (locals.devTools !== false) { %>
+    <!-- Developer tools: one slim strip (a seventh card would sit alone on its own row) -->
+    <div class="hm-dev ds-card" data-tab="devtools">
+      <div class="hm-dev-t"><h3>Developer tools</h3><p>Decode a token, format JSON or XML, read URL or Base64 text — in your browser.</p></div>
+      <div class="hm-dev-b">
+        <button class="ds-btn ds-btn-sm" type="button" data-go="dev-jwt">JWT decoder</button>
+        <button class="ds-btn ds-btn-sm" type="button" data-go="dev-json">JSON formatter</button>
+        <button class="ds-btn ds-btn-sm" type="button" data-go="dev-xml">XML formatter</button>
+        <button class="ds-btn ds-btn-sm" type="button" data-go="dev-url">URL encoder</button>
+        <button class="ds-btn ds-btn-sm" type="button" data-go="dev-b64">Base64</button>
+      </div>
+    </div>
+<% } %>
   </section>
 
   <!-- Open a file · Need help? -->

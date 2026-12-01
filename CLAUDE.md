@@ -194,6 +194,17 @@ Test types (app.js): cards with a drawing (`testShape`, `shapeSvg`; container cl
 Rule: every edit goes through `setKey` + `calc` (cards and table share `state.groups`); nothing is sent to the server except the usage ping (feature + count).
 Proof for any page change: `regression-tests/tools/workload/behave.js` (old page served by `serve.js` from `git archive`, against the new; every difference listed — a part that stopped or compared nothing is a fault) and `walk.js`.
 
+### Developer tools (separate module, `developer-tools/` — see its README)
+| File | Purpose |
+|------|---------|
+| `developer-tools/config/dev-tools.json` | The on / off switch `{ "enabled": true }`, read on every request (no restart); unreadable → on, with a warning |
+| `developer-tools/server.js` | `enabled()`, `mount()`: `/dev-tools` page + `/dt` files, 404 while off; `server.js` loads it if the folder is there and passes `devTools` to index.ejs |
+| `developer-tools/engine/dev-tools.js` | UMD `DevKit`: JSON (token based: literals kept), XML, JWT, Base64, URL, `detect`, `extractor` (Studio's `webHttpCorrCode` / `devwebExtractorDecl`), request body (`escBodyBinary`) |
+| `developer-tools/web/` | One page (`data-portal-tool="devtools"`), five tools, `window.DevTools.open(name)`; loads `studio-codegen.js`, `shared/vugen-codegen.js`, `portal/studio-editor.js` (`StudioEdit.jget`). Nothing pasted goes to storage or the server |
+| Portal parts | shell.ejs group `#sb-dev-head` / `#sb-dev-rail` / `#sb-dev`, shell.js pages `dev-jwt` … `dev-b64` (pref `perfx-dev-nav`), Home strip `.hm-dev`, Help `hacc-devtools`, panel `portal-devtools` — each only while on. No usage ping |
+
+Proof: `developer-tools/tests/` and `regression-tests/tools/devtools/walk.js`.
+
 ### LRE Results Analyser (separate module — phases 0–5 built)
 | File | Purpose |
 |------|---------|

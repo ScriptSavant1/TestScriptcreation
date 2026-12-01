@@ -4,6 +4,23 @@ All notable changes, newest first. "Not released yet" lists changes in the curre
 
 ## Not released yet
 
+### Developer tools
+
+#### JWT decoder, JSON formatter, XML formatter, URL encoder and Base64, inside the portal
+
+- Five pages under one foldable menu group "Developer tools" (closed at first, remembered; with the menu folded to icons, one icon opens the list), with a strip on Home, quick search entries and a Help section. Everything is worked out in the browser: nothing pasted is sent or saved.
+- JWT decoder: header, payload, issue and expiry times in local time, time left; the signature is shown and not checked.
+- JSON formatter: Format and Minify (numbers and escapes stay as written), Path tester and Request body, with the code for both VuGen Web HTTP/HTML and DevWeb — Script Studio's own builders.
+- XML formatter: Format, Minify and XPath tester (VuGen gets local-name() steps). URL encoder: Decode, Encode, Query table. Base64: Decode, Encode, URL-safe; a Basic sign-in header with the password hidden.
+- A wrong kind of text is named, with a button to open the right tool with it.
+- A separate module, `developer-tools/`, switched off or on in `developer-tools/config/dev-tools.json` (`{ "enabled": false }`): off, there is no trace of it in the portal and its address answers "Not found". No restart. A deployment must now copy this folder.
+
+### Script generation
+
+#### A quote or backslash in a JSON path is escaped (BUG-190)
+
+- A JSON key holding a quote or backslash gave a path that was written unescaped into `web_reg_save_param_json` and `JsonPathExtractor`: the script did not compile. Ordinary paths are written as before.
+
 ### Workload Modeller
 
 #### Four steps, one task each; 15 scripts in one table
