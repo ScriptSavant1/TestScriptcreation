@@ -11,3 +11,4 @@ engines/cv/
 engines/st/
 engines/keys/
 engines/lre-baseline-*/
+engines/lre-helpers-*/
