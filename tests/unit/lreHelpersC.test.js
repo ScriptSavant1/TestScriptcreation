@@ -26,14 +26,14 @@ jest.setTimeout(120000);
 
 const V = require('../../src/web/public/shared/vugen-codegen.js');
 const LIB = fs.readFileSync(path.resolve(__dirname, '../../lre-utils.js'), 'utf8');
-const hasGcc = (() => { try { return spawnSync('gcc', ['--version']).status === 0; } catch (e) { return false; } })();
+const { hasGcc, hex, unhex, buildHarness, Vuser } = require('./helpers/lreCHarness.js');
 
 /* ------------------------------------------------------------------------------------------------------------ */
 describe('the C text and the lines the writers make', () => {
   const C = V.LRE_HELPERS_C;
 
   test('has every helper', () => {
-    for (const name of ['lre_dpop', 'lre_jwt', 'lre_jwt_claims', 'lre_jwt_claims_every_call', 'lre_claim_text', 'lre_claim_param', 'lre_claim_number', 'lre_pkce']) {
+    for (const name of ['lre_dpop', 'lre_jwt', 'lre_jwt_every_call', 'lre_jwt_claims', 'lre_jwt_claims_every_call', 'lre_claim_text', 'lre_claim_literal', 'lre_claim_param', 'lre_claim_number', 'lre_pkce']) {
       expect(C).toMatch(new RegExp('static (int|void) ' + name + '\\('));
     }
   });
@@ -70,6 +70,8 @@ describe('the C text and the lines the writers make', () => {
     expect(V.lreDpopCall('_p', '{u}', 'GET', '{access_token}', '\t')).toBe('\tlre_dpop("_p", "{u}", "GET", "{access_token}");\n');
     expect(V.lreJwtCall('_jwt_token', '{client_id}', '{token_url}', '{scope}', '{signing_kid}', '{private_key}')).toBe('    lre_jwt("_jwt_token", "{client_id}", "{token_url}", "{scope}", "{signing_kid}", "{private_key}");\n');
     expect(V.lrePkceCall()).toBe('    lre_pkce();\n');
+    expect(V.lreJwtCall('_r', '{client_id}', '{aud}', '{scope}', '{kid}', '{key}', '\t', true)).toBe('\tlre_jwt_every_call("_r", "{client_id}", "{aud}", "{scope}", "{kid}", "{key}");\n');
+    expect(V.lreClaimsCalls([{ name: 'note', literal: 'a {b} c' }], '_t', 'k', 'key', false)).toBe('    lre_claim_literal("note", "a {b} c");\n    lre_jwt_claims("_t", "k", "key");\n');
     expect(V.lreClaimsCalls([{ name: 'iss', param: 'client_id' }, { name: 'aud', text: 'https://{iam-host}/as/token.oauth2' }, { name: '_expOffset', number: 600 }], '_jwt_token', '{signing_kid}', '{private_key}', false)).toBe(
       '    lre_claim_param("iss", "client_id");\n    lre_claim_text("aud", "https://{iam-host}/as/token.oauth2");\n    lre_claim_number("_expOffset", 600);\n    lre_jwt_claims("_jwt_token", "{signing_kid}", "{private_key}");\n');
     expect(V.lreClaimsCalls([], '_t', 'k', 'key', true)).toBe('    lre_jwt_claims_every_call("_t", "k", "key");\n');
@@ -80,6 +82,8 @@ describe('the C text and the lines the writers make', () => {
     expect(V.lreDpopCall('o', 'a\\b', 'GET', '')).toBeNull();
     expect(V.lreJwtCall('o', 'a', 'b', 'c\\d', 'k', 'key')).toBeNull();
     expect(V.lreClaimsCalls([{ name: 'a', text: 'x\\y' }], 'o', 'k', 'key')).toBeNull();
+    // a literal is never read as {params}, so a backslash in it is fine (it is written as C escapes)
+    expect(V.lreClaimsCalls([{ name: 'a', literal: 'x\\y' }], 'o', 'k', 'key')).toContain('lre_claim_literal("a", "x\\\\y");');
     expect(V.lreClaimsCalls([{ name: 'a\\b', param: 'p' }], 'o', 'k', 'key')).toBeNull();
   });
 
@@ -90,205 +94,14 @@ describe('the C text and the lines the writers make', () => {
 });
 
 /* ------------------------------------------------------------------------------------------------------------ */
-const HARNESS = String.raw`
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
-#include <stdarg.h>
 
-#define LAST ((char *)0)
-#define SOURCES "SOURCES"
-#define ENDITEM "ENDITEM"
-
-typedef struct { char *name; char *val; } Param;
-static Param params[256];
-static int nparams = 0;
-static char linebuf[1048576];
-
-static char *dupstr(const char *s) { char *p = (char *)malloc(strlen(s) + 1); strcpy(p, s); return p; }
-static void hex_out(const char *s) { if (!*s) { printf("-"); return; } for (; *s; s++) printf("%02x", (unsigned char)*s); }
-static char *hex_in(const char *h)
-{
-    size_t n, i; char *r; unsigned int b;
-    if (strcmp(h, "-") == 0) return dupstr("");
-    n = strlen(h) / 2; r = (char *)malloc(n + 1);
-    for (i = 0; i < n; i++) { sscanf(h + 2 * i, "%2x", &b); r[i] = (char)b; }
-    r[n] = 0; return r;
-}
-
-static void lr_save_string(const char *v, const char *name)
-{
-    int i;
-    for (i = 0; i < nparams; i++) if (strcmp(params[i].name, name) == 0) { free(params[i].val); params[i].val = dupstr(v); return; }
-    params[nparams].name = dupstr(name); params[nparams].val = dupstr(v); nparams++;
-}
-static const char *find_param(const char *name, size_t n)
-{
-    int i;
-    for (i = 0; i < nparams; i++) if (strlen(params[i].name) == n && strncmp(params[i].name, name, n) == 0) return params[i].val;
-    return NULL;
-}
-/* {name} is replaced by the value of a known parameter; an unknown {x} stays; a backslash in the text is dropped (as VuGen does) */
-static char *lr_eval_string(char *s)
-{
-    static char ring[8][131072];
-    static int ri = 0;
-    char *out = ring[ri]; size_t o = 0;
-    ri = (ri + 1) % 8;
-    while (*s && o < sizeof(ring[0]) - 2) {
-        if (*s == '\\') { s++; continue; }
-        if (*s == '{') {
-            char *e = strchr(s + 1, '}');
-            if (e && !memchr(s + 1, '{', (size_t)(e - s - 1))) {
-                const char *v = find_param(s + 1, (size_t)(e - s - 1));
-                if (v) { size_t l = strlen(v); if (o + l < sizeof(ring[0]) - 2) { memcpy(out + o, v, l); o += l; } s = e + 1; continue; }
-            }
-        }
-        out[o++] = *s++;
-    }
-    out[o] = 0;
-    return out;
-}
-static void lr_error_message(const char *fmt, ...)
-{
-    char buf[2048]; va_list ap;
-    va_start(ap, fmt); vsnprintf(buf, sizeof(buf), fmt, ap); va_end(ap);
-    printf("ERR "); hex_out(buf); printf("\n"); fflush(stdout);
-}
-static int web_js_run(const char *first, ...)
-{
-    va_list ap; const char *a; const char *code = ""; const char *result = ""; int src = 0, i, nch; char *tok; char *name; char *val; char *rv;
-    a = first; va_start(ap, first);
-    while (a) {
-        if (strncmp(a, "Code=", 5) == 0) code = a + 5;
-        else if (strncmp(a, "ResultParam=", 12) == 0) result = a + 12;
-        else if (strcmp(a, SOURCES) == 0) src = 1;
-        a = va_arg(ap, const char *);
-    }
-    va_end(ap);
-    printf("CALL %d ", src); hex_out(code); printf(" "); hex_out(result); printf(" %d", nparams);
-    for (i = 0; i < nparams; i++) { printf(" "); hex_out(params[i].name); printf(" "); hex_out(params[i].val); }
-    printf("\n"); fflush(stdout);
-    if (!fgets(linebuf, sizeof(linebuf), stdin)) exit(3);
-    tok = strtok(linebuf, " \n");                 /* ANS */
-    tok = strtok(NULL, " \n"); i = atoi(tok);      /* ok */
-    tok = strtok(NULL, " \n"); rv = hex_in(tok);   /* result */
-    if (i && *result) lr_save_string(rv, result);
-    tok = strtok(NULL, " \n"); nch = atoi(tok);
-    while (nch-- > 0) { name = hex_in(strtok(NULL, " \n")); val = hex_in(strtok(NULL, " \n")); lr_save_string(val, name); }
-    return i ? 0 : -1;
-}
-
-#include "lre_helpers.h"
-
-int main(void)
-{
-    char *cmd; char *a[8]; int n, i;
-    while (fgets(linebuf, sizeof(linebuf), stdin)) {
-        n = 0; cmd = strtok(linebuf, " \n"); if (!cmd) continue;
-        while (n < 8 && (a[n] = strtok(NULL, " \n")) != NULL) n++;
-        for (i = 0; i < n; i++) a[i] = hex_in(a[i]);
-        if (strcmp(cmd, "QUIT") == 0) break;
-        else if (strcmp(cmd, "SET") == 0) lr_save_string(a[1], a[0]);
-        else if (strcmp(cmd, "GET") == 0) { const char *v = find_param(a[0], strlen(a[0])); printf("VAL "); hex_out(v ? v : ""); printf("\n"); }
-        else if (strcmp(cmd, "DPOP") == 0) printf("RET %d\n", lre_dpop(a[0], a[1], a[2], a[3]));
-        else if (strcmp(cmd, "JWT") == 0) printf("RET %d\n", lre_jwt(a[0], a[1], a[2], a[3], a[4], a[5]));
-        else if (strcmp(cmd, "PKCE") == 0) printf("RET %d\n", lre_pkce());
-        else if (strcmp(cmd, "CR") == 0) lre_claims_reset();
-        else if (strcmp(cmd, "CT") == 0) lre_claim_text(a[0], a[1]);
-        else if (strcmp(cmd, "CP") == 0) lre_claim_param(a[0], a[1]);
-        else if (strcmp(cmd, "CN") == 0) lre_claim_number(a[0], atol(a[1]));
-        else if (strcmp(cmd, "CJ") == 0) printf("RET %d\n", lre_jwt_claims(a[0], a[1], a[2]));
-        else if (strcmp(cmd, "CJE") == 0) printf("RET %d\n", lre_jwt_claims_every_call(a[0], a[1], a[2]));
-        else if (strcmp(cmd, "CTAKE") == 0) { char *j = lre_claims_take(); printf("JSON "); if (j) hex_out(j); else printf("!"); printf("\n"); }
-        printf("DONE\n"); fflush(stdout);
-    }
-    return 0;
-}
-`;
-
-const hex = (s) => (s === '' ? '-' : Buffer.from(String(s), 'utf8').toString('hex'));
-const unhex = (h) => (h === '-' ? '' : Buffer.from(h, 'hex').toString('utf8'));
 
 (hasGcc ? describe : describe.skip)('the helpers compiled with gcc, the JavaScript run by Node on the real lre-utils.js', () => {
-  let dir, exe;
+  let harness;
   const everyVuser = [];
-
-  beforeAll(() => {
-    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lre-helpers-'));
-    fs.writeFileSync(path.join(dir, 'lre_helpers.h'), V.LRE_HELPERS_C);
-    fs.writeFileSync(path.join(dir, 'harness.c'), HARNESS);
-    exe = path.join(dir, process.platform === 'win32' ? 'harness.exe' : 'harness');
-    const r = spawnSync('gcc', ['-std=gnu89', '-Wall', '-Wextra', '-Werror', '-Wno-unused-function', '-Wno-unused-parameter', '-I', dir, '-o', exe, path.join(dir, 'harness.c')], { encoding: 'utf8' });
-    if (r.status !== 0) throw new Error('gcc failed:\n' + r.stderr);
-  });
-  afterAll(() => { if (dir) fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); });
-
-  /** One Vuser: the C helpers as a process, and VuGen's JavaScript engine played by Node. */
-  class Vuser {
-    constructor(opts) {
-      this.opts = opts || {};
-      this.ctx = null;
-      this.child = spawn(exe, [], { stdio: ['pipe', 'pipe', 'inherit'] });
-      this.lines = []; this.waiter = null;
-      const rl = readline.createInterface({ input: this.child.stdout });
-      rl.on('line', (l) => { if (this.waiter) { const w = this.waiter; this.waiter = null; w(l); } else this.lines.push(l); });
-      this.calls = [];
-      this.exited = new Promise((r) => this.child.on('close', r));
-      everyVuser.push(this);
-    }
-    next() { return this.lines.length ? Promise.resolve(this.lines.shift()) : new Promise((r) => { this.waiter = r; }); }
-    newIteration() { this.ctx = null; }                                 // VuGen empties its JavaScript engine; parameters stay in C
-    close() { try { this.child.stdin.end(); this.child.kill(); } catch (e) { /* gone */ } }
-
-    runCall(src, code, result, params) {
-      const store = new Map(params);
-      const changes = [];
-      const LR = { getParam: (k) => (store.has(k) ? store.get(k) : undefined), setParam: (k, v) => { store.set(k, String(v)); changes.push([k, String(v)]); } };
-      if (src) {
-        if (this.opts.libraryMissing) return { ok: 0, value: '', changes: [] };
-        if (!this.ctx) this.ctx = vm.createContext({ LR });
-        this.ctx.LR = LR;
-        vm.runInContext(LIB, this.ctx, { filename: 'lre-utils.js' });    // the file is read again: its top level runs again
-      } else {
-        if (!this.ctx) this.ctx = vm.createContext({ LR });
-        this.ctx.LR = LR;
-      }
-      try {
-        const value = String(vm.runInContext(code, this.ctx));
-        return { ok: 1, value, changes };
-      } catch (e) {
-        return { ok: 0, value: '', changes, error: String(e && e.message) };
-      }
-    }
-
-    async cmd(...parts) {
-      const line = parts.map((p, i) => (i === 0 ? p : hex(p))).join(' ');
-      this.child.stdin.write(line + '\n');
-      const out = { ret: null, err: [], val: null, json: undefined, calls: [] };
-      for (;;) {
-        const l = await this.next();
-        const [t, ...r] = l.split(' ');
-        if (t === 'DONE') break;
-        if (t === 'RET') out.ret = Number(r[0]);
-        else if (t === 'ERR') out.err.push(unhex(r[0]));
-        else if (t === 'VAL') out.val = unhex(r[0]);
-        else if (t === 'JSON') out.json = r[0] === '!' ? null : unhex(r[0]);
-        else if (t === 'CALL') {
-          const src = r[0] === '1', code = unhex(r[1]), result = unhex(r[2]), n = Number(r[3]);
-          const params = [];
-          for (let i = 0; i < n; i++) params.push([unhex(r[4 + 2 * i]), unhex(r[5 + 2 * i])]);
-          const ans = this.runCall(src, code, result, params);
-          out.calls.push({ src, code, result, error: ans.error });
-          this.child.stdin.write(['ANS', ans.ok, hex(ans.value), ans.changes.length].concat(ans.changes.flatMap(([k, v]) => [hex(k), hex(v)])).join(' ') + '\n');
-        }
-      }
-      this.calls.push(...out.calls);
-      return out;
-    }
-    async get(name) { return (await this.cmd('GET', name)).val; }
-    async set(name, value) { await this.cmd('SET', name, value); }
-  }
+  beforeAll(() => { harness = buildHarness(); });
+  afterAll(() => { if (harness) harness.dispose(); });
+  const makeVuser = (opts) => { const v = new Vuser(harness.exe, opts); everyVuser.push(v); return v; };
 
   const rsa = crypto.generateKeyPairSync('rsa', { modulusLength: 2048, publicKeyEncoding: { type: 'spki', format: 'pem' }, privateKeyEncoding: { type: 'pkcs8', format: 'pem' } });
   const seg = (s) => JSON.parse(Buffer.from(s, 'base64url').toString('utf8'));
@@ -302,7 +115,7 @@ const unhex = (h) => (h === '-' ? '' : Buffer.from(h, 'hex').toString('utf8'));
     return v.verify({ key: rsa.publicKey, padding: crypto.constants.RSA_PKCS1_PSS_PADDING, saltLength: crypto.constants.RSA_PSS_SALTLEN_DIGEST }, Buffer.from(s, 'base64url'));
   };
   let vu;
-  const fresh = async (opts) => { vu = new Vuser(opts); await vu.set('private_key', rsa.privateKey); await vu.set('client_id', 'my-client'); await vu.set('token_url', 'https://auth.example.com/token'); await vu.set('scope', 'accounts'); await vu.set('signing_kid', 'kid-1'); return vu; };
+  const fresh = async (opts) => { vu = makeVuser(opts); await vu.set('private_key', rsa.privateKey); await vu.set('client_id', 'my-client'); await vu.set('token_url', 'https://auth.example.com/token'); await vu.set('scope', 'accounts'); await vu.set('signing_kid', 'kid-1'); return vu; };
   afterEach(async () => { for (const v of everyVuser.splice(0)) { v.close(); await v.exited; } });
 
   describe('DPoP', () => {
@@ -505,7 +318,7 @@ const unhex = (h) => (h === '-' ? '' : Buffer.from(h, 'hex').toString('utf8'));
     const expectedJson = (pairs) => '{' + pairs.map(([k, v]) => JSON.stringify(k) + ':' + JSON.stringify(v)).join(',') + '}';
 
     test('200 random names and values (control characters, quotes, backslashes, braces, non-ASCII), as text and as parameter', async () => {
-      vu = new Vuser();
+      vu = makeVuser();
       const alphabet = ['a', 'Z', '0', ' ', '"', '\\', '/', '\n', '\r', '\t', '\b', '\f', '\u0001', '\u001f', '\u007f', '{', '}', '[', ']', ',', ':', 'é', 'ü', '中', '€', '😀'];
       const rnd = (n) => Array.from({ length: n }, () => alphabet[Math.floor(Math.random() * alphabet.length)]).join('');
       for (let i = 0; i < 200; i++) {
@@ -527,19 +340,19 @@ const unhex = (h) => (h === '-' ? '' : Buffer.from(h, 'hex').toString('utf8'));
     });
 
     test('numbers: zero, negative, large', async () => {
-      vu = new Vuser();
+      vu = makeVuser();
       await vu.cmd('CR');
       await vu.cmd('CN', 'a', '0'); await vu.cmd('CN', 'b', '-7'); await vu.cmd('CN', 'c', '2147483647');
       expect((await vu.cmd('CTAKE')).json).toBe('{"a":0,"b":-7,"c":2147483647}');
     });
 
     test('no claims at all is {}', async () => {
-      vu = new Vuser();
+      vu = makeVuser();
       expect((await vu.cmd('CTAKE')).json).toBe('{}');
     });
 
     test('the buffer: a value that just fits works, one more character is refused, and the builder is usable again afterwards', async () => {
-      vu = new Vuser();
+      vu = makeVuser();
       const room = 8192 - 2 /* braces */ - 2 /* quotes of the value */ - 6 /* "n": */ - 2 /* spare */;
       let fit = null;
       for (let n = room + 10; n > 0; n--) {
@@ -566,10 +379,63 @@ const unhex = (h) => (h === '-' ? '' : Buffer.from(h, 'hex').toString('utf8'));
     });
 
     test('a parameter name too long for the builder is refused instead of overflowing', async () => {
-      vu = new Vuser();
+      vu = makeVuser();
       await vu.cmd('CR');
       await vu.cmd('CP', 'n', 'p'.repeat(200));
       expect((await vu.cmd('CTAKE')).json).toBeNull();
+    });
+  });
+
+  describe('the additions the converter needs', () => {
+    test('lre_jwt_every_call: the standard claims in the order createJWT writes them, a new token each call, _jwt_expires_at untouched', async () => {
+      await fresh();
+      const seen = new Set();
+      for (let i = 0; i < 3; i++) {
+        expect((await vu.cmd('JWTE', '_jwt_req', '{client_id}', '{token_url}', '{scope}', '{signing_kid}', '{private_key}')).ret).toBe(0);
+        seen.add(await vu.get('_jwt_req'));
+      }
+      expect(seen.size).toBe(3);
+      const t = [...seen][0];
+      expect(verifyPs(t)).toBe(true);
+      expect(Object.keys(seg(t.split('.')[1]))).toEqual(['iss', 'sub', 'aud', 'scope', 'iat', 'exp', 'jti']);
+      expect(seg(t.split('.')[0])).toEqual({ alg: 'PS256', typ: 'JWT', kid: 'kid-1' });
+      expect(await vu.get('_jwt_expires_at')).toBe('');
+    });
+
+    test('lre_jwt_every_call does not disturb the primary JWT and its nine-minute rule', async () => {
+      await fresh();
+      await vu.cmd('JWT', '_jwt_token', '{client_id}', '{token_url}', '{scope}', '{signing_kid}', '{private_key}');
+      const primary = await vu.get('_jwt_token'), exp = await vu.get('_jwt_expires_at');
+      await vu.cmd('JWTE', '_jwt_req', '{client_id}', '{token_url}', '{scope}', '{signing_kid}', '{private_key}');
+      expect(await vu.get('_jwt_token')).toBe(primary);
+      expect(await vu.get('_jwt_expires_at')).toBe(exp);
+      await vu.cmd('JWT', '_jwt_token', '{client_id}', '{token_url}', '{scope}', '{signing_kid}', '{private_key}');
+      expect(await vu.get('_jwt_token')).toBe(primary);
+    });
+
+    test('lre_claim_literal writes the text as it is: {client_id}, a backslash and a quote stay as they are', async () => {
+      await fresh();
+      await vu.cmd('CR');
+      await vu.cmd('CL', 'note', 'keep {client_id} and \\ and "q"');
+      expect((await vu.cmd('CTAKE')).json).toBe(JSON.stringify({ note: 'keep {client_id} and \\ and "q"' }).replace(/^\{"note":/, '{"note":'));
+    });
+
+    test('lre_claim_param leaves the claim out when the parameter is not set, as the old object literal did (an undefined value is dropped)', async () => {
+      await fresh();
+      await vu.cmd('CR');
+      await vu.cmd('CP', 'iss', 'client_id');
+      await vu.cmd('CP', 'missing', 'no_such_param');
+      await vu.cmd('CT', 'aud', 'x');
+      await vu.cmd('CP', 'sub', 'client_id');
+      expect((await vu.cmd('CTAKE')).json).toBe('{"iss":"my-client","aud":"x","sub":"my-client"}');
+    });
+
+    test('a parameter whose value is empty is a claim with an empty text, not a missing one', async () => {
+      await fresh();
+      await vu.set('empty', '');
+      await vu.cmd('CR');
+      await vu.cmd('CP', 'e', 'empty');
+      expect((await vu.cmd('CTAKE')).json).toBe('{"e":""}');
     });
   });
 

@@ -251,8 +251,8 @@ DevWeb 26.3 (DevWeb.exe run directly) refuses an rts.yml without `network.ipVers
   `OverrideNTLMCreds=1` (with `UseNativeNTLM=1` the engine signs in as its Windows account — BUG-131); `WebRecorderVersion`
   must be in `default.cfg` (without it VuGen answers NTLM with Basic — BUG-132). The user for VuGen NTLM is `DOMAIN\user`.
   Only servers the finished script writes are declared (`HostParams.usedKeys`; Studio reads `S._stActionC`).
-- Action: a pointer comment; in Script Studio the `lre_dpop` / `lre_pkce` helpers (globals.h, written from `shared/vugen-codegen.js`) load `lre-utils.js` again when the iteration's engine lacks it (VuGen empties its JS
-  engine every new-user iteration — BUG-092) and start the DPoP key, so Action has no loading block (the converter still writes the blocks until step C4); one DPoP proof right before each request (htu = URL as sent;
+- Action: a pointer comment; the `lre_dpop` / `lre_pkce` / `lre_jwt` / `lre_jwt_claims` helpers (globals.h, written from `shared/vugen-codegen.js` by Script Studio and the converter) load `lre-utils.js` again when the iteration's engine lacks it (VuGen empties its JS
+  engine every new-user iteration — BUG-092) and start the DPoP key, so neither Action nor vuser_init has a loading block; the primary JWT is renewed by `_jwt_expires_at` (nine minutes), a per-request JWT is signed on every call (`lre_jwt_every_call` / `lre_jwt_claims_every_call`); one DPoP proof right before each request (htu = URL as sent;
   `ath` only when the request presents a token), think time between steps but not after the last,
   `Mode=HTTP` except page loads, 4-space indentation. DevWeb: `const App_Server = load.config.user.args["App_Server"] || 'host';`
   (user argument wins — checked with DevWeb, module level is fine), lower-case header names, `load.thinkTime`.

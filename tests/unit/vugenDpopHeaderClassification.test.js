@@ -90,15 +90,16 @@ describe('VuGen analyzeCommonHeaders() — DPoP header classification', () => {
     const b2 = g.generateRequestBlock(requests[1], 1);
 
     for (const [b, path] of [[b1, '/token'], [b2, '/resource']]) {
-      const proofAt = b.indexOf('generateDpopProof(');
+      const proofAt = b.indexOf('lre_dpop(');
       const headerAt = b.indexOf('web_add_header("DPoP", "{_dpop_proof}")');
       expect(proofAt).toBeGreaterThan(-1);
       expect(headerAt).toBeGreaterThan(proofAt);
-      expect(b).toContain('"ResultParam=_dpop_proof"');
+      expect(b).toContain('lre_dpop("_dpop_proof", ');
       expect(b.slice(proofAt, headerAt)).toContain(path);
+      expect(b).not.toMatch(/web_js_run|generateDpopProof/);
     }
-    // the token request presents no token → no ath argument; the resource request hashes its own token
-    expect(b1).not.toMatch(/generateDpopProof\([^)]*'POST', /);
-    expect(b2).toMatch(/generateDpopProof\([^;]*'GET', [^;]*access_token/);
+    // the token request presents no token → an empty token (no ath); the resource request hashes its own token
+    expect(b1).toContain('lre_dpop("_dpop_proof", "https://auth.example.com/token", "POST", "");');
+    expect(b2).toContain('lre_dpop("_dpop_proof", "https://api.example.com/resource", "GET", "{access_token}");');
   });
 });

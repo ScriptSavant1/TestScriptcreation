@@ -19,6 +19,8 @@ const WebHttpMandatoryFilesGenerator = require("./filesGenerator");
 const _u = require("../../core/utils");
 const _vc = require("../../core/variableClassifier");
 const _vugen = require("../../core/vugenCodegen");
+// the lre_ helpers (JWT, DPoP, PKCE): one C text and one set of call writers for the converter and Script Studio
+const _lre = require("../../web/public/shared/vugen-codegen");
 const HostParams = require("../../web/public/shared/host-params");
 const ScriptSettings = require("../../core/scriptSettings");
 
@@ -1157,8 +1159,54 @@ static void gen_hex64(const char *param_name) {
         perfx_r32(), perfx_r32(), perfx_r32(), perfx_r32(), perfx_r32(), perfx_r32(), perfx_r32(), perfx_r32());
 }
 
-#endif
+${this.hasJwt || this.hasDpop ? "/* lre_ helpers (lre-utils.js): JWT and DPoP */\n" + _lre.LRE_HELPERS_C + "\n" : ""}#endif
 `;
+  }
+
+  /**
+   * The lre_ helper lines that make the JWT of a claim map (the helpers are in globals.h, see shared/vugen-codegen.js):
+   * each = false: the primary JWT, renewed by the nine-minute rule (_jwt_expires_at) as refreshJWT / refreshJWTFromMap did;
+   * each = true: a JWT for one request, signed on every call as createJWT / createJWTFromMap did.
+   * Returns { pre, calls }. Only an aud template with a backslash cannot be handed to a helper (lr_eval_string drops
+   * it): it is worked out in JavaScript first, as before, into the parameter audVarName.
+   */
+  _jwtHelperCalls(cm, resultParam, indent, each, audVarName) {
+    const kid = "{" + (cm.kid || "signing_kid") + "}";
+    const key = "{" + (cm.secret || "private_key") + "}";
+    const hasDynAud = !!cm._audTemplate;
+    let pre = "";
+    let audText = null; // the aud as text with {params}
+    let audParam = null; // or the parameter that holds it
+    if (hasDynAud) {
+      if (cm._audTemplate.indexOf("\\") === -1) audText = cm._audTemplate;
+      else {
+        pre = this._buildJwtAudResolutionStep(cm._audTemplate, audVarName, indent);
+        audParam = audVarName;
+      }
+    }
+    let calls;
+    if (this._jwtClaimMapNeedsTokenFromMap(cm)) {
+      const claims = [];
+      if (audText !== null) claims.push({ name: "aud", text: audText });
+      else if (audParam) claims.push({ name: "aud", param: audParam });
+      else if (!hasDynAud && cm.aud) claims.push({ name: "aud", param: cm.aud });
+      if (cm.iss) claims.push({ name: "iss", param: cm.iss });
+      if (cm.sub) claims.push({ name: "sub", param: cm.sub });
+      if (cm.scope) claims.push({ name: "scope", param: cm.scope });
+      for (const [claimName, paramName] of Object.entries(cm.extraClaims || {})) claims.push({ name: claimName, param: paramName });
+      for (const [claimName, value] of Object.entries(cm.literalClaims || {})) claims.push({ name: claimName, literal: String(value) });
+      if (cm.typ && cm.typ !== "JWT") claims.push({ name: "_typ", literal: cm.typ });
+      if (cm.alg && cm.alg !== "PS256") claims.push({ name: "_alg", literal: cm.alg });
+      claims.push({ name: "_expOffset", number: Number(cm.expOffset || 600) });
+      calls = _lre.lreClaimsCalls(claims, resultParam, kid, key, each, indent);
+    } else {
+      const clientId = "{" + (cm.iss || cm.sub || "client_id") + "}";
+      const aud = audText !== null ? audText : "{" + (audParam || cm.aud || "token_url") + "}";
+      const scope = "{" + (cm.scope || "scope") + "}";
+      calls = _lre.lreJwtCall(resultParam, clientId, aud, scope, kid, key, indent, each);
+    }
+    if (calls === null) throw new Error(`The JWT for ${resultParam} cannot be written: a parameter or claim name has a backslash`);
+    return { pre, calls };
   }
 
   /** globals.h: "user:password" as Base64, for a Basic header — only when a request signs in so. */
@@ -1336,18 +1384,9 @@ static void perfx_basic(const char *param_name, const char *credentials) {
             .join("\n") + "\n"
         : "";
 
-    // DPoP optimization: Load lre-utils.dat once in vuser_init (unchanged)
-    const dpopInitBlock = this.hasDpop
-      ? `  web_js_run(
-    "Code=initDpopKey(LR.getParam('${this.dpopKeyVar || "dpop_jwk"}')); 'DPoP engine initialized successfully';",
-    "ResultParam=dpop_init_result",
-    SOURCES,
-    "File=lre-utils.js", ENDITEM,
-    LAST);
-
-  lr_output_message("DPoP Initialization: %s", lr_eval_string("{dpop_init_result}"));
-`
-      : "";
+    // DPoP: nothing is loaded here any more. VuGen empties its JavaScript engine every iteration, and the lre_dpop helper
+    // (globals.h) loads lre-utils.js and starts the key in the iteration that makes a proof (a setup request included).
+    const dpopInitBlock = "";
 
     // — SetUp Thread Group content ————————————————
     const setupRequests = this.options.setupRequests || [];
@@ -1398,28 +1437,14 @@ static void perfx_basic(const char *param_name, const char *credentials) {
     const jwtInitBlock = this.hasJwt
       ? (() => {
           const cm = this.jwtClaimMap || {};
-          const kidParam = cm.kid || "signing_kid";
-          const secretParam = cm.secret || "private_key";
           const outputParam = cm.output || "jwt";
           const resultParam = outputParam.startsWith("_")
             ? outputParam
             : "_" + outputParam;
 
-          let audPreStep, createCall;
-          if (this._jwtClaimMapNeedsTokenFromMap(cm)) {
-            const built = this._buildJwtMapClaimsLiteral(cm, "_jwt_aud", "  ");
-            audPreStep = built.audPreStep;
-            createCall = `createJWTFromMap(JSON.stringify(${built.objLiteral}),LR.getParam('${kidParam}'),LR.getParam('${secretParam}'))`;
-          } else {
-            const clientIdParam = cm.iss || cm.sub || "client_id";
-            const hasDynAud = !!cm._audTemplate;
-            const audParam = hasDynAud ? "_jwt_aud" : cm.aud || "token_url";
-            audPreStep = hasDynAud
-              ? this._buildJwtAudResolutionStep(cm._audTemplate, "_jwt_aud", "  ")
-              : "";
-            const scopeParam = cm.scope || "scope";
-            createCall = `createJWT(LR.getParam('${clientIdParam}'), LR.getParam('${audParam}'), LR.getParam('${scopeParam}'), LR.getParam('${kidParam}'), LR.getParam('${secretParam}'))`;
-          }
+          // the first token, made here so a setup request can send it: lre_jwt makes it, keeps it in resultParam and sets
+          // _jwt_expires_at (nine minutes), the same state the two blocks that were written here left
+          const h = this._jwtHelperCalls(cm, resultParam, "  ", false, "_jwt_aud");
           return `
   web_set_certificate_ex(
     "CertFilePath=transport.pem",
@@ -1428,18 +1453,7 @@ static void perfx_basic(const char *param_name, const char *credentials) {
     "KeyFormat=PEM",
     LAST);
 
-${audPreStep}  web_js_run(
-    "Code=${createCall};",
-    "ResultParam=${resultParam}",
-    SOURCES,
-    "File=lre-utils.js", ENDITEM,
-    LAST);
-
-  web_js_run(
-    "Code=String(Date.now() + 9 * 60 * 1000);",
-    "ResultParam=_jwt_expires_at",
-    LAST);
-
+${h.pre}${h.calls}
   lr_output_message("JWT initialized (expires in 9 min).");
 `;
         })()
@@ -1633,61 +1647,25 @@ ${teardownBlock}
     const jwtSetup = this.hasJwt
       ? (() => {
           const cm = this.jwtClaimMap || {};
-          const kidParam = cm.kid || "signing_kid";
-          const secretParam = cm.secret || "private_key";
           const outputParam = cm.output || "jwt";
           const resultParam = outputParam.startsWith("_")
             ? outputParam
             : "_" + outputParam;
 
-          // refreshJWT()/refreshJWTFromMap() in lre-utils.dat own all state: check
-          // expiry, call createJWT()/createJWTFromMap() when needed, update
-          // _jwt_expires_at via LR.setParam, and return the (possibly refreshed)
-          // token — one call instead of two.
-          let audPreStep, refreshCall;
-          if (this._jwtClaimMapNeedsTokenFromMap(cm)) {
-            const built = this._buildJwtMapClaimsLiteral(cm, "_jwt_aud", "  ");
-            audPreStep = built.audPreStep;
-            refreshCall = `refreshJWTFromMap(JSON.stringify(${built.objLiteral}),LR.getParam('${kidParam}'),LR.getParam('${secretParam}'),'${resultParam}')`;
-          } else {
-            const clientIdParam = cm.iss || cm.sub || "client_id";
-            const hasDynAud = !!cm._audTemplate;
-            const audParam = hasDynAud ? "_jwt_aud" : cm.aud || "token_url";
-            audPreStep = hasDynAud
-              ? this._buildJwtAudResolutionStep(cm._audTemplate, "_jwt_aud", "  ")
-              : "";
-            const scopeParam = cm.scope || "scope";
-            refreshCall =
-              `refreshJWT(LR.getParam('${clientIdParam}'), LR.getParam('${audParam}'), ` +
-              `LR.getParam('${scopeParam}'), LR.getParam('${kidParam}'), LR.getParam('${secretParam}'), '${resultParam}')`;
-          }
-          // "Simulate a new user on each iteration" (Runtime Settings, on by default) also empties the JavaScript
-          // engine: from iteration 2 refreshJWT() was "not defined" and the token stopped being renewed (BUG-092,
-          // found by replaying with VuGen). The refresh call loads lre-utils.js itself — unless the DPoP set-up
-          // above already did this iteration. refreshJWT keeps its state in LR parameters, so nothing is lost.
-          const sources = this.hasDpop ? "" : `    SOURCES,\n    "File=lre-utils.js", ENDITEM,\n`;
+          // lre_jwt / lre_jwt_claims (globals.h) run refreshJWT / refreshJWTFromMap in lre-utils.js, which own all state:
+          // the token is kept in resultParam, the time it runs out in _jwt_expires_at (nine minutes), and a new one is
+          // signed only when that time has passed. "Simulate a new user on each iteration" empties the JavaScript engine
+          // (BUG-092): the helper loads lre-utils.js again when it is missing; nothing is lost, the state is in parameters.
+          const h = this._jwtHelperCalls(cm, resultParam, "  ", false, "_jwt_aud");
           return `
-${audPreStep}  web_js_run(
-    "Code=${refreshCall};",
-    "ResultParam=${resultParam}",
-${sources}    LAST);
-
+${h.pre}${h.calls}
 `;
         })()
       : "";
 
-    // DPoP: the JavaScript engine starts empty on every iteration — load lre-utils.js again before the proofs
-    const dpopSetup = this.hasDpop
-      ? `
-  // The JavaScript engine starts empty on every iteration — load lre-utils.js again for the DPoP proofs below
-  web_js_run(
-    "Code=initDpopKey(LR.getParam('dpop_jwk')); 'DPoP engine ready';",
-    "ResultParam=dpop_init_result",
-    SOURCES,
-    "File=lre-utils.js", ENDITEM,
-    LAST);
-`
-      : "";
+    // DPoP: the JavaScript engine starts empty on every iteration; lre_dpop (globals.h) loads lre-utils.js again and starts
+    // the key (a new one each iteration, or dpop_jwk) in the iteration that makes a proof, so nothing is written here
+    const dpopSetup = "";
 
     // Global persistent headers — applied to ALL subsequent requests automatically.
     // web_add_auto_header() persists until explicitly removed, unlike web_add_header().
@@ -1863,11 +1841,18 @@ ${missingNote ? missingNote + "\n" : ""}${ntlmSetup}${digestSetup}${this._indent
       const tokenJs = authM ? this._cStrToJs(authM[1]) : "";
       for (const dk of this.getDpopHeaderKeys(request)) {
         const resultParam = dk === "dpop-pf" ? "_dpop_pf_proof" : "_dpop_proof";
-        const js = `generateDpopProof(${this._cStrToJs(htuC)}, '${htm}'${dk === "dpop" && tokenJs ? ", " + tokenJs : ""});`;
-        code += `${indent}web_js_run(\n`;
-        code += `${indent}    "Code=${this.escapeCString(js)}",\n`;
-        code += `${indent}    "ResultParam=${resultParam}",\n`;
-        code += `${indent}    LAST);\n`;
+        // lre_dpop(out, url with {params}, method, token): the token is the one the request presents, none for DPoP-PF
+        const helperLine = _lre.lreDpopCall(resultParam, htuC, htm, dk === "dpop" && authM ? authM[1] : "", indent);
+        if (helperLine !== null) code += helperLine;
+        else {
+          // an argument with a backslash cannot be handed to a helper (lr_eval_string drops it): the call as it was written before
+          const js = `generateDpopProof(${this._cStrToJs(htuC)}, '${htm}'${dk === "dpop" && tokenJs ? ", " + tokenJs : ""});`;
+          code += `${indent}lre_ensure(1);\n`;
+          code += `${indent}web_js_run(\n`;
+          code += `${indent}    "Code=${this.escapeCString(js)}",\n`;
+          code += `${indent}    "ResultParam=${resultParam}",\n`;
+          code += `${indent}    LAST);\n`;
+        }
       }
     }
 
@@ -1909,52 +1894,10 @@ ${missingNote ? missingNote + "\n" : ""}${ntlmSetup}${digestSetup}${this._indent
     const safeOv = outputvar.replace(/[^a-zA-Z0-9_]/g, "_");
     const resultParam = outputvar.startsWith("_") ? outputvar : "_" + outputvar;
 
-    if (this._jwtClaimMapNeedsTokenFromMap(cm)) {
-      // Non-standard claim set (or non-default typ) — build claims object in
-      // JS using LR.getParam() calls. createJWTFromMap() receives a JSON
-      // string with values already resolved. Dynamic-aud injection reuses
-      // the same lr_save_string() pre-step the standard branch below uses —
-      // without it, a per-request JWT combining extraClaims/literalClaims
-      // WITH a concatenated aud (e.g. "https://" + getter("host") + "/path")
-      // would silently resolve aud to empty, since nothing would have
-      // populated the LR parameter createJWTFromMap's generated object
-      // literal reads it from.
-      const kidParam    = cm.kid    || "signing_kid";
-      const secretParam = cm.secret || "private_key";
-      const built = this._buildJwtMapClaimsLiteral(cm, `_jwt_aud_${safeOv}`, indent);
-
-      const createCall =
-        `createJWTFromMap(JSON.stringify(${built.objLiteral}),LR.getParam('${kidParam}'),LR.getParam('${secretParam}'))`;
-
-      return (
-        `${built.audPreStep}${indent}web_js_run(\n` +
-        `${indent}    "Code=${createCall};",\n` +
-        `${indent}    "ResultParam=${resultParam}",\n` +
-        `${indent}    LAST);\n\n`
-      );
-    }
-
-    // Standard claim set — use createJWT with fixed 5-param signature
-    const clientIdParam = cm.iss || cm.sub || "client_id";
-    const hasDynAud = !!cm._audTemplate;
-    const audParam = hasDynAud ? `_jwt_aud_${safeOv}` : cm.aud || "token_url";
-    const audPreStep = hasDynAud
-      ? this._buildJwtAudResolutionStep(cm._audTemplate, audParam, indent)
-      : "";
-    const scopeParam  = cm.scope  || "scope";
-    const kidParam    = cm.kid    || "signing_kid";
-    const secretParam = cm.secret || "private_key";
-
-    const createCall =
-      `createJWT(LR.getParam('${clientIdParam}'), LR.getParam('${audParam}'), ` +
-      `LR.getParam('${scopeParam}'), LR.getParam('${kidParam}'), LR.getParam('${secretParam}'))`;
-
-    return (
-      `${audPreStep}${indent}web_js_run(\n` +
-      `${indent}    "Code=${createCall};",\n` +
-      `${indent}    "ResultParam=${resultParam}",\n` +
-      `${indent}    LAST);\n\n`
-    );
+    // lre_jwt_every_call / lre_jwt_claims_every_call (globals.h): signed on every call, never kept for the next
+    // iteration, as createJWT / createJWTFromMap were written here before
+    const h = this._jwtHelperCalls(cm, resultParam, indent, true, `_jwt_aud_${safeOv}`);
+    return `${h.pre}${h.calls}\n`;
   }
   /**
    * Generate C code to create per-request dynamic values (UUID, nonce, timestamp).

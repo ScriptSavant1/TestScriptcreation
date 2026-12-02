@@ -19,9 +19,10 @@
  *
  * This test chains the REAL pieces: the VuGen files generator writes
  * default.cfg, the secret is read back exactly as lr_get_attrib_string()
- * would, both generated web_js_run Code= strings are decoded from C and
- * executed against the real lre-utils.js, and the resulting JWT's signature
- * is verified independently with Node's crypto.
+ * would, the lre_ helper calls the generator now writes into vuser_init.c
+ * (they replaced the two web_js_run blocks) are carried out by the helpers
+ * compiled with gcc and the real lre-utils.js, and the resulting JWT's
+ * signature is verified independently with Node's crypto.
  */
 
 const fs = require('fs');
@@ -30,6 +31,7 @@ const vm = require('vm');
 const crypto = require('crypto');
 const WebHttpScriptGenerator = require('../../src/generators/vugen/scriptGenerator.js');
 const WebHttpMandatoryFilesGenerator = require('../../src/generators/vugen/filesGenerator.js');
+const { hasGcc, buildHarness, Vuser, runLreLines } = require('./helpers/lreCHarness.js');
 
 const b64uJson = (s) => JSON.parse(Buffer.from(s.replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8'));
 
@@ -76,7 +78,7 @@ describe('VuGen vuser_init JWT — full chain from default.cfg to a verified tok
     return out;
   }
 
-  test('secret survives default.cfg, both web_js_run steps run, and the JWT verifies with every claim correct', () => {
+  (hasGcc ? test : test.skip)('secret survives default.cfg, the helper calls in vuser_init run, and the JWT verifies with every claim correct', async () => {
     // 1. default.cfg as the converter writes it.
     const globals = new Map([
       ['client_id', { paramValue: 'my-client' }],
@@ -90,35 +92,38 @@ describe('VuGen vuser_init JWT — full chain from default.cfg to a verified tok
     expect(lrParams.secret).toContain('\\n'); // stored with escaped newlines, exactly the real-world shape
     expect(lrParams.secret).not.toContain('\n');
 
-    // 2. vuser_init.c as the converter generates it.
+    // 2. vuser_init.c as the converter generates it: helper calls, no JavaScript in a Code= string.
     const g = new WebHttpScriptGenerator([], { info: { name: 'E2E' } }, {});
     Object.assign(g, { hasJwt: true, jwtClaimMap: cm, mtlsCertFiles: [], hasDpop: false, parameters: new Map(), jsr223ModuleVars: new Set() });
-    const steps = codeArgs(g.generateVuserInitC());
-    const audStep = steps.find((js) => js.startsWith("LR.setParam('_jwt_aud'"));
-    const jwtStep = steps.find((js) => js.startsWith('createJWTFromMap('));
-    expect(audStep).toBeDefined();
-    expect(jwtStep).toBeDefined();
-    for (const js of steps) expect(js).not.toContain('//'); // MWAR-26311
+    const code = g.generateVuserInitC();
+    expect(code).not.toMatch(/web_js_run|Code=|SOURCES/);   // so no "//" for VuGen to warn about (MWAR-26311), and no JavaScript to get wrong
+    expect(code).toContain('lre_claim_text("aud", "https://{iam-host}/as/token.oauth2");');
+    expect(code).toContain('lre_jwt_claims("_jwt_token", "{signing_kid}", "{secret}");');
+    expect(g.generateGlobalsH()).toContain('static int lre_jwt_claims(');
 
-    // 3. Run them in order inside one JS context holding the real lre-utils.js.
-    const sandbox = {
-      Math, Date, JSON, String, parseInt,
-      LR: { getParam: (k) => (lrParams[k] !== undefined ? lrParams[k] : ''), setParam: (k, v) => { lrParams[k] = v; } },
-    };
-    vm.createContext(sandbox);
-    vm.runInContext(fs.readFileSync(path.resolve(__dirname, '../../lre-utils.js'), 'utf8'), sandbox);
-    vm.runInContext(audStep, sandbox);
-    const token = vm.runInContext(jwtStep, sandbox); // threw "RSA parse: expected outer SEQUENCE" before the fix
+    // 3. Run them: the parameters are what lr_get_attrib_string() gives, the helpers are the compiled globals.h text, the JavaScript is the real library.
+    const harness = buildHarness();
+    const vu = new Vuser(harness.exe);
+    try {
+      for (const [k, v] of Object.entries(lrParams)) await vu.set(k, v);
+      const done = await runLreLines(vu, code);
+      expect(done.filter((d) => d.ret !== null).map((d) => [d.name, d.ret])).toEqual([['lre_jwt_claims', 0]]);   // threw "RSA parse: expected outer SEQUENCE" before the fix
+      const token = await vu.get('_jwt_token');
 
-    // 4. Verify independently.
-    expect(verifyPs256(token, keys.publicKey)).toBe(true);
-    const [h, p] = token.split('.');
-    expect(b64uJson(h)).toMatchObject({ alg: 'PS256', typ: 'JWS', kid: 'kid-123' });
-    expect(b64uJson(p)).toMatchObject({
-      aud: 'https://auth.example.com/as/token.oauth2',
-      iss: 'my-client', sub: 'my-client', scope: 'accounts',
-      'custom-intent-id': 'consentid', login_hint_token: 'loginhinttoken',
-    });
+      // 4. Verify independently.
+      expect(verifyPs256(token, keys.publicKey)).toBe(true);
+      const [h, p] = token.split('.');
+      expect(b64uJson(h)).toMatchObject({ alg: 'PS256', typ: 'JWS', kid: 'kid-123' });
+      expect(b64uJson(p)).toMatchObject({
+        aud: 'https://auth.example.com/as/token.oauth2',
+        iss: 'my-client', sub: 'my-client', scope: 'accounts',
+        'custom-intent-id': 'consentid', login_hint_token: 'loginhinttoken',
+      });
+    } finally {
+      vu.close();
+      await vu.exited;
+      harness.dispose();
+    }
   });
 
   test('lre-utils.js parses the key in every encoding it can arrive in', () => {

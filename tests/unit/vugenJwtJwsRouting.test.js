@@ -80,47 +80,67 @@ const OLD_SCENARIO_CM = {
   output: 'jwt_token',
 };
 
-describe('VuGen JWT generation routes to createJWTFromMap()/refreshJWTFromMap() for JWS/custom-claim scripts', () => {
+describe('VuGen JWT generation routes to lre_jwt_claims() (createJWTFromMap / refreshJWTFromMap) for JWS/custom-claim scripts', () => {
   test('_jwtClaimMapNeedsTokenFromMap() matches the DevWeb-side decision rule', () => {
     const g = makeGenerator(NEW_SCENARIO_CM);
     expect(g._jwtClaimMapNeedsTokenFromMap(NEW_SCENARIO_CM)).toBe(true);
     expect(g._jwtClaimMapNeedsTokenFromMap(OLD_SCENARIO_CM)).toBe(false);
   });
 
-  test('generateVuserInitC() routes to createJWTFromMap() with quoted hyphenated claim keys', () => {
+  const NEW_CALLS = [
+    '    lre_claim_text("aud", "https://{iam-host}/as/token.oauth2");',
+    '    lre_claim_param("iss", "client_id");',
+    '    lre_claim_param("sub", "client_id");',
+    '    lre_claim_param("scope", "scope");',
+    '    lre_claim_literal("custom-intent-id", "consentid");',
+    '    lre_claim_literal("login_hint_token", "loginhinttoken");',
+    '    lre_claim_literal("_typ", "JWS");',
+    '    lre_claim_number("_expOffset", 600);',
+    '    lre_jwt_claims("_jwt_token", "{signing_kid}", "{secret}");',
+  ].join('\n') + '\n';
+
+  test('generateVuserInitC() makes the first token with lre_jwt_claims: hyphenated claim names kept, the aud text with its {param}, the literal claims written as they are', () => {
     const g = makeGenerator(NEW_SCENARIO_CM);
     const code = g.generateVuserInitC();
-
-    expect(code).toContain('createJWTFromMap(');
-    expect(code).not.toContain('createJWT(LR.getParam');
-    expect(code).toContain("'custom-intent-id':'consentid'");
-    expect(code).toContain("'login_hint_token':'loginhinttoken'");
-    expect(code).toContain("_typ:'JWS'");
-    // Dynamic aud is resolved via LR.getParam() inside web_js_run's own JS engine,
-    // not lr_eval_string()'s native {name} substitution — see
-    // _buildJwtAudResolutionStep's doc comment for why (hyphenated param names).
-    // "/" is emitted as "\/" so VuGen never sees "//" in Code= (MWAR-26311 warning).
-    expect(cJsOf(code, "LR.setParam('_jwt_aud'")).toBe("LR.setParam('_jwt_aud', 'https:\\/\\/'+LR.getParam('iam-host')+'\\/as\\/token.oauth2');");
-    expect(eachCodeArg(code).every((js) => !js.includes('//'))).toBe(true);
+    expect(code).toContain(NEW_CALLS);
+    expect(code).not.toMatch(/createJWT|web_js_run|SOURCES|_jwt_expires_at|_jwt_aud/);       // lre-utils.js keeps the state; the helper loads it
+    expect(code).toContain('lr_output_message("JWT initialized (expires in 9 min).");');
   });
 
-  test('generateActionC() refresh block routes to refreshJWTFromMap() for the new scenario', () => {
+  test('generateActionC() renews the token by the same rule: the same calls, no JavaScript block', () => {
     const g = makeGenerator(NEW_SCENARIO_CM);
     const code = g.generateActionC();
-    expect(code).toContain('refreshJWTFromMap(');
-    expect(code).not.toContain('refreshJWT(LR.getParam');
+    expect(code).toContain(NEW_CALLS);
+    expect(code).not.toMatch(/refreshJWT|web_js_run|SOURCES/);
   });
 
-  test('REGRESSION: a plain old-style claim map still generates byte-identical createJWT()/refreshJWT() C code', () => {
+  test('a backslash in the aud template cannot go through a helper: the aud is worked out in JavaScript first, as before, and read from _jwt_aud', () => {
+    const g = makeGenerator(Object.assign({}, NEW_SCENARIO_CM, { _audTemplate: 'https://{iam-host}\\path' }));
+    const code = g.generateActionC();
+    expect(cJsOf(code, "LR.setParam('_jwt_aud'")).toContain("LR.getParam('iam-host')");
+    expect(code).toContain('    lre_claim_param("aud", "_jwt_aud");\n');
+    expect(code).not.toContain('lre_claim_text("aud"');
+  });
+
+  test('REGRESSION: a plain old-style claim map writes lre_jwt() with the standard claims, in both files', () => {
     const g1 = makeGenerator(OLD_SCENARIO_CM);
     const init = g1.generateVuserInitC();
-    expect(init).toContain("createJWT(LR.getParam('client_id'), LR.getParam('token_url'), LR.getParam('scope'), LR.getParam('signing_kid'), LR.getParam('private_key'))");
-    expect(init).not.toContain('createJWTFromMap');
+    const call = '    lre_jwt("_jwt_token", "{client_id}", "{token_url}", "{scope}", "{signing_kid}", "{private_key}");\n';
+    expect(init).toContain(call);
+    expect(init).not.toMatch(/lre_claim|lre_jwt_claims|createJWT|web_js_run/);
 
     const g2 = makeGenerator(OLD_SCENARIO_CM);
     const action = g2.generateActionC();
-    expect(action).toContain("refreshJWT(LR.getParam('client_id'), LR.getParam('token_url'), LR.getParam('scope'), LR.getParam('signing_kid'), LR.getParam('private_key'), '_jwt_token')");
-    expect(action).not.toContain('refreshJWTFromMap');
+    expect(action).toContain(call);
+    expect(action).not.toMatch(/lre_claim|lre_jwt_claims|refreshJWT|web_js_run/);
+  });
+
+  test('the helpers are in globals.h when the script has a JWT, and not when it has none', () => {
+    expect(makeGenerator(OLD_SCENARIO_CM).generateGlobalsH()).toContain('static int lre_jwt(');
+    const g = makeGenerator(OLD_SCENARIO_CM);
+    g.hasJwt = false;
+    g.hasDpop = false;
+    expect(g.generateGlobalsH()).not.toContain('lre_');
   });
 });
 
@@ -132,7 +152,7 @@ describe('VuGen per-request JWT — hyphenated keys quoted + dynamic aud resolve
     return g;
   }
 
-  test('extraClaims + hyphenated literalClaims + templated aud all come through correctly, with keys quoted', () => {
+  test('extraClaims + hyphenated literalClaims + templated aud all come through as lre_claim_* lines, signed on every call', () => {
     const cm = {
       iss: 'client_id',
       extraClaims: { software_statement: 'software_statement_param' },
@@ -145,19 +165,23 @@ describe('VuGen per-request JWT — hyphenated keys quoted + dynamic aud resolve
     const g = makePerRequestGenerator(cm, 'reg_jwt');
     const block = g.generatePerRequestJwtCode({ name: 'MyRequest' }, '  ');
 
-    expect(cJsOf(block, "LR.setParam('_jwt_aud_reg_jwt'")).toBe("LR.setParam('_jwt_aud_reg_jwt', 'https:\\/\\/'+LR.getParam('host')+'\\/token');");
-    expect(eachCodeArg(block).every((js) => !js.includes('//'))).toBe(true);
-    expect(block).toContain("aud:LR.getParam('_jwt_aud_reg_jwt')");
-    expect(block).toContain("'software_statement':LR.getParam('software_statement_param')");
-    expect(block).toContain("'x-custom-claim':'literal-value'");
-    expect(block).toContain('createJWTFromMap(');
+    expect(block).toBe([
+      '  lre_claim_text("aud", "https://{host}/token");',
+      '  lre_claim_param("iss", "client_id");',
+      '  lre_claim_param("software_statement", "software_statement_param");',
+      '  lre_claim_literal("x-custom-claim", "literal-value");',
+      '  lre_claim_number("_expOffset", 600);',
+      '  lre_jwt_claims_every_call("_reg_jwt", "{signing_kid}", "{secret}");',
+      '',
+    ].join('\n') + '\n');
+    expect(block).not.toMatch(/web_js_run|createJWT/);
   });
 
-  test('REGRESSION: a standard-claim-only per-request JWT (no extraClaims) still uses createJWT() unchanged', () => {
+  test('REGRESSION: a standard-claim-only per-request JWT (no extraClaims) still signs the standard claims on every call (createJWT)', () => {
     const cm = { iss: 'client_id', aud: 'token_url', scope: 'scope', kid: 'signing_kid', secret: 'private_key' };
     const g = makePerRequestGenerator(cm, 'reg_jwt');
     const block = g.generatePerRequestJwtCode({ name: 'MyRequest' }, '  ');
-    expect(block).toContain("createJWT(LR.getParam('client_id'), LR.getParam('token_url'), LR.getParam('scope'), LR.getParam('signing_kid'), LR.getParam('private_key'))");
-    expect(block).not.toContain('createJWTFromMap');
+    expect(block).toBe('  lre_jwt_every_call("_reg_jwt", "{client_id}", "{token_url}", "{scope}", "{signing_kid}", "{private_key}");\n\n');
+    expect(block).not.toMatch(/lre_claim|createJWT|web_js_run/);
   });
 });

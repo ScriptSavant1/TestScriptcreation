@@ -365,6 +365,23 @@ static int lre_jwt(const char *out_param, const char *client_id, const char *aud
     return lre_take("a JWT", out_param);
 }
 
+/* ---- JWT with the standard claims, signed on every call (a JWT for each request) ---- */
+static int lre_jwt_every_call(const char *out_param, const char *client_id, const char *aud, const char *scope, const char *kid, const char *key_param)
+{
+    if (lre_ensure(0) != 0) return -1;
+    lre_arg("_lre_a1", client_id);
+    lre_arg("_lre_a2", aud);
+    lre_arg("_lre_a3", scope);
+    lre_arg("_lre_a4", kid);
+    lre_ref("_lre_key", key_param);
+    lr_save_string("", "_lre_out");
+    web_js_run(
+        "Code=createJWT(LR.getParam('_lre_a1'), LR.getParam('_lre_a2'), LR.getParam('_lre_a3'), LR.getParam('_lre_a4'), LR.getParam(LR.getParam('_lre_key')));",
+        "ResultParam=_lre_out",
+        LAST);
+    return lre_take("a JWT", out_param);
+}
+
 /* ---- JWT with any claims: lre_claim_* first, then one of the two lre_jwt_claims* ---- */
 static void lre_claims_reset(void)
 {
@@ -431,17 +448,27 @@ static void lre_claim_text(const char *name, const char *text)
     lre_put_str(lr_eval_string((char *)text));
 }
 
-/* a claim with the value of a parameter */
+/* a claim with a text that is written as it is: {braces} in it are not read as parameters */
+static void lre_claim_literal(const char *name, const char *text)
+{
+    lre_claim_name(name);
+    lre_put_str(text);
+}
+
+/* a claim with the value of a parameter; a parameter that is not set gives no claim */
 static void lre_claim_param(const char *name, const char *param)
 {
     char ref[128];
+    char *v;
     if (strlen(param) + 3 > sizeof(ref)) {
         lre_claims_bad = 1;
         return;
     }
     sprintf(ref, "{%s}", param);
+    v = lr_eval_string(ref);
+    if (strcmp(v, ref) == 0) return;
     lre_claim_name(name);
-    lre_put_str(lr_eval_string(ref));
+    lre_put_str(v);
 }
 
 /* a claim with a number (for example _expOffset) */
@@ -536,9 +563,9 @@ static int lre_pkce(void)
 
   // A C string literal for a helper argument. lr_eval_string removes a backslash from a text, so a text with one
   // cannot be passed as it is: the writers return null for it and the generator keeps the old way for that script.
-  function lreArg(s) {
+  function lreArg(s, literal) {
     s = String(s);
-    return s.indexOf('\\') === -1 ? '"' + esc(s) + '"' : null;
+    return literal || s.indexOf('\\') === -1 ? '"' + esc(s) + '"' : null;
   }
   function lreLine(indent, name, args) {
     for (var i = 0; i < args.length; i++) if (args[i] === null) return null;
@@ -550,20 +577,25 @@ static int lre_pkce(void)
     return lreLine(indent, 'lre_dpop', [lreArg(out), lreArg(url), lreArg(method), lreArg(token || '')]);
   }
 
-  /** lre_jwt("out", client_id, aud, scope, kid, key): the standard claims; each argument may be {param} */
-  function lreJwtCall(out, clientId, aud, scope, kid, key, indent) {
-    return lreLine(indent, 'lre_jwt', [lreArg(out), lreArg(clientId), lreArg(aud), lreArg(scope), lreArg(kid), lreArg(key)]);
+  /**
+   * lre_jwt("out", client_id, aud, scope, kid, key): the standard claims; each argument may be {param}. The token is
+   * renewed by the nine-minute rule (_jwt_expires_at); with everyCall it is lre_jwt_every_call: signed on every call.
+   */
+  function lreJwtCall(out, clientId, aud, scope, kid, key, indent, everyCall) {
+    return lreLine(indent, everyCall ? 'lre_jwt_every_call' : 'lre_jwt', [lreArg(out), lreArg(clientId), lreArg(aud), lreArg(scope), lreArg(kid), lreArg(key)]);
   }
 
   /**
    * The lines for a JWT with any claims: one lre_claim_* line for each claim, then lre_jwt_claims (renewed by the
-   * 9-minute rule) or, with everyCall, lre_jwt_claims_every_call. claims = [{name, text} | {name, param} | {name, number}].
+   * 9-minute rule) or, with everyCall, lre_jwt_claims_every_call.
+   * claims = [{name, text} | {name, literal} | {name, param} | {name, number}]; text may hold {params}, literal is written as it is.
    */
   function lreClaimsCalls(claims, out, kid, key, everyCall, indent) {
     var ind = indent === undefined ? '    ' : indent, s = '', i, c, line;
     for (i = 0; i < claims.length; i++) {
       c = claims[i];
       if (c.param !== undefined) line = lreLine(ind, 'lre_claim_param', [lreArg(c.name), lreArg(c.param)]);
+      else if (c.literal !== undefined) line = lreLine(ind, 'lre_claim_literal', [lreArg(c.name), lreArg(c.literal, true)]);
       else if (c.number !== undefined) {
         if (typeof c.number !== 'number' || !isFinite(c.number) || Math.floor(c.number) !== c.number) return null;
         line = lreLine(ind, 'lre_claim_number', [lreArg(c.name), String(c.number)]);

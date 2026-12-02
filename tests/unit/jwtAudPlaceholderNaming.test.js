@@ -85,7 +85,19 @@ describe('DevWeb — aud placeholder resolution handles any variable-name shape'
   });
 });
 
-describe('VuGen — aud placeholder resolution handles any variable-name shape', () => {
+// VuGen: the aud text goes to the lre_jwt helper, which reads {name} with lr_eval_string. That works for hyphens, dots and every other
+// character tried in the real VuGen engine (hyphen, dot, space, colon, slash, non-ASCII, digit first, dollar sign). Here the call the
+// generator wrote is carried out: the helpers compiled with gcc, the JavaScript run on the real library, the token's aud read back.
+const { hasGcc, buildHarness, Vuser, runLreLines } = require('./helpers/lreCHarness.js');
+const nodeCrypto = require('crypto');
+
+(hasGcc ? describe : describe.skip)('VuGen — aud placeholder resolution handles any variable-name shape', () => {
+  let harness;
+  const users = [];
+  beforeAll(() => { harness = buildHarness(); });
+  afterAll(() => { if (harness) harness.dispose(); });
+  afterEach(async () => { for (const u of users.splice(0)) { u.close(); await u.exited; } });
+
   function makeGenerator(jwtClaimMap) {
     const g = new WebHttpScriptGenerator([], { info: { name: 'AudNamingTest' } }, {});
     g.hasJwt = true;
@@ -96,40 +108,31 @@ describe('VuGen — aud placeholder resolution handles any variable-name shape',
     g.jsr223ModuleVars = new Set();
     return g;
   }
+  const rsa = nodeCrypto.generateKeyPairSync('rsa', { modulusLength: 2048, privateKeyEncoding: { type: 'pkcs8', format: 'pem' }, publicKeyEncoding: { type: 'spki', format: 'pem' } });
 
   test.each([
     ['hyphenated name (the actual reported bug)', 'iam-host', 'https://{iam-host}/as/token.oauth2'],
     ['dotted name', 'api.host', 'https://{api.host}/as/token.oauth2'],
     ['plain underscore name (already worked — must not regress)', 'token_url', 'https://{token_url}/as/token.oauth2'],
-  ])('%s: generated Code= resolves via LR.getParam(), not lr_eval_string {name} substitution', (_label, paramName, template) => {
-    const cm = { iss: 'client_id', output: 'jwt_token', _audTemplate: template, aud: '_jwt_aud' };
+    ['name with a space', 'iam host', 'https://{iam host}/as/token.oauth2'],
+  ])('%s: the aud text is written with its {param} and the token carries the parameter value', async (_label, paramName, template) => {
+    const cm = { iss: 'client_id', output: 'jwt_token', _audTemplate: template, aud: '_jwt_aud', kid: 'signing_kid', secret: 'private_key' };
     const g = makeGenerator(cm);
     const code = g.generateVuserInitC();
+    expect(code).toContain('lre_jwt("_jwt_token", "{client_id}", "' + template + '", "{scope}", "{signing_kid}", "{private_key}");');
+    expect(code).not.toMatch(/web_js_run|LR\.setParam|lr_eval_string\("https/);
 
-    // The aud pre-step must call LR.getParam() with the exact raw param name
-    // (whatever characters it contains), never lr_eval_string's {name} syntax.
-    const expectedExpr = `LR.getParam('${paramName}')`;
-    expect(code).toContain(expectedExpr);
-    expect(code).not.toContain(`lr_eval_string("${template}")`);
-
-    // Execute the extracted Code= expression for real against a fake LR object.
-    const audStepMatch = code.match(/"Code=(LR\.setParam\([\s\S]*?)\);"/);
-    expect(audStepMatch).not.toBeNull();
-    // Decode the C string literal the way the C compiler / VuGen does (\\ → \, \" → "),
-    // so what runs below is exactly the JavaScript VuGen's engine receives.
-    const jsCode = JSON.parse('"' + audStepMatch[1] + '"');
-    // VuGen scans Code= for "//" line comments and warns (MWAR-26311) — the
-    // 'https://' in the aud template must reach it escaped, not literal.
-    expect(jsCode).not.toContain('//');
-    const fakeParams = { [paramName]: 'auth.example.com' };
-    const sandboxParams = {};
-    const LR = {
-      getParam: (k) => (fakeParams[k] !== undefined ? fakeParams[k] : (sandboxParams[k] || '')),
-      setParam: (k, v) => { sandboxParams[k] = v; },
-    };
-    const fn = new Function('LR', `${jsCode});`);
-    fn(LR);
-    expect(sandboxParams['_jwt_aud']).toBe('https://auth.example.com/as/token.oauth2');
-    expect(sandboxParams['_jwt_aud']).not.toContain('{');
+    const vu = new Vuser(harness.exe);
+    users.push(vu);
+    await vu.set('private_key', rsa.privateKey);
+    await vu.set('client_id', 'client-1'); await vu.set('scope', 'accounts'); await vu.set('signing_kid', 'kid-1');
+    await vu.set(paramName, 'auth.example.com');
+    const done = await runLreLines(vu, code);
+    expect(done.map((d) => d.ret)).toEqual([0]);
+    const token = await vu.get('_jwt_token');
+    const payload = JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString());
+    expect(payload.aud).toBe('https://auth.example.com/as/token.oauth2');
+    expect(payload.aud).not.toContain('{');
+    expect(payload.aud).not.toBe('https:///as/token.oauth2');
   });
 });
