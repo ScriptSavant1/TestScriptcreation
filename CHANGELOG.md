@@ -23,6 +23,11 @@ All notable changes, newest first. "Not released yet" lists changes in the curre
 
 ### Script generation
 
+#### Characterization tests and a real-engine baseline for lre-utils (no behaviour change)
+
+- `tests/unit/lreUtilsCharacterization.test.js` (94 tests): the library's public names and argument counts, the exact text of every JWT and DPoP header and payload, every signature checked with Node's own crypto (PS256 with eleven key encodings and key sizes, ES256 proofs, a saved key), known-answer vectors (SHA-256, HMAC-SHA-256, ECDSA RFC 6979), the state kept between iterations when VuGen empties its engine, and bad input of every kind. Behaviour that is wrong or surprising today is pinned and marked KNOWN LIMITATION (BUG-192, BUG-193). `LRE_UTILS_PATH` runs the same tests against another copy of the library; `LRE_STRESS=1` runs 1000 proofs. Eight deliberate changes to the library were each caught by it.
+- `regression-tests/tools/engines/lrebaseline.js`: one JWT script and one DPoP script on the real VuGen engine with a chosen copy of the library; every client assertion and DPoP proof found on the wire is verified, and the report says whether the assertion is reused between iterations and whether each iteration gets a new DPoP key.
+
 #### A quote or backslash in a JSON path is escaped (BUG-190)
 
 - A JSON key holding a quote or backslash gave a path that was written unescaped into `web_reg_save_param_json` and `JsonPathExtractor`: the script did not compile. Ordinary paths are written as before.

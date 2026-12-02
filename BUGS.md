@@ -7,6 +7,8 @@ Every bug found in PerfX Studio, newest first. Open bugs are at the top; fixed b
 | Bug | Severity | Description |
 |-----|----------|-------------|
 | BUG-191 | Low | **Home: at 1366 px the label "LRE scenario (Vusers, pacing)" runs past its box** in the welcome picture (light and dark). Found by eye on 2026-12-01; it was there before the Developer tools. Not fixed. |
+| BUG-192 | Medium | **PKCE: `generatePkce()` in `lre-utils.js` makes a code verifier of 32 characters; RFC 7636 asks for 43 to 128 (its own comment says 43).** A server that checks the length rejects the VuGen PKCE flow. Found while writing the characterization tests for the library (2026-12-02), pinned by a test marked KNOWN LIMITATION. Not fixed: changing it changes what every PKCE script sends, so it waits for the library change that is planned. |
+| BUG-193 | Low | **JWT claims: a character outside the Basic Multilingual Plane (an emoji) is written as invalid UTF-8** by `_strToBytes` in `lre-utils.js` (each half of the pair becomes three bytes). The signature is correct but the claim text is damaged. Letters, quotes and other BMP characters are fine. Pinned by a test marked KNOWN LIMITATION. Not fixed. |
 
 ## Known limitations
 
