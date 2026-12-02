@@ -46,6 +46,7 @@
   --c-explore: #f06aa8;
   --c-work: #a3e635;
   --c-help: #e3b341;
+  --c-dev: #4fd1c5;
   /* code / syntax (shared by every script preview) */
   --ds-code-bg: #0b1019;
   --ds-code-text: #d7dfeb;
@@ -94,6 +95,7 @@
   --c-explore: #d02f7a;
   --c-work: #4d7c0f;
   --c-help: #c08a00;
+  --c-dev: #0f766e;
   --ds-code-bg: #f7f9fc;
   --ds-code-text: #1e293b;
   --ds-syn-key: #7c3aed; --ds-syn-str: #15803d; --ds-syn-num: #b45309; --ds-syn-com: #5a6a80; --ds-syn-fn: #1d4ed8;
@@ -270,3 +272,20 @@ html[data-theme="light"] .ds-hand { color: #1a4fbf; }
 @media (min-width: 980px) { .ds-band.ds-band-panel { grid-template-columns: minmax(0, 1fr) auto; } .ds-band-panel .ds-flow { display: flex; } }
 @media (max-width: 1240px) { .ds-band-panel .ds-hand { display: none; } }
 @media (max-width: 640px) { .ds-band.ds-band-panel { padding: 22px 18px; } .ds-band-panel h1 { font-size: 24px; } .ds-band-panel .ds-band-tag { font-size: 15px; } }
+
+/* ── The start page of a tool (agreed for every tool, Script Studio's pattern): a short band — icon, name, tagline —
+   and two cards centred on the page: the main action, and "What it does" (the band's lead, its three steps as one
+   line, the tool's own extras). Laptop: side by side; big screens: a capped width in the middle; narrow: stacked. ── */
+.ds-band.ds-band-short { padding-top: 14px; padding-bottom: 14px; grid-template-columns: minmax(0, 1fr); }
+.ds-start { display: flex; flex-direction: column; justify-content: center; gap: 16px; width: 100%; max-width: max(1480px, 80%); margin: auto; }
+.ds-start-cards { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 18px; align-items: stretch; }
+@media (max-width: 900px) { .ds-start-cards { grid-template-columns: minmax(0, 1fr); } }
+.ds-what { display: flex; flex-direction: column; justify-content: center; gap: 10px; min-width: 0; }
+.ds-what-h { margin: 0; font-size: var(--ds-fs-md); font-weight: 700; }
+.ds-what-lead { margin: 0; font-size: var(--ds-fs-sm); line-height: 1.55; color: var(--ds-text); }
+.ds-steps-line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0; padding: 0; list-style: none; font-size: var(--ds-fs-xs); font-weight: 600; color: var(--ds-text-2); }
+.ds-steps-line li { display: inline-flex; align-items: center; gap: 8px; }
+.ds-steps-line li > span { padding: 4px 10px; border-radius: 99px; background: var(--ds-surface-2); border: 1px solid var(--ds-border); }
+.ds-steps-line li:not(:last-child)::after { content: "→"; color: var(--ds-text-3); }
+.ds-what-sep { width: 100%; margin: 4px 0; border: 0; border-top: 1px solid var(--ds-border); }
+.ds-what ul { margin: 0; padding-left: 18px; display: grid; gap: 5px; font-size: var(--ds-fs-sm); }

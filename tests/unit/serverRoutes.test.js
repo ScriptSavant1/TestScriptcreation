@@ -50,6 +50,7 @@ describe("pages", () => {
   test.each([
     ["/studio", "data-portal-tool=\"studio\""],
     ["/har-explorer", "data-portal-tool=\"explore\""],
+    ["/dev-tools", "data-portal-tool=\"devtools\""],
     ["/results-analyser", "data-portal-tool=\"results\""],
     ["/workload-modeller", "data-portal-tool=\"workload\""],
   ])("%s at both addresses", async (p, mark) => {

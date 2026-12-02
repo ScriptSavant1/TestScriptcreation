@@ -140,7 +140,7 @@
     var t  = indent || '  ';
     var ti = t + '    ';
     return t  + 'web_reg_save_param_json("ParamName=' + name + '",\n' +
-           ti + '"QueryString=' + jsonPath + '",\n' +
+           ti + '"QueryString=' + esc(jsonPath) + '",\n' +
            ti + 'LAST);\n';
   }
 
@@ -158,7 +158,7 @@
     var t  = indent || '  ';
     var ti = t + '    ';
     return t  + 'web_reg_save_param_json("ParamName=' + name + '",\n' +
-           ti + '"QueryString=' + jsonPath + '",\n' +
+           ti + '"QueryString=' + esc(jsonPath) + '",\n' +
            ti + '"SelectAll=Yes",\n' +
            ti + 'LAST);\n';
   }

@@ -29,23 +29,13 @@
     <!-- ── START ─────────────────────────────────────────────────────────── -->
     <section id="view-start" class="view active">
       <!-- header band (portal/ds.css .ds-band-panel) — the same look as the other tool pages -->
-      <header class="ds-band ds-band-panel ra-band" style="--c: var(--c-results)">
+      <header class="ds-band ds-band-panel ds-band-short ra-band" style="--c: var(--c-results)">
         <div class="ds-band-text">
           <div class="ds-band-title"><span class="ds-band-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 20h18M6 16v-5M10 16V7M14 16v-8M18 16V4"/></svg></span><div><h1>Results Analyser</h1><p class="ds-band-tag">Analyse a LoadRunner Enterprise run</p></div></div>
-          <p class="ds-band-lead">Pick the run's <b>raw results</b> folder or ZIP. Statistics, steady state, workload, errors and insights
-            come from <code>RawData.eve</code> and the scenario files — independently of LRE Analysis — ready for Excel, Word and PDF.</p>
         </div>
-        <figure class="ds-flow" aria-label="LRE raw results, then analyse, then a report in Excel, Word or PDF">
-          <ol>
-            <li><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></span><b>LRE raw results</b></li>
-            <li><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 20h18M6 16v-5M10 16V7M14 16v-8M18 16V4"/></svg></span><b>Analyse</b></li>
-            <li><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/></svg></span><b>Report</b></li>
-          </ol>
-          <figcaption class="ds-hand"><span>From raw results<br>to a shareable report</span><svg viewBox="0 0 40 30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 27c12 0 22-6 30-19"/><path d="m26 9 7-2 1 7"/></svg></figcaption>
-        </figure>
       </header>
-      <div class="start-card ds-card">
-       <div class="start-main">
+      <div class="start-card ds-start"><div class="ds-start-cards">
+       <div class="start-main ds-card">
 
         <div class="drop ds-drop" id="drop">
           <span class="drop-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4"/><path d="M7 9l5-5 5 5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg></span>
@@ -76,7 +66,11 @@
         </p>
        </div>
 
-        <div class="info-grid start-side">
+        <aside class="info-grid start-side ds-card ds-what" aria-labelledby="ra-what-h">
+          <h2 class="ds-what-h" id="ra-what-h">What it does</h2>
+          <p class="ds-what-lead">Pick the run's <b>raw results</b> folder or ZIP. Statistics, steady state, workload, errors and insights come from <code>RawData.eve</code> and the scenario files — independently of LRE Analysis — ready for Excel, Word and PDF.</p>
+          <ol class="ds-steps-line" aria-label="LRE raw results, then analyse, then a report in Excel, Word or PDF"><li><span>LRE raw results</span></li><li><span>Analyse</span></li><li><span>Report</span></li></ol>
+          <hr class="ds-what-sep">
           <div class="info">
             <h3>What you get</h3>
             <ul class="get-list">
@@ -86,22 +80,22 @@
               <li>Exports: <b>Excel</b>, <b>Word</b>, <b>PDF</b>, <b>HTML</b> and the result data (JSON)</li>
             </ul>
           </div>
-          <div class="info">
-            <h3>What is read</h3>
+          <details class="info">
+            <summary><h3>What is read</h3></summary>
             <ul>
               <li><code>RawData.eve</code> — every transaction sample (required)</li>
               <li><code>res*.lrr</code>, <code>RunInfo.ini</code>, <code>_t_rep.eve</code>, <code>RawData.map</code> — run, schedule, VUsers (required)</li>
               <li><code>*.usp</code> / <code>*.cfg</code> / <code>*.usr</code> — pacing, think time, transactions per script</li>
               <li><code>SqliteDb.db</code> — errors · <code>sum_data/</code> — LG CPU, HTTP codes, pass/fail</li>
             </ul>
-          </div>
-          <div class="info">
-            <h3>Very large runs</h3>
+          </details>
+          <details class="info">
+            <summary><h3>Very large runs</h3></summary>
             <p>Any size works here — the file is streamed. For runs of hundreds of GB the command line is faster and can run on a server or LG with the files:</p>
             <pre>node lre-results-analyser/cli/analyse.js "D:\Results\Run_59" --xlsx run59.xlsx --html run59.html</pre>
-          </div>
-        </div>
-      </div>
+          </details>
+        </aside>
+      </div></div>
     </section>
 
     <!-- ── PROGRESS ──────────────────────────────────────────────────────── -->

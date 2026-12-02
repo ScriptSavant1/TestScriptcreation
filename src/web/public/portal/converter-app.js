@@ -169,19 +169,72 @@
     var t = ERR[code];
     return t ? t.replace("{what}", kind === "jmx" ? "JMeter test plan" : "Postman or Bruno collection") : String(code || "Unknown error");
   }
-  // files by box: [{ slot, files }] for what was dropped (a collection first, then an environment)
-  function sortFiles(files, kind, hasMain) {
-    var ext = function (f) { var m = /\.[^.]+$/.exec(String(f.name).toLowerCase()); return m ? m[0] : ""; };
-    var CERT = [".p12", ".pfx", ".pem", ".crt", ".cer", ".key"], by = function (l) { return files.filter(function (f) { return l.indexOf(ext(f)) >= 0; }); };
-    if (kind === "jmx") return [{ slot: "main", files: by([".jmx"]).slice(0, 1) }, { slot: "csv", files: by([".csv"]) }, { slot: "cert", files: by(CERT) }].filter(function (x) { return x.files.length; });
-    var out = [{ slot: "cert", files: by(CERT) }], rest = by([".json", ".yml", ".yaml", ".bru", ".zip"]);
-    // a name that says environment goes to its box also when both come together
-    var envs = rest.filter(function (f) { return /environment/i.test(f.name) && /\.(json|bru)$/i.test(f.name); }), cols = rest.filter(function (f) { return envs.indexOf(f) < 0; });
-    if (!hasMain && !cols.length && envs.length) { cols = [envs.shift()]; }
-    if (cols.length && !hasMain) out.unshift({ slot: "main", files: [cols.shift()] });
-    var env = envs[0] || cols.filter(function (f) { return /\.(json|bru)$/i.test(f.name); })[0];
-    if (env) out.push({ slot: "env", files: [env] });
-    return out.filter(function (x) { return x.files.length; });
+  // ── one list for every file: what a file is, read from what is inside it (not its name, not the order it came in) ──
+  var CERTS = { ".p12": "Certificate and key (PKCS #12)", ".pfx": "Certificate and key (PKCS #12)", ".pem": "PEM file (certificate or key)", ".crt": "Certificate", ".cer": "Certificate", ".key": "Private key" };
+  var LIMIT = { cert: 10, csv: 30 };   // the server's limits (server.js: certFiles 10, csvFiles 30)
+  var USE = { pm: { main: "Collection", env: "Environment", cert: "Certificate" }, jmx: { main: "Test plan", csv: "CSV data file", cert: "Certificate" } };
+  var extOf = function (name) { var m = /\.[^.]+$/.exec(String(name).toLowerCase()); return m ? m[0] : ""; };
+  // the uses a file can have, by its kind of file ("off" = not used is always possible)
+  function usesFor(kind, name) {
+    var e = extOf(name);
+    if (CERTS[e]) return ["cert"];
+    if (kind === "jmx") return e === ".jmx" ? ["main"] : e === ".csv" ? ["csv"] : [];
+    return e === ".json" || e === ".bru" ? ["main", "env"] : e === ".yml" || e === ".yaml" || e === ".zip" ? ["main"] : [];
+  }
+  // text = the file's text (null when not read: too large, or a kind that is not read); → { use, desc, why }
+  function readAs(kind, name, text) {
+    var e = extOf(name), q = function (s) { return "“" + String(s == null ? "" : s).slice(0, 80) + "”"; };
+    var NOT = kind === "jmx" ? "Not a test plan, a CSV file or a certificate, so it is not sent." : "Not a collection, an environment or a certificate, so it is not sent.";
+    if (CERTS[e]) return { use: "cert", desc: CERTS[e] };
+    if (e === ".jks") return { use: "off", desc: "Java keystore", why: "Convert it to .p12 first (keytool -importkeystore), then add the .p12." };
+    if (kind === "jmx") {
+      if (e === ".jmx") {
+        var tn = text && /<TestPlan\b[^>]*\btestname="([^"]*)"/.exec(text), tg = text ? (text.match(/<[\w.]*ThreadGroup[\s>]/g) || []).length : 0;
+        return { use: "main", desc: "JMeter test plan" + (tn && tn[1] ? " " + q(tn[1]) : "") + (text ? " · " + plural(tg, "thread group") : "") };
+      }
+      if (e === ".csv") {
+        var head = text ? text.split(/\r?\n/)[0].split(",").map(function (s) { return s.trim(); }).filter(Boolean) : [];
+        return { use: "csv", desc: "CSV" + (head.length ? " · " + plural(head.length, "column") + ": " + head.slice(0, 4).join(", ") + (head.length > 4 ? " …" : "") : "") };
+      }
+      if ([".json", ".yml", ".yaml", ".bru"].indexOf(e) >= 0) return { use: "off", desc: "Postman or Bruno file", why: "Use the Postman / Bruno converter for it." };
+      return { use: "off", desc: e ? e.slice(1).toUpperCase() + " file" : "File", why: NOT };
+    }
+    if (e === ".yml" || e === ".yaml") return { use: "main", desc: "Bruno collection (YAML)" };
+    if (e === ".zip") return { use: "main", desc: "ZIP file, read as a zipped Bruno folder" };
+    if (e === ".bru") {
+      if (text != null && /^\s*vars(?::secret)?\s*\{/m.test(text) && !/^\s*meta\s*\{/m.test(text)) return { use: "env", desc: "Bruno environment (.bru)" };
+      return { use: "main", desc: "Bruno request (.bru)" };
+    }
+    if (e === ".json") {
+      var o = null; try { o = text == null ? null : JSON.parse(text); } catch (x) { return { use: "main", desc: "JSON file that could not be read: the conversion will say what is wrong" }; }
+      var count = function (l, kids) { return (l || []).reduce(function (n, it) { return n + (it && Array.isArray(it[kids]) ? count(it[kids], kids) : it && (it.request || it.type) ? 1 : 0); }, 0); };
+      if (o && typeof o === "object" && !Array.isArray(o)) {
+        if (o.info && Array.isArray(o.item)) return { use: "main", desc: "Postman collection " + q(o.info.name) + " · " + plural(count(o.item, "item"), "request") };
+        if (Array.isArray(o.items)) return { use: "main", desc: "Bruno collection " + q(o.name) + " · " + plural(count(o.items, "items"), "request") };
+        if (Array.isArray(o.values)) return { use: "env", desc: "Postman environment " + q(o.name) + " · " + plural(o.values.length, "value") };
+        if (Array.isArray(o.variables)) return { use: "env", desc: "Bruno environment " + q(o.name) + " · " + plural(o.variables.length, "value") };
+      }
+      return /environment/i.test(name) ? { use: "env", desc: "JSON file" } : { use: "main", desc: "JSON file" };
+    }
+    if (e === ".jmx") return { use: "off", desc: "JMeter test plan", why: "Use the JMeter converter for it." };
+    return { use: "off", desc: e ? e.slice(1).toUpperCase() + " file" : "File", why: NOT };
+  }
+  var ONE = { pm: { main: "One collection at a time: choose Collection to use this one.", env: "One environment at a time: choose Environment to use this one." }, jmx: { main: "One test plan at a time: choose Test plan to use this one." } };
+  // files added together → the new files of the page: { main, env, csv, cert, off }. A collection / environment / test plan
+  // added replaces the one there (as Change did); a second one in the same go is listed as not used, with the reason.
+  function placeAdded(kind, have, items) {
+    var f = { main: have.main || null, env: have.env || null, csv: (have.csv || []).slice(), cert: (have.cert || []).slice(), off: (have.off || []).slice() }, took = {};
+    var drop = function (name) { f.off = f.off.filter(function (x) { return x.file.name !== name; }); };
+    items.forEach(function (it) {
+      var u = it.use, name = it.file.name; drop(name);
+      if (u === "main" || u === "env") {
+        if (!took[u]) { took[u] = 1; f[u] = it.file; } else f.off.push({ file: it.file, why: ONE[kind][u] });
+      } else if (u === "cert" || u === "csv") {
+        f[u] = f[u].filter(function (x) { return x.name !== name; });
+        if (f[u].length < LIMIT[u]) f[u].push(it.file); else f.off.push({ file: it.file, why: "Up to " + LIMIT[u] + (u === "cert" ? " certificates." : " CSV files.") });
+      } else f.off.push({ file: it.file, why: it.why || "Not used." });
+    });
+    return f;
   }
   // one line of C / JavaScript with its parts marked (the text itself is escaped)
   var CODE = /(\/\/.*$|^\s*\*.*$|\/\*.*?(?:\*\/|$))|("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`[^`]*`)|\b(const|let|var|function|async|await|new|return|if|else|for|while|true|false|null|int|char|void|LAST|ENDITEM|ITEMDATA|LR_AUTO)\b|\b(\d+(?:\.\d+)?)\b|\b([A-Za-z_]\w*)(?=\()/g;
@@ -194,7 +247,7 @@
     }
     return out + esc(l.slice(at));
   }
-  var api = { esc: esc, plural: plural, serverKey: serverKey, cleanName: cleanName, freshChoices: freshChoices, keepSettings: keepSettings, filterRequests: filterRequests, groupRequests: groupRequests, stateOf: stateOf, needed: needed, tgText: tgText, mainFiles: mainFiles, fileOf: fileOf, tabFiles: tabFiles, fileGroups: fileGroups, codeRange: codeRange, valueGroups: valueGroups, sourceOf: sourceOf, howOf: howOf, domainNames: domainNames, shortAddress: shortAddress, choiceFields: choiceFields, plainFields: plainFields, errorText: errorText, sortFiles: sortFiles, colorLine: colorLine };
+  var api = { esc: esc, plural: plural, serverKey: serverKey, cleanName: cleanName, freshChoices: freshChoices, keepSettings: keepSettings, filterRequests: filterRequests, groupRequests: groupRequests, stateOf: stateOf, needed: needed, tgText: tgText, mainFiles: mainFiles, fileOf: fileOf, tabFiles: tabFiles, fileGroups: fileGroups, codeRange: codeRange, valueGroups: valueGroups, sourceOf: sourceOf, howOf: howOf, domainNames: domainNames, shortAddress: shortAddress, choiceFields: choiceFields, plainFields: plainFields, errorText: errorText, readAs: readAs, usesFor: usesFor, placeAdded: placeAdded, colorLine: colorLine };
   if (typeof document === "undefined") return api;
 
   // ── the page ──
@@ -226,7 +279,7 @@
     save(PKEY, prefs);
   }
   function fresh(kind) {
-    return { files: { main: null, env: null, csv: [], cert: [] }, c: startChoices(kind), undo: [], redo: [], data: null, status: "idle", err: "", bad: "", zip: null, defNames: {}, origName: "", seq: 0, abort: null, timer: 0,
+    return { files: { main: null, env: null, csv: [], cert: [], off: [] }, info: new Map(), c: startChoices(kind), undo: [], redo: [], data: null, status: "idle", err: "", bad: "", zip: null, defNames: {}, origName: "", seq: 0, abort: null, timer: 0,
       tab: "req", rtab: "code", q: "", vq: "", cq: "", hit: 0, host: "", use: "", sel: 0, file: "", fold: {}, all: {}, edit: "", ren: "", renName: "", renErr: "", naming: false };
   }
   var T = { pm: fresh("pm"), jmx: fresh("jmx") }, dlgKind = "", dlgFor = "pm";
@@ -337,32 +390,96 @@
   function plan(kind) { zip(kind).then(function (f) { if (window.PerfxPlanLoad) window.PerfxPlanLoad.send([f]); }, function () { toast("The ZIP could not be made. Try again."); }); }
 
   // ── files ──
-  function addFiles(kind, slot, files) {
-    var t = T[kind], had = t.data; files = Array.prototype.slice.call(files || []); if (!files.length) return;
-    if (slot === "main" || slot === "env") t.files[slot] = files[0];
-    else { var names = files.map(function (f) { return f.name; }); t.files[slot] = t.files[slot].filter(function (f) { return names.indexOf(f.name) < 0; }).concat(files); }
-    t.err = "";
-    if (slot === "main" && had) { t.c = keepSettings(t.c); t.undo = []; t.redo = []; convert(kind, false); }   // another file: its own choices
-    else if (had) later(kind, 0);
+  var IDS = new WeakMap(), lastId = 0;
+  var fid = function (f) { if (!IDS.has(f)) IDS.set(f, String(++lastId)); return IDS.get(f); };
+  var sent = function (f) { return [f.main, f.env].concat(f.csv, f.cert).map(function (x) { return x ? fid(x) : "-"; }).join(","); };   // the files the server gets
+  var allInputs = function (kind) { return slots(kind).map(function (x) { return x[1]; }).concat(["fi-all-" + kind]); };
+  // after the files changed: another collection / test plan starts again with its own choices (as Change did); any other
+  // change to what is sent updates the script; a file only listed as not used changes nothing
+  function filesChanged(kind, before, mainBefore) {
+    var t = T[kind], had = t.data; t.err = "";
+    if (had && t.files.main && t.files.main !== mainBefore) { t.c = keepSettings(t.c); t.undo = []; t.redo = []; convert(kind, false); }
+    else if (had && sent(t.files) !== before) later(kind, 0);
     draw(kind); if (dlgKind === "files" && $("cx-dlg").open) dialog("files", kind);
   }
-  function removeFile(kind, slot, n) {
-    var t = T[kind];
-    if (slot === "main" || slot === "env") t.files[slot] = null; else t.files[slot].splice(n, 1);
-    slots(kind).forEach(function (x) { if (x[0] === slot && $(x[1])) $(x[1]).value = ""; });
-    if (t.data && slot !== "main") later(kind, 0);
-    draw(kind); if (dlgKind === "files" && $("cx-dlg").open) dialog("files", kind);
+  // the text a file is read by: whole for a collection / environment / test plan (up to 50 MB), the first part of a CSV file
+  function textOf(kind, f) {
+    var e = extOf(f.name), whole = kind === "jmx" ? [".jmx"] : [".json", ".bru"], p = null;
+    if (whole.indexOf(e) >= 0 && f.size <= 50 * 1024 * 1024) p = f.text(); else if (e === ".csv") p = f.slice(0, 65536).text();
+    return p ? p.catch(function () { return null; }) : Promise.resolve(null);
+  }
+  // files chosen with a kind's own Choose file: in that place, as before; what they are is read for the list
+  function addFiles(kind, slot, files) {
+    var t = T[kind], b = sent(t.files), m = t.files.main; files = Array.prototype.slice.call(files || []); if (!files.length) return;
+    t.files = placeAdded(kind, t.files, files.map(function (f) { return { file: f, use: slot }; }));
+    filesChanged(kind, b, m);
+    files.forEach(function (f) { textOf(kind, f).then(function (x) { T[kind].info.set(f, readAs(kind, f.name, x).desc); draw(kind); if (dlgKind === "files" && $("cx-dlg").open) dialog("files", kind); }); });
+  }
+  // Add files / a drop: every file read for what is inside it, then put in its place
+  function addAll(kind, files) {
+    files = Array.prototype.slice.call(files || []); if (!files.length) return;
+    var t0 = T[kind];
+    Promise.all(files.map(function (f) { return textOf(kind, f).then(function (x) { var r = readAs(kind, f.name, x); r.file = f; return r; }); })).then(function (items) {
+      var t = T[kind]; if (t !== t0) return;   // cleared meanwhile
+      var b = sent(t.files), m = t.files.main;
+      items.forEach(function (r) { t.info.set(r.file, r.desc); });
+      t.files = placeAdded(kind, t.files, items); filesChanged(kind, b, m);
+    });
+  }
+  function fileById(kind, id) { var f = T[kind].files; return [f.main, f.env].concat(f.csv, f.cert, f.off.map(function (x) { return x.file; })).filter(function (x) { return x && fid(x) === id; })[0]; }
+  function without(fl, f) { return { main: fl.main === f ? null : fl.main, env: fl.env === f ? null : fl.env, csv: fl.csv.filter(function (x) { return x !== f; }), cert: fl.cert.filter(function (x) { return x !== f; }), off: fl.off.filter(function (x) { return x.file !== f; }) }; }
+  function removeFile(kind, id) {
+    var t = T[kind], f = fileById(kind, id); if (!f) return;
+    var b = sent(t.files), m = t.files.main; t.files = without(t.files, f); t.info.delete(f);
+    allInputs(kind).forEach(function (x) { if ($(x)) $(x).value = ""; });
+    filesChanged(kind, b, m);
+  }
+  // the Use as menu: the file goes to that place; a collection / environment / test plan there moves to Not used
+  function useAs(kind, id, use) {
+    var t = T[kind], f = fileById(kind, id); if (!f) return;
+    var b = sent(t.files), m = t.files.main, rest = without(t.files, f);
+    if ((use === "main" || use === "env") && rest[use]) { rest.off.push({ file: rest[use], why: ONE[kind][use] }); rest[use] = null; }
+    t.files = placeAdded(kind, rest, [{ file: f, use: use, why: "Left out by you." }]);
+    filesChanged(kind, b, m);
   }
   function clear(kind, quiet) {
     var old = T[kind]; if (old.abort) old.abort.abort(); clearTimeout(old.timer);
-    T[kind] = fresh(kind); slots(kind).forEach(function (x) { if ($(x[1])) $(x[1]).value = ""; });
+    T[kind] = fresh(kind); allInputs(kind).forEach(function (x) { if ($(x)) $(x).value = ""; });
     if (old.status === "up") old.status = old.data ? "ok" : "idle";
     draw(kind);
-    if (!quiet && (old.files.main || old.files.env || old.files.csv.length || old.files.cert.length)) toast("Cleared. The other converter is untouched.", function () { T[kind] = old; draw(kind); });
+    if (!quiet && (old.files.main || old.files.env || old.files.csv.length || old.files.cert.length || old.files.off.length)) toast("Cleared. The other converter is untouched.", function () { T[kind] = old; draw(kind); });
   }
 
   // ── drawing: the start page ──
-  function chips(kind, slot) { return T[kind].files[slot].map(function (f, n) { return '<span class="cx-chip"><span title="' + esc(f.name) + '">' + esc(f.name) + '</span><button type="button" class="cx-icon" data-rm="' + slot + '" data-n="' + n + '" aria-label="Remove ' + esc(f.name) + '">' + i("x") + "</button></span>"; }).join(""); }
+  // ── one list of files, the same on the start page and in the Files window ──
+  IC.plus = '<path d="M12 5v14M5 12h14"/>';
+  var kb = function (n) { return n < 1024 ? n + " bytes" : n < 1048576 ? Math.round(n / 1024) + " KB" : (n / 1048576).toFixed(1) + " MB"; };
+  function fileRow(kind, f, use, why, inDlg) {
+    var t = T[kind], off = use === "off", can = usesFor(kind, f.name), id = fid(f), d = t.info.get(f) || kb(f.size), fixed = inDlg && use === "main";
+    // in the Files window the collection / test plan stays (the script is made from it): Change, as before
+    var menu = fixed ? '<span class="cx-tag">' + USE[kind].main + '</span><button type="button" class="ds-btn ds-btn-sm" data-pick="' + slots(kind)[0][1] + '" aria-label="Change: ' + slots(kind)[0][3] + '">Change</button>' : can.length ? '<select class="cx-use" data-use="' + id + '" aria-label="Use ' + esc(f.name) + ' as">' + can.concat(["off"]).map(function (u) { return '<option value="' + u + '"' + (u === use ? " selected" : "") + ">" + (u === "off" ? "Not used" : USE[kind][u]) + "</option>"; }).join("") + "</select>" : '<span class="cx-tag warn">Not used</span>';
+    return '<div class="cx-frow ' + (off ? "off" : "has") + '"><i>' + i(off ? "warn" : "ok") + '</i><div class="cx-grow"><b class="cx-fname" title="' + esc(f.name) + '">' + esc(f.name) + "</b><small>" + esc(d) + (off ? ' — <span class="cx-why">' + esc(why) + "</span>" : "") + "</small></div>" + menu +
+      (fixed ? "" : '<button type="button" class="cx-icon" data-rmf="' + id + '" aria-label="Remove ' + esc(f.name) + '">' + i("x") + "</button>") + "</div>";
+  }
+  function fileList(kind, inDlg) {
+    var t = T[kind], fl = t.files, rows = [], open = [];
+    if (fl.main) rows.push(fileRow(kind, fl.main, "main", "", inDlg));
+    if (fl.env) rows.push(fileRow(kind, fl.env, "env", "", inDlg));
+    fl.csv.forEach(function (f) { rows.push(fileRow(kind, f, "csv", "", inDlg)); });
+    fl.cert.forEach(function (f) { rows.push(fileRow(kind, f, "cert", "", inDlg)); });
+    fl.off.forEach(function (x) { rows.push(fileRow(kind, x.file, "off", x.why, inDlg)); });
+    // a kind not added yet: its own row and Choose file, as its box was
+    slots(kind).forEach(function (x) {
+      var f = fl[x[0]], has = Array.isArray(f) ? f.length : !!f; if (has) return;
+      open.push('<div class="cx-frow cx-slot' + (x[4] ? " need" : "") + '" data-box="' + x[1] + '"><i>' + i(x[2]) + '</i><div class="cx-grow"><b>' + x[3] + ' <span class="cx-frole">· ' + (x[4] ? "Needed" : "Optional") + (x[0] === "csv" || x[0] === "cert" ? ", several files" : "") + "</span></b><small>" + x[5] + "</small></div>" +
+        '<button type="button" class="ds-btn ds-btn-sm" data-pick="' + x[1] + '" aria-label="Choose file: ' + x[3] + '">Choose file</button></div>');
+    });
+    var off = fl.off.length, n = rows.length;
+    return '<section class="cx-flist" aria-label="Your files"><div class="cx-fh"><h3>Your files' + (n ? ' <span class="cx-n">' + n + "</span>" : "") + '</h3>' + (off ? '<span class="cx-tag warn" role="status" title="Nothing is sent for these files. The reason is with each.">' + off + " not used</span>" : "") +
+      '<small class="cx-grow">' + (n ? "" : "All at once, in any order. Each file is read for what is inside it.") + "</small>" +
+      '<button type="button" class="ds-btn ds-btn-sm' + (fl.main || inDlg ? "" : " ds-btn-primary") + '" data-pick="fi-all-' + kind + '">' + i("plus") + "Add files</button></div>" +
+      '<div class="cx-frows">' + rows.join("") + (open.length && n ? '<p class="cx-fsep">Not added yet</p>' : "") + open.join("") + "</div></section>";
+  }
   // the top band of the start page: the same one as on every other tool page (portal/ds.css .ds-band-panel)
   var DOC = '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>';
   IC.doc = DOC + '<path d="M9 13h6M9 17h4"/>'; IC.script = DOC + '<path d="m10 13-2 2 2 2"/><path d="m14 13 2 2-2 2"/>';
@@ -370,25 +487,31 @@
     pm: ["api", "Postman / Bruno", "Turn an API collection into a load test script", "Add a Postman or Bruno collection — and, if you have one, its environment file. You get a ready-to-run script, Web HTTP/HTML or DevWeb, with correlation, parameters and authentication handled.", "API collection", "From API collection<br>to a script that replays", "A Postman or Bruno collection, then convert and correlate, then a VuGen script"],
     jmx: ["mig", "JMeter", "Move a JMeter test plan to LoadRunner", "Add a JMeter test plan (.jmx) with the CSV data files and certificates it uses. You get a script, Web HTTP/HTML or DevWeb, one per thread group if you choose, and a Workload Model Excel.", "JMeter test plan", "Keep your test logic,<br>change the tool", "A JMeter test plan, then convert and correlate, then a VuGen script"],
   };
+  // the short band of every tool's start (ds.css .ds-band-short): icon, name, tagline — its lead and three steps are in
+  // the "What it does" card beside the files
   function bandHtml(kind) {
-    var b = BAND[kind], step = function (ic, x) { return "<li><span>" + i(ic) + "</span><b>" + x + "</b></li>"; };
-    return '<header class="ds-band ds-band-panel cx-band"><div class="ds-band-text"><div class="ds-band-title"><span class="ds-band-ico">' + i(b[0]) + "</span><div><h1>" + b[1] + '</h1><p class="ds-band-tag">' + b[2] + '</p></div></div><p class="ds-band-lead">' + b[3] + "</p></div>" +
-      '<figure class="ds-flow" aria-label="' + b[6] + '"><ol>' + step("doc", b[4]) + step("sliders", "Convert &amp; Correlate") + step("script", "VuGen script") + '</ol><figcaption class="ds-hand"><span>' + b[5] + '</span><svg viewBox="0 0 40 30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 27c12 0 22-6 30-19"/><path d="m26 9 7-2 1 7"/></svg></figcaption></figure></header>';
+    var b = BAND[kind];
+    return '<header class="ds-band ds-band-panel ds-band-short cx-band"><div class="ds-band-text"><div class="ds-band-title"><span class="ds-band-ico">' + i(b[0]) + "</span><div><h1>" + b[1] + '</h1><p class="ds-band-tag">' + b[2] + "</p></div></div></div></header>";
+  }
+  var MADE = {
+    pm: ["Detects correlations, JWT, auth, proxy, headers and classifies all variables into 3 tiers.", "Creates a complete LR script with all config files — per-request transactions included.", "Get a .zip. Open the .usr in VuGen or upload directly to LoadRunner Enterprise."],
+    jmx: ["DevWeb JS or VuGen C script per thread group", "Regex / JSON / Boundary / XPath / CSS extractors", "Global + per-request headers correctly scoped", "Loop / If / ForEach controller context preserved", "CSV parameter files + dependency report", "Workload Model Excel (.xlsx)"],
+  };
+  function whatHtml(kind) {
+    var b = BAND[kind];
+    return '<aside class="ds-card ds-what cx-what" aria-labelledby="cx-what-' + kind + '"><h3 class="ds-what-h" id="cx-what-' + kind + '">What it does</h3><p class="ds-what-lead">' + b[3] + "</p>" +
+      '<ol class="ds-steps-line" aria-label="' + b[6] + '"><li><span>' + b[4] + "</span></li><li><span>Convert &amp; Correlate</span></li><li><span>VuGen script</span></li></ol>" +
+      '<hr class="ds-what-sep"><h3 class="ds-what-h">What gets generated</h3><ul>' + MADE[kind].map(function (x) { return "<li>" + x + "</li>"; }).join("") + "</ul>" +
+      '<div class="cx-chips" aria-label="Formats">' + (kind === "pm" ? ["Postman v2.1 JSON", "Bruno JSON / YAML / .bru"] : ["JMeter .jmx"]).concat(["DevWeb JS output", "VuGen C output"]).map(function (x) { return '<span class="cx-tag">' + x + "</span>"; }).join("") + "</div></aside>";
   }
   function startHtml(kind) {
-    var t = T[kind], ready = !!t.files.main, many = function (s) { return s === "csv" || s === "cert"; };
-    return bandHtml(kind) + '<div class="cx-start"><section class="cx-stage"><div class="cx-in"><h2>Add your files</h2><p>Drop them anywhere on this page, or click a box.</p>' +
+    var t = T[kind], ready = !!t.files.main;
+    return bandHtml(kind) + '<div class="cx-start"><div class="ds-start"><div class="ds-start-cards"><section class="ds-card cx-filecard" aria-label="Your files"><div class="cx-in"><h2>Add your files</h2><p>Drop them anywhere on this page, or add them here.</p>' +
       (t.err ? '<div class="cx-note bad" role="alert" id="cx-err-' + kind + '">' + i("warn") + "<span><b>Conversion failed.</b> " + esc(t.err) + '</span><button type="button" class="ds-btn ds-btn-sm" data-act="convert">Try again</button><button type="button" class="cx-icon" data-act="noerr" aria-label="Close this message">' + i("x") + "</button></div>" : "") +
-      '<div class="cx-tiles">' + slots(kind).map(function (x) {
-        var s = x[0], f = t.files[s], has = many(s) ? f.length : !!f;
-        return '<div class="cx-tile' + (has ? " has" : x[4] ? " need" : "") + '" data-box="' + x[1] + '"><div class="cx-th"><i>' + i(has ? "ok" : x[2]) + "</i><div><b>" + x[3] + "</b><small>" + (x[4] ? "Needed" : "Optional") + "</small></div></div>" +
-          (has ? (many(s) ? '<div class="cx-chips">' + chips(kind, s) + "</div>" : '<span class="cx-fn">' + esc(f.name) + "</span>") : "<small>" + x[5] + "</small>") +
-          '<div class="cx-ta"><button type="button" class="ds-btn ds-btn-sm' + (x[4] && !has ? " ds-btn-primary" : "") + '" data-pick="' + x[1] + '"' + (has && !many(s) ? "" : ' aria-label="' + (has ? "Add more" : "Choose") + ": " + x[3] + '"') + ">" + (has ? (many(s) ? "Add more" : "Change") : "Choose file") + "</button>" +
-          (has && !many(s) ? '<button type="button" class="ds-btn ds-btn-sm" data-rm="' + s + '" aria-label="Remove ' + esc(f.name) + '">Remove</button>' : "") + "</div></div>";
-      }).join("") + "</div>" +
+      fileList(kind, false) +
       '<button type="button" class="ds-btn ds-btn-primary cx-go" id="cx-go-' + kind + '" data-act="convert"' + (ready && t.status !== "up" ? "" : " disabled") + ">" + (t.status === "up" ? '<span class="cx-spin"></span>Converting…' : "Convert" + i("next")) + "</button>" +
       '<p class="cx-muted">' + (ready ? "You choose the script format and the settings next. " : "Add the " + (kind === "pm" ? "collection" : "test plan") + " to start. ") + "Uploaded files are deleted when the conversion ends — nothing kept on the server. " +
-      '<button type="button" class="cx-link" data-dlg="how">How it works</button></p></div></section></div>';
+      '<button type="button" class="cx-link" data-dlg="how">How it works</button> · <button type="button" class="cx-link" data-act="help">Open the Help</button></p></div></section>' + whatHtml(kind) + "</div></div></div>";
   }
 
   // ── drawing: the workspace ──
@@ -559,7 +682,7 @@
     g.querySelectorAll("[data-hide]").forEach(function (b) { var k = b.getAttribute("data-hide"), last = k !== "d" && ui.hide[k === "l" ? "r" : "l"]; b.disabled = !!last; if (last) b.title = "The last panel shown stays"; });
     var rs = g.querySelector(".cx-rs"), off = !!(ui.hide.l || ui.hide.r); rs.classList.toggle("off", off); rs.tabIndex = off ? -1 : 0;
   }
-  var SCROLL = [".cx-dom .cx-pb", ".cx-left .cx-pb", ".cx-right .cx-pb", ".cx-stage"], FOCUS = ["data-set", "data-tick", "data-fold", "data-vfold", "data-fold-dom", "data-tab", "data-rtab", "data-req", "data-act", "data-host", "data-ren", "data-edit", "data-in", "data-file", "data-pick", "data-dlg", "data-hide", "data-show"];
+  var SCROLL = [".cx-dom .cx-pb", ".cx-left .cx-pb", ".cx-right .cx-pb", ".cx-start"], FOCUS = ["data-set", "data-tick", "data-fold", "data-vfold", "data-fold-dom", "data-tab", "data-rtab", "data-req", "data-act", "data-host", "data-ren", "data-edit", "data-in", "data-file", "data-pick", "data-use", "data-rmf", "data-dlg", "data-hide", "data-show"];
   function draw(kind) {
     var box = $(PANEL[kind]); if (!box) return;
     var t = T[kind], a = document.activeElement, inside = a && box.contains(a), sel = "", at = null, typed = null, keep = {};
@@ -594,10 +717,7 @@
   var ADVT = [["corr", "Correlation Detection", "Extract dynamic values from API responses — access_token, userId, sessionId, CSRF tokens"], ["param", "Parameterization", "Convert static variables into CSV parameters — baseUrl, clientId, API keys"], ["auth", "Authentication Handling", "OAuth2, Bearer (dynamic-aware), Basic, API Key, JWT (PS256 / RS256 / HS256), AWS Sig v4"], ["cmt", "Add Code Comments", "Inline explanatory comments in the generated script to guide manual review"]];
   function dialog(k, kind) {
     var d = $("cx-dlg"), t = T[kind], head = function (x) { return '<div class="cx-dh"><h2>' + x + '</h2><button type="button" class="cx-icon" data-close aria-label="Close">' + i("x") + "</button></div>"; }, h = ""; dlgKind = k; dlgFor = kind;
-    if (k === "files") h = head("Files") + '<div class="cx-db">' + slots(kind).map(function (x) {
-      var s = x[0], f = t.files[s], many = s === "csv" || s === "cert", has = many ? f.length : !!f;
-      return '<div class="cx-frow' + (has ? " has" : "") + '" data-box="' + x[1] + '"><i>' + i(has ? "ok" : x[2]) + '</i><div class="cx-grow"><b>' + x[3] + "</b>" + (many && has ? '<div class="cx-chips">' + chips(kind, s) + "</div>" : "<small>" + (has ? esc(f.name) : "None") + "</small>") + '</div><button type="button" class="ds-btn ds-btn-sm" data-pick="' + x[1] + '" aria-label="' + (many ? "Add" : has ? "Change" : "Choose") + ": " + x[3] + '">' + (many ? "Add" : has ? "Change" : "Choose") + "</button>" + (has && !many && !x[4] ? '<button type="button" class="cx-icon" data-rm="' + s + '" aria-label="Remove ' + esc(f.name) + '">' + i("x") + "</button>" : "") + "</div>";
-    }).join("") + '</div><div class="cx-df"><span class="cx-muted cx-grow">A changed file is converted at once</span><button type="button" class="ds-btn" data-act="another">' + i("up") + 'Convert another</button><button type="button" class="ds-btn ds-btn-primary" data-close>Done</button></div>';
+    if (k === "files") h = head("Files") + '<div class="cx-db">' + fileList(kind, true) + '</div><div class="cx-df"><span class="cx-muted cx-grow">A changed file is converted at once</span><button type="button" class="ds-btn" data-act="another">' + i("up") + 'Convert another</button><button type="button" class="ds-btn ds-btn-primary" data-close>Done</button></div>';
     if (k === "sett") h = head("Settings") + '<div class="cx-db">' + (kind === "jmx" ? '<div class="cx-opt"><div class="cx-grow"><b>Workload workbook</b><small>Workload Model Excel (.xlsx) in the ZIP</small></div>' + seg("wlm", [[true, "Include"], [false, "Leave out"]], t.c.wlm, "Workload workbook") + "</div>"
       : '<div class="cx-opt"><div class="cx-grow"><b>Log level</b><small>How much the script writes to its log</small></div>' + seg("ll", [["info", "Info"], ["debug", "Debug"]], t.c.ll, "Log level") + "</div>" + ADVT.map(function (a) { return '<label class="cx-opt"><div class="cx-grow"><b>' + a[1] + "</b><small>" + a[2] + '</small></div><span class="cx-sw"><input type="checkbox" data-adv="' + a[0] + '"' + (t.c.adv[a[0]] ? " checked" : "") + ' aria-label="' + a[1] + '"><span></span></span></label>'; }).join("")) + '</div><div class="cx-df"><span class="cx-muted cx-grow">Remembered for the next conversion</span><button type="button" class="ds-btn ds-btn-primary" data-close>Done</button></div>';
     if (k === "check") {
@@ -612,6 +732,8 @@
     var e = document.createElement("div"); e.className = "cx-toast ds-brand"; e.setAttribute("role", "status"); e.innerHTML = "<span>" + msg + "</span>" + (un ? '<button type="button">Undo</button>' : "");
     if (un) e.querySelector("button").onclick = function () { e.remove(); un(); };
     ($("cx-dlg") && $("cx-dlg").open ? $("cx-dlg") : document.body).appendChild(e); setTimeout(function () { e.remove(); }, 6000);
+    // it belongs to this page: gone as soon as another tool is opened (it sat over that tool before)
+    var page = $("portal-converter"), seen = setInterval(function () { if (!e.isConnected || (page && !page.offsetParent && getComputedStyle(page).display === "none")) { clearInterval(seen); e.remove(); } }, 250);
   }
 
   // ── what a click does ──
@@ -648,7 +770,7 @@
     if (has("data-set")) { setChoice(kind, g("data-set"), g("data-v")); if (inDlg) { dialog(dlgKind, kind); var s = d.querySelector('[data-set="' + g("data-set") + '"][data-v="' + g("data-v") + '"]'); if (s) s.focus(); } return; }
     if (has("data-act")) return act(g("data-act"), kind);
     if (has("data-pick")) { var fi = $(g("data-pick")); if (fi) fi.click(); return; }
-    if (has("data-rm")) return removeFile(kind, g("data-rm"), Number(g("data-n")));
+    if (has("data-rmf")) return removeFile(kind, g("data-rmf"));
     if (has("data-go")) { d.close(); t.tab = g("data-go"); ui.hide.l = false; return draw(kind); }
     if (has("data-tab")) { t.tab = g("data-tab"); return draw(kind); }
     if (has("data-rtab")) { t.rtab = g("data-rtab"); if (t.rtab === "code" && t.sel) t.file = ""; draw(kind); if (t.rtab === "code") showSel(kind); return; }
@@ -692,13 +814,17 @@
   }
   function onChange(e) {
     var x = e.target;
-    if (x.type === "file") { var s = null, kd = ""; ["pm", "jmx"].forEach(function (k) { slots(k).forEach(function (y) { if (y[1] === x.id) { s = y[0]; kd = k; } }); }); if (s) { addFiles(kd, s, x.files); if (s === "cert" || s === "csv") x.value = ""; } return; }
+    if (x.type === "file") {
+      if (/^fi-all-(pm|jmx)$/.test(x.id)) { addAll(x.id.slice(7), x.files); x.value = ""; return; }   // Add files / a drop
+      var s = null, kd = ""; ["pm", "jmx"].forEach(function (k) { slots(k).forEach(function (y) { if (y[1] === x.id) { s = y[0]; kd = k; } }); }); if (s) { addFiles(kd, s, x.files); if (s === "cert" || s === "csv") x.value = ""; } return;
+    }
     var kind = $("cx-dlg").contains(x) ? dlgFor : x.closest("#panel-jmx") ? "jmx" : "pm", t = T[kind];
     if (x.hasAttribute("data-tick")) {
       var ns = x.getAttribute("data-tick").split(",").map(Number), out = t.c.out.filter(function (n) { return ns.indexOf(n) < 0; }).concat(x.checked ? [] : ns);
       if (out.length >= P(kind).requests.length) { toast("Keep at least one request."); return draw(kind); }
       change(kind, function (c) { c.out = out; }, { wait: 400 });
-    } else if (x.hasAttribute("data-adv")) setChoice(kind, "adv." + x.getAttribute("data-adv"), x.checked);
+    } else if (x.hasAttribute("data-use")) useAs(kind, x.getAttribute("data-use"), x.value);
+    else if (x.hasAttribute("data-adv")) setChoice(kind, "adv." + x.getAttribute("data-adv"), x.checked);
     else if (x.getAttribute("data-in") === "file") { t.file = x.value; t.hit = 0; draw(kind); var c1 = $("cx-code-" + kind); if (c1) c1.scrollTop = c1.scrollLeft = 0; }
   }
   function onInput(e) {
@@ -736,11 +862,11 @@
     root.addEventListener("click", onClick); root.addEventListener("submit", onSubmit); root.addEventListener("change", onChange); root.addEventListener("input", onInput); root.addEventListener("pointerdown", onDown); document.addEventListener("keydown", onKey);
     root.addEventListener("dblclick", function (e) { if (e.target.closest(".cx-rs")) { delete ui.w; save(UKEY, ui); draw("pm"); draw("jmx"); } if (e.target.closest(".cx-dh") && !e.target.closest("button")) $("cx-dlg").style.cssText = ""; });
     $("cx-dlg").addEventListener("close", function () { $("cx-dlg").style.cssText = ""; dlgKind = ""; });
-    // files dropped anywhere on the page go to their box
+    // files dropped anywhere on the page: read for what is inside them, as Add files
     if (window.PerfxDrop) window.PerfxDrop.attach({
       when: function () { return root.offsetParent !== null || getComputedStyle(root).display !== "none"; },
       label: function () { return cur() === "jmx" ? ["Drop to load", ".jmx test plan · .csv data files · certificates"] : ["Drop to load", "Collection (.json .yml .yaml .bru .zip) · environment · certificates"]; },
-      route: function (files) { var k = cur(); return sortFiles(files, k, !!T[k].files.main).map(function (x) { var s = slots(k).filter(function (y) { return y[0] === x.slot; })[0]; return { input: $(s[1]), files: x.files }; }); },
+      route: function (files) { return [{ input: $("fi-all-" + cur()), files: files }]; },   // read for what is inside, as Add files
     });
     draw("pm"); draw("jmx");
   }

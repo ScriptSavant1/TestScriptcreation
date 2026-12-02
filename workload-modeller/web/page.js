@@ -104,11 +104,12 @@ document.addEventListener("click", (e) => {
   const g = state.groups.find((x) => x.id === b.dataset.goto); if (!g) return;
   if ($(".wm-page").classList.contains("in-hidden")) setLayout("");
   foldSection($("#scripts-card"), false);
-  if (tableView()) {
+  if (window.WM) WM.step(2);
+  if (tableView()) {   // the script's pop-up, at the field (every field is there)
     const tr = $(`#tv tr[data-id="${g.id}"]`);
     if (tr && tr.hidden) { $("#find").value = ""; $('#sfilter [data-f="all"]').click(); }
-    const f = $(`#tv tr[data-id="${g.id}"] [data-k="${b.dataset.field}"]`) || $(`#tv tr[data-id="${g.id}"] [data-k="pacing.mode"]`);
-    if (f) { f.scrollIntoView({ block: "center", behavior: "smooth" }); f.focus({ preventScroll: true }); }
+    openCard(g.id, $(`#tv tr[data-id="${g.id}"]`) ? b.dataset.field : null);
+    if (!$(`#card-dlg-b [data-k="${b.dataset.field}"]`)) { const f = $('#card-dlg-b [data-k="pacing.mode"]'); if (f) f.focus(); }
     return;
   }
   const card = $(`.wm-script[data-id="${g.id}"]`);
@@ -140,6 +141,7 @@ const showNeed = () => ` <button class="wm-goto" data-show-need>Show them</butto
 document.addEventListener("click", (e) => {
   if (!e.target.closest("[data-show-need]")) return;
   if ($(".wm-page").classList.contains("in-hidden")) setLayout("");
+  if (window.WM) WM.step(2);
   foldSection($("#scripts-card"), false);
   $("#find").value = ""; $('#sfilter [data-f="need"]').click();
   $("#scripts-bar").scrollIntoView({ block: "start", behavior: "smooth" });
@@ -179,7 +181,6 @@ function applyFilter(full) {
     const match = (!q || g.name.toLowerCase().includes(q)) && (sFilter === "all" || sFilter === s);
     const show = match || (tableView() ? tvOpen === g.id : !g.folded) || (!full && shownIds && shownIds.has(g.id));
     el.hidden = !show; if (show) { shown++; now.add(g.id); }
-    const card = tableView() && $(`#tv tr[data-card-of="${g.id}"]`); if (card) card.hidden = !show;
   });
   shownIds = now;
   $("#no-match").hidden = !(state.groups.length && !shown);
@@ -417,12 +418,12 @@ async function fill(files) {
   });
   const xlLines = xlRes.map((x) => applySheet(x));
   const dupes = scripts.length - seen.size;
-  const shown = lines.filter(Boolean);
+  const shown = lines.filter(Boolean), nWarn = scripts.reduce((n, s) => n + (s.warnings ? s.warnings.length : 0), 0);
   const notRead = skipped.length ? `<div class="wm-skip"><b>${skipped.length} file${skipped.length === 1 ? " was" : "s were"} not read:</b><ul>${skipped.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>` : "";
   note.className = "ds-note wm-import " + (scripts.length || xlRes.length ? "ok" : "warn");
   note.innerHTML = `<div style="flex:1">${xlLines.join("")}${seen.size || !xlRes.length ? `<b>${seen.size ? `${seen.size} script${seen.size === 1 ? "" : "s"} filled in` : "No script found"} from ${all} file${all === 1 ? "" : "s"}.</b>` : ""}
     ${seen.size ? (tableView() ? " Next: enter each script's target in the Target column — or paste a column of numbers from Excel into it." : " Next: give each script its target — open its card and enter the TPS, transactions per hour or Vusers it must reach.") : ""}${dupes ? ` (${dupes} script${dupes === 1 ? " was" : "s were"} in more than one file — the last one was used.)` : ""}
-    ${!shown.length ? "" : shown.length > 8 ? `${warnSummary(scripts)}<details class="wm-more"><summary>All ${shown.length} scripts read</summary><ul>${shown.join("")}</ul></details>` : `<ul>${shown.join("")}</ul>`}${notRead}${seen.size ? `<span class="wm-muted">Loops are counted once: if a script repeats steps, correct its transaction count.</span>` : ""}</div>
+    ${!shown.length ? "" : (shown.length > 8 ? warnSummary(scripts) : "") + `<details class="wm-more"><summary>${shown.length > 8 ? `All ${shown.length} scripts read` : shown.length === 1 ? "The script read" : `The ${shown.length} scripts read`}${nWarn ? ` — ${nWarn} note${nWarn === 1 ? "" : "s"} to read` : ""}</summary><ul>${shown.join("")}</ul>${seen.size ? `<span class="wm-muted">Loops are counted once: if a script repeats steps, correct its transaction count.</span>` : ""}</details>`}${notRead}</div>
     <button class="wm-x" id="import-close" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>`;
   foldSection($("#scripts-card"), false);
   $("#dropzone").classList.toggle("compact", state.groups.length > 0);

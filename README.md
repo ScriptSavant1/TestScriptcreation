@@ -16,6 +16,8 @@ PerfX Studio removes most of the manual VuGen scripting effort by generating:
 - **All mandatory files** — `.usr`, `Action.c`, `vuser_init.c`, `main.js`, `rts.yml`, `scenario.yml`, `parameters.yml`, parameter files and so on.
 - **Per-request transactions** — sequential naming (`T01_Login`, `T02_GetAccount`).
 
+Developer tools (JWT, JSON, XML, URL, Base64) are a separate module in `developer-tools/`; its README says how to switch it off.
+
 ## The tools
 
 The portal has a collapsible left sidebar, one line per tool: **Home**, then **Create scripts** (Script Studio, HAR Explorer, Postman / Bruno, JMeter), **Plan & analyse** (Workload Modeller, Results Analyser), and **Help & guides** at the bottom. Every page and tool uses the same purple look, light and dark.

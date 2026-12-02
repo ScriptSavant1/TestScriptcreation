@@ -20,10 +20,16 @@
     studio:  { hash: "#/studio",          tab: "studio",    group: "Create scripts", name: "Script Studio",           c: "--c-studio",  help: "hacc-studio" },
     workload: { hash: "#/workload",       tab: "workload",  group: "Plan & analyse", name: "Workload Modeller",       c: "--c-work",    help: "hacc-workload" },
     results: { hash: "#/results",         tab: "analyser",  group: "Plan & analyse", name: "Results Analyser",        c: "--c-results", help: "hacc-analyser" },
+    'dev-jwt':  { hash: "#/dev/jwt",      tab: "devtools",  sub: "jwt", group: "Developer tools", name: "JWT decoder", c: "--c-dev", help: "hacc-devtools" },
+    'dev-json': { hash: "#/dev/json",     tab: "devtools",  sub: "json", group: "Developer tools", name: "JSON formatter", c: "--c-dev", help: "hacc-devtools" },
+    'dev-xml':  { hash: "#/dev/xml",      tab: "devtools",  sub: "xml", group: "Developer tools", name: "XML formatter", c: "--c-dev", help: "hacc-devtools" },
+    'dev-url':  { hash: "#/dev/url",      tab: "devtools",  sub: "url", group: "Developer tools", name: "URL encoder", c: "--c-dev", help: "hacc-devtools" },
+    'dev-b64':  { hash: "#/dev/b64",      tab: "devtools",  sub: "b64", group: "Developer tools", name: "Base64", c: "--c-dev", help: "hacc-devtools" },
     help:    { hash: "#/help",            tab: "help",      group: "PerfX Studio",   name: "Help & guides",           c: "--c-help",    help: null },
   };
   // the Recorder is part of Script Studio now: old names, links and Help anchors lead there
   const ALIAS = { record: "studio" };
+  ALIAS.devtools = "dev-jwt";   // a Developer tools page opened on its own (frame-guard.js)
   const HASH_ALIAS = { "#/record": "#/studio", "#/help/recorder": "#/help/studio" };
   const html = document.documentElement;
   const $ = (s, r) => (r || document).querySelector(s);
@@ -32,6 +38,7 @@
 
   let current = "home";
   let applying = false; // true while the shell itself drives the old switchers
+  let devTool = "jwt";  // the developer tool on screen (one page, five tools)
 
   /** Which page is showing, from the old portal state (tab + converter sub-tab). */
   function pageOf(tab) {
@@ -39,8 +46,13 @@
       const jmx = $("#panel-jmx");
       return jmx && jmx.style.display !== "none" ? "jmeter" : "postman";
     }
+    if (tab === "devtools") return "dev-" + devTool;
     return Object.keys(PAGES).find((k) => PAGES[k].tab === tab) || "home";
   }
+
+  /** A tool switched off in PORTAL_CONFIG (index.ejs) has no page to open. */
+  /* global PORTAL_CONFIG */
+  const off = (p) => typeof PORTAL_CONFIG !== "undefined" && !!PORTAL_CONFIG.tabs[p.tab] && PORTAL_CONFIG.tabs[p.tab].enabled === false;
 
   /** Reflect the current page in the sidebar, the top bar and the document title. */
   function reflect(page) {
@@ -59,6 +71,8 @@
     html.classList.remove("sb-open");
     html.classList.toggle("page-help", page === "help");
     syncHelpNav();
+    devFly(false);
+    syncDev();
     keepInView($(`.sb-item[data-page="${page}"]`));
   }
 
@@ -92,20 +106,60 @@
     nav.classList.toggle("fade-bottom", nav.scrollTop + nav.clientHeight < nav.scrollHeight - 2);
   }
 
+  // ── Developer tools: one foldable group; folded to icons, one icon opens the list beside it ──
+  const devBox = $("#sb-dev"), devHead = $("#sb-dev-head"), devRail = $("#sb-dev-rail");
+  const railMode = () => html.classList.contains("sb-collapsed") && innerWidth > 900;
+  /** Open as the user left it (closed at first); always open while one of its tools is on screen. */
+  function syncDev() {
+    if (!devBox || !devHead) return;
+    const on = current.indexOf("dev-") === 0;
+    const open = on || store.get("perfx-dev-nav") === "open";
+    devBox.classList.toggle("is-open", open);
+    devHead.setAttribute("aria-expanded", String(open));
+    if (devRail) { if (on) devRail.setAttribute("aria-current", "true"); else devRail.removeAttribute("aria-current"); }
+    navFade();
+  }
+  function devFly(show) {
+    if (!devBox || !devRail) return;
+    const on = !!show && railMode();
+    devBox.classList.toggle("is-fly", on);
+    devRail.setAttribute("aria-expanded", String(on));
+    if (!on) { devBox.style.left = devBox.style.top = ""; return; }
+    const r = devRail.getBoundingClientRect();
+    devBox.style.left = r.right + 10 + "px";
+    devBox.style.top = Math.max(8, Math.min(r.top, innerHeight - devBox.offsetHeight - 8)) + "px";
+  }
+  /** The tool inside the Developer tools frame: now, or once the frame has loaded. */
+  function openDevTool(sub) {
+    devTool = sub;
+    const f = $("#iframe-devtools");
+    if (!f) return;
+    const run = () => {
+      let api = null;
+      try { api = f.contentWindow && f.contentWindow.DevTools; } catch (e) { api = null; }
+      if (!api) return false;
+      if (api.current() !== devTool) api.open(devTool);
+      return true;
+    };
+    if (!run()) f.addEventListener("load", function once() { if (run()) f.removeEventListener("load", once); });
+  }
+
   /** Open a page through the portal's own switchers (with a view transition where supported). */
   function go(page, opts) {
     opts = opts || {};
     page = ALIAS[page] || page;
     const p = PAGES[page];
-    if (!p) return;
+    if (!p || off(p)) return;
     const run = () => {
       applying = true;
       try {
         if (p.tab === "converter" && typeof window.openConverterTab === "function") window.openConverterTab(p.sub);
         else window.switchPortalTab(p.tab);
+        if (p.tab === "devtools") openDevTool(p.sub);
         if (page === "help" && opts.section && typeof window.haccJump === "function") setTimeout(() => window.haccJump(opts.section), 60);
       } finally { applying = false; }
       reflect(page);
+      autoFold(page === "studio" && studioOpen());
     };
     if (document.startViewTransition && !opts.instant && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
       // a second click during the animation skips the first one — that is expected, not an error
@@ -133,7 +187,7 @@
       return r;
     };
   }
-  wrap("switchPortalTab", (tab) => reflect(pageOf(tab)));
+  wrap("switchPortalTab", (tab) => { reflect(pageOf(tab)); if (tab === "devtools") openDevTool(devTool); });
   wrap("switchTab", (sub) => { if (current === "postman" || current === "jmeter") reflect(sub === "jmx" ? "jmeter" : "postman"); });
 
   // ── sidebar: navigation, collapse, drawer ──
@@ -147,14 +201,55 @@
     go(a.dataset.page);
   }));
   $(".sb-brand").addEventListener("click", (e) => { e.preventDefault(); go("home"); });
-  $(".sb-collapse").addEventListener("click", () => {
-    const on = !html.classList.contains("sb-collapsed");
+  if (devHead) devHead.addEventListener("click", () => {
+    const open = !devBox.classList.contains("is-open");
+    store.set("perfx-dev-nav", open ? "open" : "closed");
+    devBox.classList.toggle("is-open", open);
+    devHead.setAttribute("aria-expanded", String(open));
+    navFade();
+    if (open) keepInView($(".sb-dev-item:last-child", devBox));
+  });
+  if (devRail) {
+    devRail.addEventListener("click", () => {
+      const show = !devBox.classList.contains("is-fly");
+      devFly(show);
+      if (show) { const first = $(".sb-dev-item[aria-current]", devBox) || $(".sb-dev-item", devBox); if (first) first.focus(); }
+    });
+    document.addEventListener("pointerdown", (e) => { if (devBox.classList.contains("is-fly") && !e.target.closest("#sb-dev, #sb-dev-rail")) devFly(false); });
+    // a click inside a tool page does not reach this document
+    addEventListener("blur", () => devFly(false));
+    addEventListener("resize", () => devFly(false), { passive: true });
+    devBox.addEventListener("keydown", (e) => {
+      if (!devBox.classList.contains("is-fly")) return;
+      const items = $$(".sb-dev-item", devBox), i = items.indexOf(document.activeElement);
+      if (e.key === "Escape") { e.stopPropagation(); devFly(false); devRail.focus(); }
+      else if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); items[(i + (e.key === "ArrowDown" ? 1 : items.length - 1)) % items.length].focus(); }
+      else if (e.key === "Tab") devFly(false);
+    });
+  }
+  const setFold = (on) => {
     html.classList.toggle("sb-collapsed", on);
-    store.set("perfx-sidebar", on ? "collapsed" : "open");
+    devFly(false);
     $(".sb-collapse").setAttribute("aria-expanded", String(!on));
     $(".sb-collapse .sb-label").textContent = on ? "Expand menu" : "Collapse menu";
+  };
+  $(".sb-collapse").addEventListener("click", () => {
+    const on = !html.classList.contains("sb-collapsed");
+    setFold(on); autoFolded = false;
+    store.set("perfx-sidebar", on ? "collapsed" : "open");
     hideTip();
   });
+  // A laptop (under 1600 px), Script Studio with a recording open: the menu folds to its icons by itself, so the work has
+  // the room — never when the user has chosen open or folded themself (their click is remembered), and it opens again
+  // when they leave Studio or close the recording. Not remembered. (Owner's choice, 2026-11-27.)
+  let autoFolded = false;
+  function autoFold(want) {
+    const fit = want && current === "studio" && innerWidth < 1600;
+    if (fit && !autoFolded && !store.get("perfx-sidebar") && !html.classList.contains("sb-collapsed")) { setFold(true); autoFolded = true; }
+    else if (!fit && autoFolded) { setFold(false); autoFolded = false; }
+  }
+  addEventListener("resize", () => autoFold(studioOpen()), { passive: true });
+  const studioOpen = () => { try { const d = $("#iframe-studio").contentDocument; return !!(d && d.body && d.body.classList.contains("ss-view-ws")); } catch (e) { return false; } };
   $(".sb-collapse").setAttribute("aria-expanded", String(!html.classList.contains("sb-collapsed")));
   $(".sb-collapse .sb-label").textContent = html.classList.contains("sb-collapsed") ? "Expand menu" : "Collapse menu";
   $("#tb-menu").addEventListener("click", () => html.classList.toggle("sb-open"));
@@ -180,6 +275,7 @@
   function showTip(el) {
     clearTimeout(tipTimer);
     if (innerWidth <= 900) return;
+    if (el.closest(".sb-dev.is-fly") || (el.id === "sb-dev-rail" && devBox.classList.contains("is-fly"))) return;
     const open = !html.classList.contains("sb-collapsed");
     if (open) { if (!el.querySelector(".sb-sub")) return; tipTimer = setTimeout(() => placeTip(el, true), 450); return; }
     placeTip(el, false);
@@ -197,7 +293,9 @@
   function hideTip() { clearTimeout(tipTimer); tip.classList.remove("show"); }
   $$(".sb .sb-item").forEach((el) => {
     el.addEventListener("mouseenter", () => showTip(el)); el.addEventListener("mouseleave", hideTip);
-    el.addEventListener("focus", () => showTip(el)); el.addEventListener("blur", hideTip);
+    // keyboard focus only: a clicked item keeps the focus, and its tooltip stayed over the page (a file dropped next)
+    el.addEventListener("focus", () => { if (el.matches(":focus-visible")) showTip(el); }); el.addEventListener("blur", hideTip);
+    el.addEventListener("click", hideTip);
   });
 
   // ── top bar ──
@@ -226,7 +324,7 @@
   });
 
   // other scripts (the Home page) navigate through the shell
-  window.PerfxShell = { go, pages: PAGES };
+  window.PerfxShell = { go, pages: PAGES, autoFold: (on) => autoFold(!!on) };
 
   // ── CDP Recorder: is one running on this machine? (best effort, silent when not) ──
   const REC = "http://localhost:8787";

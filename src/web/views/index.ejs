@@ -806,6 +806,12 @@ code {
     record: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5" fill="currentColor"/>',
     link: '<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>',
     chart: '<path d="M3 3v18h18"/><path d="M7 16v-5"/><path d="M12 16V8"/><path d="M17 16v-9"/>',
+    dev_key: '<circle cx="8" cy="15" r="4"/><path d="m11 12 9-9"/><path d="m16 7 3 3"/>',
+    dev_braces: '<path d="M8 3H7a2 2 0 0 0-2 2v5a2 2 0 0 1-2 2 2 2 0 0 1 2 2v5a2 2 0 0 0 2 2h1"/><path d="M16 21h1a2 2 0 0 0 2-2v-5a2 2 0 0 1 2-2 2 2 0 0 1-2-2V5a2 2 0 0 0-2-2h-1"/>',
+    dev_tags: '<path d="m8 8-5 4 5 4"/><path d="m16 8 5 4-5 4"/><path d="m14 4-4 16"/>',
+    dev_pct: '<circle cx="7" cy="7" r="2.5"/><circle cx="17" cy="17" r="2.5"/><path d="M19 5 5 19"/>',
+    dev_b64: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h4M7 13h10M7 16h6M15 9h2"/>',
+    dev_wrench: '<path d="M14.7 6.3a4 4 0 0 0-5.2 5.2L3 18l3 3 6.5-6.5a4 4 0 0 0 5.2-5.2l-2.6 2.6-2.4-.6-.6-2.4z"/>',
     explore: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/><path d="M8 11h6M11 8v6"/>',
     workload: '<path d="M4 19V5M4 19h16"/><path d="m7 15 4-4 3 3 5-6"/>',
     book: '<path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/>',
@@ -878,6 +884,15 @@ code {
 </div>
 
 <!-- ══════════════════════════════════════════════════════════════════════ -->
+<% if (locals.devTools !== false) { %>
+<!-- PORTAL: DEVELOPER TOOLS PANEL (iframe, lazy-loaded) — five tools, the menu chooses   -->
+<!-- ═══════════════════════════════════════════════════════════════════════ -->
+<div id="portal-devtools" class="portal-iframe-panel">
+  <iframe id="iframe-devtools" src="" title="Developer tools"></iframe>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════════════ -->
+<% } %>
 <!-- PORTAL: HELP PANEL                                                      -->
 <!-- ══════════════════════════════════════════════════════════════════════ -->
 <%- include('partials/help') %>
@@ -891,7 +906,7 @@ function toggleTheme() {
   html.setAttribute('data-theme', next);
   localStorage.setItem('lr-theme', next);
   // Sync theme to any loaded iframe tools
-  ['explorer','studio','workload','analyser'].forEach(function(t) {
+  ['explorer','studio','workload','analyser','devtools'].forEach(function(t) {
     const f = document.getElementById('iframe-' + t);
     if (f && f.contentWindow && f.contentWindow.lreSetTheme) {
       f.contentWindow.lreSetTheme(next);
@@ -922,9 +937,10 @@ const PORTAL_CONFIG = {
     studio:    { enabled: true  },
     workload:  { enabled: true  },
     analyser:  { enabled: true  },
+    devtools:  { enabled: <%= locals.devTools !== false %> },   // developer-tools/config/dev-tools.json
     help:      { enabled: true  }
   },
-  iframes: { explorer: BASE_PATH + '/har-explorer', studio: BASE_PATH + '/studio', workload: BASE_PATH + '/workload-modeller', analyser: BASE_PATH + '/results-analyser' }
+  iframes: { explorer: BASE_PATH + '/har-explorer', studio: BASE_PATH + '/studio', workload: BASE_PATH + '/workload-modeller', analyser: BASE_PATH + '/results-analyser', devtools: BASE_PATH + '/dev-tools' }
 };
 
 /* ── Portal tab switching ───────────────────────────────────────────────── */

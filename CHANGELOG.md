@@ -4,7 +4,45 @@ All notable changes, newest first. "Not released yet" lists changes in the curre
 
 ## Not released yet
 
+### Developer tools
+
+#### Click in the JSON to get the path; one script format at a time
+
+- Path tester: a click on a name or value gives its path, value and extractor, and marks what was clicked. Inside a list: this one or all of the list; on a list of objects: choose the field. It starts empty.
+- A path with `[*]` or `.*` saves every match (`SelectAll` for VuGen Web HTTP/HTML, a list for DevWeb); before, only the first.
+- Request body, Path tester and XPath tester show one script format, chosen with a switch and remembered; one Copy code button.
+
+#### JWT decoder, JSON formatter, XML formatter, URL encoder and Base64, inside the portal
+
+- Five pages under one foldable menu group "Developer tools" (closed at first, remembered; with the menu folded to icons, one icon opens the list), with a strip on Home, quick search entries and a Help section. Everything is worked out in the browser: nothing pasted is sent or saved.
+- JWT decoder: header, payload, issue and expiry times in local time, time left; the signature is shown and not checked.
+- JSON formatter: Format and Minify (numbers and escapes stay as written), Path tester and Request body, with the code for both VuGen Web HTTP/HTML and DevWeb — Script Studio's own builders.
+- XML formatter: Format, Minify and XPath tester (VuGen gets local-name() steps). URL encoder: Decode, Encode, Query table. Base64: Decode, Encode, URL-safe; a Basic sign-in header with the password hidden.
+- A wrong kind of text is named, with a button to open the right tool with it.
+- A separate module, `developer-tools/`, switched off or on in `developer-tools/config/dev-tools.json` (`{ "enabled": false }`): off, there is no trace of it in the portal and its address answers "Not found". No restart. A deployment must now copy this folder.
+
+### Script generation
+
+#### A quote or backslash in a JSON path is escaped (BUG-190)
+
+- A JSON key holding a quote or backslash gave a path that was written unescaped into `web_reg_save_param_json` and `JsonPathExtractor`: the script did not compile. Ordinary paths are written as before.
+
 ### Workload Modeller
+
+#### Four steps, one task each; 15 scripts in one table
+
+- The page works in four steps, as Script Studio: The test · Scripts · Load generators · Result, with Back and Next. Before, everything was on one page about 3,000 px long with the results in a column beside it.
+- The title row shows the plan in one line — Vusers, TPS, load generators, test length and whether something needs input; a click opens Result. It replaces the folded results strip.
+- With no scripts yet the page opens on the start: drop your scripts, Load an example, or Set up the test first. Scripts added there open The test first, then Next: Scripts.
+- Scripts: one toolbar — Find, the filter, Cards / Table, Add scripts and More. More holds Overwrite all scripts, Paste from Excel, Fill in with Excel, Defaults for every script, What each box means, Add a script by hand and Clear all scripts; each opens its own pop-up.
+- A table row's full card opens in a pop-up (every field, the plan line and its fixes, previous / next) instead of under the row. The table has the whole width of the step.
+- Load generators shows the machines the plan needs beside the pools. Result, Checks and Details are full width, one under the other; the tiles in even rows.
+- The test: About this test across the full width under the test types, the fields under it.
+- Result: the chart, its phase bar and legend in one box, so the phases stay under the time axis at any width; on a wide screen the phase table beside the chart.
+- Scripts: the import note is one line, the scripts read (and their notes) one click away; with room to spare the name and target boxes are wider (no sideways scroll from 1280 to 3840 wide).
+- Load generators: the explanation folded under one line; a pool's three groups side by side on a wide screen.
+- Folding: where a step has more than one section (Result, Checks, Details; The test and Fine tuning in Detailed) each can be folded to its one-line summary, remembered as before. A section alone on its step (Scripts, Load generators, The test in Simple) has nothing to fold. The columns to hide are gone with the columns.
+- Nothing is removed: every field, button and window is on a step; the plan, the LRE settings and the Excel workbook are unchanged (proved action by action against the previous page).
 
 #### The scripts table shows its scripts again; nothing empty under Result
 
@@ -136,6 +174,26 @@ All notable changes, newest first. "Not released yet" lists changes in the curre
 - Its messages, the README in the ZIP and the user guide name Script Studio, where recordings are started and opened now (the Recorder page is part of it); the guide's pictures are new.
 
 ### Recorder and Script Studio
+
+#### Script Studio, round 3: today's design kept, the top rows aligned
+
+- The title row: the script on the left; on the right the note, Undo / Redo, one **script settings** button (it shows the format and the think time, e.g. "DevWeb · 3 s", and opens both), Open another, Open in HAR Explorer, Plan the load and Download ZIP. The step row: the four steps, and Back / Next at its right end.
+- Domains: a server parameter is renamed in place — its name becomes a box with Save / Cancel (Enter / Esc) and "Use the default name"; the same checks, Undo and regeneration as the window had.
+- Request details: its buttons in one row of the title bar — Leave out, Copy URL, Copy as cURL, Hide secrets, previous / next, close. The pop-up itself is unchanged.
+- Correlate: the values in the script are the table's **In the script** filter (Open, Take out, Undo); the section below that listed them a second time is gone — every way that opened it shows the filter; its orange count of values with no source moved to the Values found bar.
+- Test data: Add parameter beside the Excel buttons. Start page: a shorter band.
+- The layout (Domains · Requests · Script), the request pop-up, the full-width correlation editor and Add manual correlation are unchanged. Proof: review of every Studio screen, old against new (266 behaviours, 6 intended differences), walk 170, journey old = new in both formats, golden harness, unit tests.
+
+#### Script Studio, round 2: every screen looked at; Cards view retired
+
+- On a laptop (under 1600 px) the portal menu folds to its icons while a recording is open in Script Studio, so the title row keeps its words (Open another, Open in HAR Explorer, Plan the load) and the requests their room; never when you opened or folded the menu yourself, and it opens again when you leave Studio. Domains is narrower on a laptop.
+- Correlate: **Cards view retired** — everything it did is in the table and the editor (the engine's panel stays for the engine). With every value reviewed, one message offers what comes next (see the ones in the script, show the skipped, Test, Also suggest) instead of a footer of greyed buttons.
+- In the script: the recording's note is one line with "read it" (not repeated in full); each correlation names its request as the table does ("Read from the response of #4 POST /as/token.oauth2", "Sent back in 1 request").
+- The note: a long one shows as points; the sign-in note in plain words (no "SSO/OAuth redirect chain", "UPN format"); "read it" works after "Got it, hide the note" too.
+- The editor, a value in the script: how it is read, in words ("A response header (state=) — chosen by the Correlation Advisor") instead of one greyed "Auto" button and "reads it by A response header"; no greyed Skip.
+- Fixed: the footer's Test window was titled with the last value opened in the editor ("Test: State") while it tested all of them — now "Test: the 7 values in the script".
+- Recording: no empty box in "In … — keep using your application" before the first page; the empty list says "Waiting for the first request".
+- Plain words: "Add a correlation" and "Paste and detect" (sentence case, no "auto-locate all usage substitutions"); the second recording without "pattern mode" / "diff mode"; a long script name shows in full on hover.
 
 #### A calmer Script Studio: one main button, controls where they act, no rows of greyed buttons
 
@@ -439,6 +497,22 @@ All notable changes, newest first. "Not released yet" lists changes in the curre
 
 ### Portal
 
+#### One start page for every tool, as Script Studio
+
+- Postman / Bruno, JMeter, Workload Modeller, Results Analyser and HAR Explorer open on the same start as Script Studio: a short band (icon, name, tagline) and two cards in the middle of the page — the main action (add your files, drop your scripts, pick the run, drop a .har file) and "What it does".
+- "What it does" holds the band's old text word for word and its three steps as one line (for example LRE raw results → Analyse → Report), then each tool's own extras: What gets generated (converters), No scripts at hand? (Workload Modeller), What you get (Results Analyser), When to use it (HAR Explorer).
+- Results Analyser: What is read and Very large runs fold, so the start fits a laptop screen. The handwritten captions under the old band pictures are gone.
+- Nothing else changed: every button, file input and text is still there (old against new: Explorer 616 behaviours, Analyser 234, Workload Modeller 392 — only the start text differs; the converters' 65 runs give the same scripts).
+- On very wide screens the two cards grow to 80% of the page; on narrow ones they stack.
+- Afterwards: Workload Modeller's drop area sits in a card with the privacy line, as on the other tools, and its band no longer sits 16 px low; the three-step line never starts a row with an arrow; "What it does" keeps its words in the middle when the card beside it is taller; the converters show How it works · Open the Help once, under Convert; HAR Explorer's When to use it list is spaced as the others.
+- HAR Explorer: while Find a value is open, its Add to Script Studio is the only main button (the file bar's Open in Script Studio becomes a plain button until it closes).
+- Fixed: Results Analyser tabs clicked while a run is read (BUG-188); a converter message left over another tool (BUG-189).
+
+
+#### The menu's tooltip no longer stays over the page
+
+- With the menu folded, a clicked item kept its tooltip (it opened on focus, and the focus stays on a clicked item) — after dropping a file the label stayed over the page. It now opens on hover or keyboard focus only and closes on a click.
+
 #### Clear is now Start over
 
 - The top-bar button that resets the tool you are on (Script Studio, Postman / Bruno, JMeter) is called **Start over**, as in the Workload Modeller: it said Clear, beside Studio's own Open another. What it does is unchanged.
@@ -575,6 +649,14 @@ All notable changes, newest first. "Not released yet" lists changes in the curre
 - Regression tools: `regression-tests/tools/analyser/` — `serve.js` (the page from any version) and `behave.js` (old page against new: every tab, the drawer, settings, SLA, window, charts, every export file, and the look of every kind of element); the design review now covers every Analyser tab, the drawer and the settings, and its focus check moves the focus to a spare element (blur() left a date field's calendar button focused).
 
 ### Converters
+
+#### One list for all files
+
+- The start page's three boxes are one list, "Your files". **Add files** (or a drop anywhere on the page) takes the collection, the environment and the certificates (JMeter: the test plan, CSV data files and certificates) all at once, in any order.
+- Each file is read for what is inside it, not for its name or the order it came in, and says what it was read as (for example: Postman environment "Test" · 6 values). A **Use as** menu changes that.
+- A file that is not used — a second environment or collection, a text file, a Java keystore, more than 10 certificates — stays in the list with the reason; before, it was left out without a word. Nothing is sent for it.
+- Each kind not added yet keeps its own row with its file types, Needed / Optional and its own Choose file. The Files window after a conversion is the same list (the collection keeps its Change button).
+- What is sent to the server is unchanged: the same fields and files, so the scripts are the same.
 
 #### A new page for Postman / Bruno and JMeter
 

@@ -72,6 +72,11 @@ body.has-shell #portal-home.hm { width: 100%; max-width: var(--ds-page-max); mar
 @container hm (min-width: 1400px) { .hm-hero { padding: 60px var(--ds-page-x) 52px; } }
 
 /* ── section heads ── */
+.hm-dev { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px 20px; margin-top: var(--ds-gap); padding: 14px 20px; }
+.hm-dev[hidden] { display: none; }
+.hm-dev-t h3 { margin: 0; font-size: var(--ds-fs-md); font-weight: 700; }
+.hm-dev-t p { margin: 2px 0 0; font-size: var(--ds-fs-sm); color: var(--ds-text-2); }
+.hm-dev-b { display: flex; flex-wrap: wrap; gap: 8px; }
 .hm-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
 .hm-head h2 { font-size: var(--ds-fs-xl); font-weight: 700; letter-spacing: -.01em; }
 .hm-head p { margin-top: 4px; font-size: var(--ds-fs); color: var(--ds-text-2); }

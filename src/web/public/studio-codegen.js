@@ -411,8 +411,8 @@ function devwebExtractorDecl(corr) {
   switch (extractorType) {
     case "jsonpath":
       return cfg.selectAll
-        ? `new load.JsonPathExtractor("${name}", "${cfg.path}", true)`
-        : `new load.JsonPathExtractor("${name}", "${cfg.path}")`;
+        ? `new load.JsonPathExtractor("${name}", "${escJs(cfg.path)}", true)`
+        : `new load.JsonPathExtractor("${name}", "${escJs(cfg.path)}")`;
     case "cookie":
       return `new load.CookieExtractor("${name}", {cookieName: "${cfg.cookieName}"})`;
     case "html":
@@ -487,7 +487,7 @@ function genCorrelationsJS(correlations) {
       o += `// Array reconstruct: ${cfg.targetArrayKey}  (source: ${srcBase})\n`;
       for (const col of (cfg.columns || [])) {
         if (col._placeholder) continue; // no extractor until user adds the correlation
-        o += `const ${col.varName}Extractor = new load.JsonPathExtractor("${col.varName}", "${col.sourceJsonPath}", true);\n`;
+        o += `const ${col.varName}Extractor = new load.JsonPathExtractor("${col.varName}", "${escJs(col.sourceJsonPath)}", true);\n`;
         exports.push(col.varName + 'Extractor');
       }
       o += '\n';

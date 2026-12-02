@@ -112,15 +112,42 @@ describe('values and domains', () => {
   });
 });
 
-describe('dropped files go to their box', () => {
-  const f = (...n) => n.map((name) => ({ name })), s = (...a) => A.sortFiles(...a).map((x) => x.slot + ':' + x.files.map((y) => y.name));
-  test('Postman / Bruno', () => {
-    expect(s(f('Shop.json', 'Test.postman_environment.json', 'a.pem', 'b.KEY'), 'pm', false).sort()).toEqual(['cert:a.pem,b.KEY', 'env:Test.postman_environment.json', 'main:Shop.json']);
-    expect(s(f('Test.postman_environment.json', 'Shop.json'), 'pm', false).sort()).toEqual(['env:Test.postman_environment.json', 'main:Shop.json']);
-    expect(s(f('My environment.json'), 'pm', false)).toEqual(['main:My environment.json']);
-    expect(s(f('x.json'), 'pm', true)).toEqual(['env:x.json']); expect(s(f('x.yml'), 'pm', true)).toEqual([]); expect(s(f('c.yaml'), 'pm', false)).toEqual(['main:c.yaml']);
+describe('one list for all files: each file read for what is inside it', () => {
+  const col = JSON.stringify({ info: { name: 'Shop', schema: 'x' }, item: [{ request: {} }, { item: [{ request: {} }, { request: {} }] }] });
+  const env = JSON.stringify({ name: 'Test', values: [{ key: 'a' }, { key: 'b' }] });
+  test('Postman / Bruno: by content, not by name', () => {
+    expect(A.readAs('pm', 'dev.json', col)).toEqual({ use: 'main', desc: 'Postman collection “Shop” · 3 requests' });
+    expect(A.readAs('pm', 'my environment.json', col).use).toBe('main');
+    expect(A.readAs('pm', 'a.json', env)).toEqual({ use: 'env', desc: 'Postman environment “Test” · 2 values' });
+    expect(A.readAs('pm', 'b.json', JSON.stringify({ name: 'B', items: [{ type: 'http' }, { type: 'folder', items: [{ type: 'http' }] }] })).desc).toBe('Bruno collection “B” · 2 requests');
+    expect(A.readAs('pm', 'e.json', JSON.stringify({ name: 'E', variables: [{}] })).use).toBe('env');
+    expect(A.readAs('pm', 'dev.bru', ['vars {', '  host: x', '}', ''].join('\n')).use).toBe('env');
+    expect(A.readAs('pm', 'get.bru', ['meta {', '  name: g', '}', 'get {', '}', ''].join('\n')).use).toBe('main');
+    expect(A.readAs('pm', 'c.yaml', null).use).toBe('main'); expect(A.readAs('pm', 'c.zip', null).use).toBe('main');
+    expect(A.readAs('pm', 'k.P12', null).use).toBe('cert');
+    // not readable: unchanged rule of the name (a broken file still reaches the server, which says what is wrong)
+    expect(A.readAs('pm', 'x.json', '{ not json').use).toBe('main'); expect(A.readAs('pm', 'Test environment.json', null).use).toBe('env');
+    expect(A.readAs('pm', 'notes.txt', null)).toMatchObject({ use: 'off', why: expect.stringContaining('not sent') });
+    expect(A.readAs('pm', 'p.jmx', null)).toMatchObject({ use: 'off', why: expect.stringContaining('JMeter converter') });
   });
-  test('JMeter', () => { expect(s(f('p.jmx', 'u.csv', 'v.csv', 'k.p12', 'note.txt'), 'jmx', false)).toEqual(['main:p.jmx', 'csv:u.csv,v.csv', 'cert:k.p12']); });
+  test('JMeter', () => {
+    expect(A.readAs('jmx', 'p.jmx', '<TestPlan guiclass="x" testname="Checkout"><ThreadGroup a="1"></ThreadGroup><SetupThreadGroup a="1"/>')).toEqual({ use: 'main', desc: 'JMeter test plan “Checkout” · 2 thread groups' });
+    expect(A.readAs('jmx', 'u.csv', 'user,pass\na,b')).toEqual({ use: 'csv', desc: 'CSV · 2 columns: user, pass' });
+    expect(A.readAs('jmx', 'k.jks', null)).toMatchObject({ use: 'off', why: expect.stringContaining('keytool -importkeystore') });
+    expect(A.readAs('jmx', 'c.json', col)).toMatchObject({ use: 'off', why: expect.stringContaining('Postman / Bruno converter') });
+  });
+  test('the uses a file can have', () => {
+    expect([A.usesFor('pm', 'a.json'), A.usesFor('pm', 'a.yml'), A.usesFor('pm', 'a.pem'), A.usesFor('pm', 'a.txt'), A.usesFor('jmx', 'a.csv')]).toEqual([['main', 'env'], ['main'], ['cert'], [], ['csv']]);
+  });
+  test('where they go: the first of a kind takes its place, a second is listed as not used; certificates add up, none twice, up to 10', () => {
+    const F = (name) => ({ name }), it = (name, use, why) => ({ file: F(name), use, why });
+    const r = A.placeAdded('pm', { main: null, env: null, csv: [], cert: [F('a.pem')], off: [] }, [it('s.json', 'main'), it('o.json', 'main'), it('d.json', 'env'), it('a.pem', 'cert'), it('b.key', 'cert'), it('n.txt', 'off', 'why')]);
+    expect([r.main.name, r.env.name, r.cert.map((x) => x.name).join(), r.off.map((x) => x.file.name + ':' + x.why).join('|')]).toEqual(['s.json', 'd.json', 'a.pem,b.key', 'o.json:One collection at a time: choose Collection to use this one.|n.txt:why']);
+    // added later: replaces the one there, as Change did
+    expect(A.placeAdded('pm', r, [it('x.json', 'main')]).main.name).toBe('x.json');
+    const many = A.placeAdded('jmx', { cert: [], csv: [], off: [] }, Array.from({ length: 11 }, (x, n) => it(n + '.p12', 'cert')));
+    expect([many.cert.length, many.off[0].why]).toEqual([10, 'Up to 10 certificates.']);
+  });
 });
 
 describe('text', () => {

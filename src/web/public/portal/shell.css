@@ -100,10 +100,36 @@ button.sb-item, button.sb-brand { border: 0; background: transparent; font: inhe
 .sb-collapse svg { transition: transform .22s; }
 html.sb-collapsed .sb-collapse svg { transform: rotate(180deg); }
 
+/* Developer tools: a foldable group of short rows (no icons); folded to icons: one icon, the list opens beside it */
+.sb-dev-head { display: flex; align-items: center; justify-content: space-between; flex: none; width: 100%; border: 0; background: none; font-family: inherit; text-align: left; cursor: pointer; border-radius: 8px; }
+.sb-dev-head:hover { color: var(--ds-text); }
+.sb-dev-head svg { width: 14px; height: 14px; transition: transform .15s; }
+.sb-dev-head[aria-expanded="false"] svg { transform: rotate(-90deg); }
+.sb-item.sb-dev-rail { display: none; }
+.sb-dev { display: none; flex: none; flex-direction: column; gap: 2px; }
+.sb-dev.is-open { display: flex; }
+.sb-dev .sb-item { min-height: 32px; height: 32px; margin-left: 18px; width: calc(100% - 18px); }
+.sb-dev .sb-ico { display: none; }
+html.sb-collapsed .sb-dev-head { display: none; }
+html.sb-collapsed .sb-item.sb-dev-rail { display: flex; }
+html.sb-collapsed .sb-dev { display: none; }
+html.sb-collapsed .sb-dev.is-fly { display: flex; position: fixed; z-index: 1000; min-width: 200px; padding: 8px; border: 1px solid var(--ds-border-2); border-radius: 12px; background: var(--ds-surface); box-shadow: 0 8px 24px rgba(0, 0, 0, .25); }
+html.sb-collapsed .sb-dev.is-fly .sb-item { justify-content: flex-start; margin-left: 0; width: 100%; padding: 0 10px; }
+html.sb-collapsed .sb-dev.is-fly .sb-item[aria-current="page"]::before { display: none; }
+html.sb-collapsed .sb-dev.is-fly .sb-txt { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
+@media (max-width: 900px) {
+  html.sb-collapsed .sb-dev-head { display: flex; }
+  html.sb-collapsed .sb-item.sb-dev-rail { display: none; }
+  html.sb-collapsed .sb-dev.is-open { display: flex; }
+  html.sb-collapsed .sb-dev .sb-ico { display: none; }
+}
+
 /* collapsed rail: icons only, centred; labels appear as tooltips */
 html.sb-collapsed .sb-brand { padding: 0; justify-content: center; }
-html.sb-collapsed .sb-brand-text, html.sb-collapsed .sb-txt, html.sb-collapsed .sb-group, html.sb-collapsed .sb-badge,
+html.sb-collapsed .sb-brand-text, html.sb-collapsed .sb-group, html.sb-collapsed .sb-badge,
 html.sb-collapsed .sb-note span { display: none; }
+/* folded to icons: the item's words stay for screen readers (its name), only out of sight */
+html.sb-collapsed .sb-txt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 html.sb-collapsed .sb-group-line { display: block; }
 html.sb-collapsed .sb-nav { padding: 12px 10px; }
 html.sb-collapsed .sb-item { justify-content: center; padding: 5px 0; }
@@ -152,6 +178,7 @@ html.sb-collapsed .sb-note { justify-content: center; padding: 7px 0; }
   html.sb-open .sb-scrim { display: block; position: fixed !important; inset: 0; z-index: 390; background: var(--ds-overlay); }
   html.sb-collapsed .sb-brand-text, html.sb-collapsed .sb-txt, html.sb-collapsed .sb-group, html.sb-collapsed .sb-note span { display: initial; }
   html.sb-collapsed .sb-txt, html.sb-collapsed .sb-brand-text { display: flex; }
+  html.sb-collapsed .sb-txt { position: static; width: auto; height: auto; overflow: visible; clip-path: none; white-space: normal; }
   html.sb-collapsed .sb-brand { padding: 0 18px; justify-content: flex-start; }
   html.sb-collapsed .sb-item { justify-content: flex-start; padding: 5px 10px; }
   html.sb-collapsed .sb-group-line { display: none; }

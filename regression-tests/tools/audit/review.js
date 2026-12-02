@@ -47,8 +47,8 @@ function inspect() {
   const shut = (e) => { const d = e.closest('details:not([open])'); return !!d && !e.closest('summary'); };
   const vis = (e) => { if (!e.isConnected || shut(e)) return false; const r = e.getBoundingClientRect(); if (r.width < 2 || r.height < 2) return false; const cs = getComputedStyle(e); return cs.visibility !== 'hidden' && cs.display !== 'none' && +cs.opacity > 0.05 && !!seen(e); };
   // a modal dialog open: only what is in it can be used
-  // (a pop-up of a tool bar, .ss-pp, lies over what is under it: only what is in it is looked at)
-  const modal = [...document.querySelectorAll('dialog[open]')].find((d) => d.matches(':modal')) || [...document.querySelectorAll('.ss-pp:not([hidden])')].find(vis);
+  // (a pop-up of a tool bar, .ss-pp, or an open menu, [role=menu], lies over what is under it: only what is in it is looked at)
+  const modal = [...document.querySelectorAll('dialog[open]')].find((d) => d.matches(':modal')) || [...document.querySelectorAll('.ss-pp:not([hidden]), [role=menu]:not([hidden])')].find(vis);
   const label = (e) => { const t = (e.getAttribute('aria-label') || e.getAttribute('title') || e.innerText || e.value || e.placeholder || '').trim().replace(/\s+/g, ' '); return (e.id ? '#' + e.id + ' ' : '') + e.tagName.toLowerCase() + (t ? ' "' + t.slice(0, 40) + '"' : ''); };
   const where = (e) => { const s = []; let n = e; while (n && n !== document.body && s.length < 4) { s.unshift(n.id ? '#' + n.id : n.tagName.toLowerCase() + (n.classList[0] ? '.' + n.classList[0] : '')); if (n.id) break; n = n.parentElement; } return s.join(' > '); };
   const out = { overlap: [], clipped: [], unnamed: [], focus: [], sideways: [], plain: [], dismiss: [], fill: [], table: [], primary: [], codefont: [], idle: [], cutoff: [] };
@@ -327,6 +327,8 @@ if (require.main === module) (async () => {
       await win('Postman how it works', PM, 'how');
       await p.setInputFiles('#fi-col', COL + 'advanced_enterprise_postman_collection.json'); await p.setInputFiles('#fi-env', COL + 'advanced_enterprise_environment.json'); await p.setInputFiles('#fi-bru-cert', FX + 'converter/inputs/client.pem');
       await run('Postman files added'); expect(await seenAll(PM + '.cx-go'));
+      // files that are not used (a JMeter test plan, a text file): listed with the reason, Convert still in view
+      await p.setInputFiles('#fi-all-pm', [FX + 'converter/inputs/simple.jmx', FX + 'converter/inputs/notes.txt']); await p.waitForTimeout(400); await run('Postman files to look at'); expect(await seenAll(PM + '.cx-go'));
       await p.click('#cx-go-pm'); await ws('pm'); await run('Postman script'); expect(await seenAll(PM + '[data-act=dl]', PM + '[data-dlg=sett]', PM + '.cx-dom', PM + '.cx-left', PM + '.cx-right'));
       await p.click(PM + '[data-req="9"]'); await run('Postman request chosen'); expect([(await p.$$(PM + '.hl')).length ? '' : 'its code is not marked']);
       await p.click(PM + '[data-rtab=req]'); await run('Postman request details'); await p.click(PM + '.cx-ph [data-rtab=code]');
@@ -368,7 +370,7 @@ if (require.main === module) (async () => {
     // a request's details: a pop-up at every width; closed, its code is marked
     await f.click('#ss-reqs .ss-rq:not(.out) .ss-path >> nth=1'); await run('Studio request details', 'studio');
     await f.evaluate(() => { if (window.SSW && SSW.closeDetails) SSW.closeDetails(); }); await p.waitForTimeout(200);
-    { const bad = await f.evaluate(() => { const q = (s) => { const e = document.querySelector(s); if (!e || !e.offsetParent) return s + ' is not shown'; const r = e.getBoundingClientRect(); return r.bottom > innerHeight + 1 || r.right > innerWidth + 1 ? s + ' ends at ' + Math.round(r.right) + ' x ' + Math.round(r.bottom) : ''; }; return ['#ss-name-btn', '#ss-undo', '#ss-redo', '#ss-dl', '#ss-steps [data-step="4"]', '#ss-fmt', '#ss-think-btn', '#ss-filters-btn', '#ss-step-next', '#ss-p-dom', '#ss-p-req', '#ss-p-right', '#code-body'].map(q).concat(document.getElementById('ss-cols').getBoundingClientRect().top > 130 ? ['the panels begin at ' + Math.round(document.getElementById('ss-cols').getBoundingClientRect().top)] : [], document.querySelector('#code-body.ss-hl') ? [] : ['the code of the request is not marked'], [...document.querySelectorAll('.ss-filebar, .ss-tools, .ss-pane-h, .ss-pane-tools, .code-area-header, .ss-tabs')].filter((e) => e.offsetParent && (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 2)).map((e) => '.' + e.classList[0] + ' is cut off')).filter(Boolean); }); if (bad.length) report[report.length - 1].expect = bad; }
+    { const bad = await f.evaluate(() => { const q = (s) => { const e = document.querySelector(s); if (!e || !e.offsetParent) return s + ' is not shown'; const r = e.getBoundingClientRect(); return r.bottom > innerHeight + 1 || r.right > innerWidth + 1 ? s + ' ends at ' + Math.round(r.right) + ' x ' + Math.round(r.bottom) : ''; }; return ['#ss-name-btn', '#ss-undo', '#ss-redo', '#ss-dl', '#ss-steps [data-step="4"]', '#ss-think-btn', '#ss-filters-btn', '#ss-step-next', '#ss-p-dom', '#ss-p-req', '#ss-p-right', '#code-body'].map(q).concat(document.getElementById('ss-cols').getBoundingClientRect().top > 130 ? ['the panels begin at ' + Math.round(document.getElementById('ss-cols').getBoundingClientRect().top)] : [], document.querySelector('#code-body.ss-hl') ? [] : ['the code of the request is not marked'], [...document.querySelectorAll('.ss-filebar, .ss-tools, .ss-pane-h, .ss-pane-tools, .code-area-header, .ss-tabs')].filter((e) => e.offsetParent && (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 2)).map((e) => '.' + e.classList[0] + ' is cut off')).filter(Boolean); }); if (bad.length) report[report.length - 1].expect = bad; }
     for (const [name, btn] of [['Studio filters', '#ss-filters-btn'], ['Studio think time', '#ss-think-btn'], ['Studio note', '.ss-note-b']]) { await f.click(btn); await run(name, 'studio'); await f.evaluate(() => SS.popClose()); }
     await f.click('#ss-name-btn'); await run('Studio script name', 'studio'); await f.click('#ss-name-x');
     await f.click('#ss-reqs .ss-rq:not(.out) input >> nth=1'); await run('Studio choosing requests', 'studio'); await f.click('#ss-sel-clear');
@@ -386,15 +388,16 @@ if (require.main === module) (async () => {
     ];
     for (const [name, open] of pops) { await f.evaluate(open); await run(name, 'studio'); await shut(); }
     await f.click('#ss-steps [data-step="2"]'); await f.evaluate(() => SSC.section('values')); await run('Studio 2 correlate', 'studio');
-    await f.click('#ss-cr-show [data-show="script"]'); await run('Studio 2 in the script', 'studio'); await f.click('#ss-cr-show [data-show="review"]');
+    // every value reviewed: the filters give way to one message (round 2) — its own buttons are the way on; else the filter
+    if (await f.isVisible('#ss-cr-show')) { await f.click('#ss-cr-show [data-show="script"]'); await run('Studio 2 in the script', 'studio'); await f.click('#ss-cr-show [data-show="review"]'); }
+    else { await run('Studio 2 all reviewed', 'studio'); await f.click('[data-none=script]'); await run('Studio 2 in the script', 'studio'); await f.click('[data-sec-b=values]'); }
     await f.evaluate(() => { const c = PerfxStudio.state().advisorCandidates.find((x) => x.varName === 'State') || PerfxStudio.state().advisorCandidates[0]; if (c) SSE.open(c.id); });
     await run('Studio editor', 'studio');
     await f.click('#ss-ed-run').catch(() => {}); await run('Studio editor test', 'studio'); await f.evaluate(() => { const d = document.getElementById('ss-test-dlg'); if (d.open) d.close(); });
     await f.evaluate(() => SSE.close()); await f.evaluate(() => SSE.add()); await run('Studio add manual', 'studio'); await f.evaluate(() => SSE.close());
     await f.evaluate(() => openPasteCorrelate()); await run('Studio paste and detect', 'studio'); await f.evaluate(() => { try { closePasteCorrelate(); } catch (e) { /* closed */ } });
     await f.click('#ss-cr-test'); await run('Studio test dialog', 'studio'); await f.evaluate(() => { const d = document.getElementById('ss-test-dlg'); if (d.open) d.close(); });
-    await f.click('#ss-cr-view [data-view=cards]'); await run('Studio correlate cards', 'studio'); await f.click('#ss-cr-view [data-view=table]');
-    await f.click('[data-sec-b=script]'); await run('Studio correlate: in the script', 'studio');
+    await f.evaluate(() => SSC.section('script')); await run('Studio correlate: in the script', 'studio');
     await f.click('[data-sec-b=second]'); await run('Studio correlate: second recording', 'studio'); await f.click('[data-sec-b=values]');
     await f.click('#ss-steps [data-step="3"]'); await p.waitForTimeout(200);
     if (await f.isVisible('#ss-ask')) await f.click('#ss-ask-no');
@@ -431,6 +434,8 @@ if (require.main === module) (async () => {
     // heavy: the group rows (transaction headers, "n left out" lines) must not outweigh the requests — at most half of the
     // list's height (a transaction of one request has a header about the size of its row: half is the floor, not a third), and a header with a filled band counts as heavy (owner's friend: "it feels so heavy", 2026-11-27)
     {
+      // the look at rest: a header under the pointer, or holding the keyboard focus the checks above left, shows its hover colour
+      await p.mouse.move(1, 1); await f.evaluate(() => document.activeElement && document.activeElement.blur()); await p.waitForTimeout(150);
       const h = await f.evaluate(() => {
         const sum = (s) => [...document.querySelectorAll(s)].filter((e) => e.offsetParent).reduce((a, e) => a + e.getBoundingClientRect().height, 0);
         const chrome = sum('#ss-reqs .ss-txn') + sum('#ss-reqs .ss-outrow'), reqs = sum('#ss-reqs .ss-rq');
@@ -445,17 +450,31 @@ if (require.main === module) (async () => {
     }
     await go('workload'); await p.waitForFunction(() => { const d = document.getElementById('iframe-workload').contentDocument; return d && d.getElementById('dropzone'); }, null, { timeout: 20000 });
     await run('Workload start', 'workload');
-    f = await frameOf('workload'); await f.click('#btn-example'); await f.click('#v-detail').catch(() => {}); await run('Workload model', 'workload');
+    // four steps (steps.js): WM.step opens one; the start has its own Load an example
+    f = await frameOf('workload'); const wstep = (n) => f.evaluate((n) => window.WM && WM.step(n), n);
+    if (await f.isVisible('#start-example').catch(() => false)) await f.click('#start-example'); else await f.click('#btn-example');
+    await wstep(1); await f.click('#v-detail').catch(() => {}); await run('Workload model', 'workload');
     await f.click('[data-tt=stress]'); await run('Workload stress', 'workload'); await f.click('[data-shape=steps]'); await run('Workload stress in steps', 'workload'); await f.click('[data-tt=spike]'); await run('Workload spike', 'workload');
     await f.click('#tt-about [data-about="0"]'); await run('Workload notes hidden', 'workload'); await f.click('#tt-about [data-about="1"]'); await f.click('[data-tt=load]');
     // a recording filled in: every transaction of one iteration in a window
     await f.setInputFiles('#in-fill', COL + 'petstore.octoperf.com.har');
     await f.waitForFunction(() => document.querySelector('[data-txlist]'), null, { timeout: 30000 });
-    await f.evaluate(() => openTxList(document.querySelector('[data-txlist]').dataset.txlist)); await run('Workload transactions', 'workload');
+    await wstep(2); await f.evaluate(() => openTxList(document.querySelector('[data-txlist]').dataset.txlist)); await run('Workload transactions', 'workload');
     await f.evaluate(() => { const d = document.getElementById('wm-tx-dlg'); if (d && d.open) d.close(); });
-    // the scripts as a table (chosen, or by itself from 8 scripts), then back to cards
+    await run('Workload scripts, cards', 'workload');
+    // the scripts as a table (chosen, or by itself from 8 scripts), a row's full card in its pop-up, then back to cards
     await f.click('#sview [data-v=table]'); await p.waitForTimeout(300); await run('Workload table', 'workload');
-    await f.click('#sview [data-v=cards]'); await p.waitForTimeout(300);
+    await f.click('#tv tr[data-id] [data-open] >> nth=0'); await p.waitForTimeout(300); await run('Workload script pop-up', 'workload');
+    await f.evaluate(() => document.getElementById('card-dlg').close());
+    // More and its pop-ups
+    await f.click('#btn-more'); await p.waitForTimeout(150); await run('Workload More menu', 'workload');
+    await f.click('#btn-bulk'); await p.waitForTimeout(150); await run('Workload overwrite', 'workload'); await f.click('#b-x');
+    await f.click('#btn-more'); await f.click('#btn-paste'); await p.waitForTimeout(150); await run('Workload paste', 'workload'); await f.click('#p-x');
+    await f.click('#btn-more'); await f.click('#btn-common'); await p.waitForTimeout(150); await run('Workload defaults', 'workload'); await f.click('#common-pop [data-popclose] >> nth=0');
+    await f.click('#btn-more'); await f.click('#btn-notes'); await p.waitForTimeout(150); await run('Workload notes', 'workload'); await f.click('#notes-pop [data-popclose] >> nth=0');
+    await wstep(3); await run('Workload load generators', 'workload');
+    await wstep(4); await run('Workload result', 'workload');
+    await wstep(2); await f.click('#sview [data-v=cards]'); await p.waitForTimeout(300);
     // a script sent from Script Studio (Plan the load), shown as cards and as a table — the way most people arrive
     await go('studio'); await p.waitForFunction(() => { const x = document.getElementById('iframe-studio').contentWindow; return x && x.document.readyState === 'complete' && typeof x.loadFile === 'function'; }, null, { timeout: 20000 });
     { const sf = await frameOf('studio'); await sf.setInputFiles('#dz1 input[type=file]', COL + 'WebTours.har');
@@ -486,6 +505,39 @@ if (require.main === module) (async () => {
       await f.evaluate(() => { const b = [...document.querySelectorAll('#tabs [role=tab], #tabs button')].find((x) => /transactions/i.test(x.textContent)); b && b.click(); }); await p.waitForTimeout(300);
       await f.evaluate(() => { const r = document.querySelector('#tab-transactions tbody tr'); r && r.click(); }); await p.waitForTimeout(1200); await run('Analyser transaction drawer', 'analyser'); await f.evaluate(() => { const c = document.getElementById('drawer-close'); c && c.click(); }); await p.waitForTimeout(300);
       await f.click('#btn-settings').catch(() => {}); await p.waitForTimeout(300); await run('Analyser settings', 'analyser'); await f.click('#btn-settings').catch(() => {}); }
+    // Developer tools: each tool with its example, the testers, the two scripts, mistakes, and the folded menu's list
+    {
+      await go('dev-jwt'); await p.waitForTimeout(900);
+      const f = await frameOf('devtools');
+      const shot = async (name, tool, mode, text, path) => {
+        await go('dev-' + tool);
+        await f.evaluate(([t, m, x, y]) => { DevTools.open(t); if (m) document.querySelector('#dt-modes [data-mode="' + m + '"]').click(); if (x == null) document.getElementById('dt-sample').click(); else DevTools.open(t, x);
+          if (y) { const e = document.getElementById('dt-path'); e.value = y; e.dispatchEvent(new Event('input')); } }, [tool, mode, text, path]);
+        await p.waitForTimeout(500); await run(name, 'devtools');
+      };
+      await shot('Dev tools JWT empty', 'jwt', '', '');
+      await shot('Dev tools JWT', 'jwt', '');
+      await shot('Dev tools JSON', 'json', 'format');
+      await shot('Dev tools JSON path', 'json', 'path', null, '$.access_token');
+      // click to get the path: nothing yet, a list of objects with a field chosen (DevWeb), a value inside a list
+      await shot('Dev tools JSON path empty', 'json', 'path');
+      const clickText = (what) => f.evaluate((w) => { const t = document.getElementById('dt-in'), i = t.value.indexOf(w) + 1; t.setSelectionRange(i, i); t.dispatchEvent(new MouseEvent('click', { bubbles: true })); }, what);
+      await clickText('"items"'); await f.click('[data-field="0"]'); await f.click('[data-fmt="devweb"]'); await p.waitForTimeout(300); await run('Dev tools JSON path field', 'devtools');
+      await f.click('[data-fmt="web"]'); await clickText('MS-118'); await p.waitForTimeout(300); await run('Dev tools JSON path in a list', 'devtools');
+      await shot('Dev tools JSON body', 'json', 'body');
+      await shot('Dev tools JSON mistake', 'json', 'format', '{"a":1,}');
+      await shot('Dev tools wrong paste', 'json', 'format', '<a><b>1</b></a>');
+      await shot('Dev tools XML XPath', 'xml', 'path', null, '/order/id');
+      await shot('Dev tools URL query', 'url', 'query');
+      await shot('Dev tools Base64 encode', 'b64', 'encode');
+      await shot('Dev tools Basic header', 'b64', 'decode', 'Basic ' + Buffer.from('loaduser:not-a-real-password').toString('base64'));
+      const folded = await p.evaluate(() => document.documentElement.classList.contains('sb-collapsed'));
+      if (w > 900) {
+        if (!folded) await p.click('.sb-collapse');
+        await p.waitForTimeout(300); await p.click('#sb-dev-rail'); await p.waitForTimeout(200); await run('Dev tools folded menu', 'devtools');
+        await p.keyboard.press('Escape'); if (!folded) await p.click('.sb-collapse'); await p.waitForTimeout(300);
+      }
+    }
     await go('help'); await run('Help');
     await p.evaluate(() => { haccJump('hacc-studio'); }); await p.waitForTimeout(400); await p.evaluate(() => window.scrollTo(0, 1500)); await p.waitForTimeout(300); await run('Help in this section');
     await p.evaluate(() => { window.scrollTo(0, 0); haccJump('hacc-faq'); }); await p.waitForTimeout(300); await p.click('.help-faq-topics [data-topic=recording]').catch(() => {}); await run('Help FAQ topics');

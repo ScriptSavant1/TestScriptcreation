@@ -49,6 +49,10 @@ const crypto     = require("crypto");
 const archiver   = require("archiver");
 const helmet     = require("helmet");
 const rateLimit  = require("express-rate-limit");
+// Developer tools (separate module). A server without that folder has no Developer tools.
+let devToolsModule = null;
+try { devToolsModule = require("../../developer-tools/server"); }
+catch (e) { if (e.code !== "MODULE_NOT_FOUND" || !String(e.message).includes("developer-tools")) throw e; }
 
 const { runWithMemoryFs }       = require("../lib/memoryFsInterceptor");
 const { resolveCdpRecorderDownload } = require("./cdpRecorderDownload");
@@ -251,6 +255,8 @@ class WebServer {
       this.app.use(base + "/config", express.static(path.join(WM_DIR, "config"), { index: false, setHeaders: (res) => res.setHeader("Cache-Control", "no-cache") }));
       this.app.use(base, express.static(path.join(WM_DIR, "web"), { index: false }));
     }
+    // Developer tools (separate module, developer-tools/): its page, files and on / off switch
+    if (devToolsModule) devToolsModule.mount(this.app, express);
     this.app.set("view engine", "ejs");
     this.app.set("views", path.join(__dirname, "views"));
   }
@@ -288,6 +294,7 @@ class WebServer {
       res.render("index", {
         title: "PerfX Studio — Performance Script Generation",
         basePath: req.path.startsWith("/converter") ? "/converter" : "",
+        devTools: !!devToolsModule && devToolsModule.enabled(),
       });
     };
     this.app.get("/", renderHome);

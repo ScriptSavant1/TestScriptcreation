@@ -409,6 +409,8 @@
   }
   function renderTab(tab) {
     const panel = $("#tab-" + tab);
+    // a tab chosen while the run is still being read: it is drawn when the run arrives (renderAll) — BUG-188
+    if (!state.model) return;
     if (panel.dataset.rendered === "1") { resizeCharts(panel); return; }
     panel.dataset.rendered = "1";
     ({ overview, transactions, charts: chartsTab, errors, workload, insights })[tab](panel);

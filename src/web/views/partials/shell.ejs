@@ -50,6 +50,38 @@
       <span class="sb-txt"><span class="sb-label">Results Analyser</span><span class="sb-sub">LRE run → reports</span></span>
     </button>
 
+<% if (locals.devTools !== false) { %>
+    <!-- Developer tools: one foldable group (closed at first, remembered); folded to icons: one icon that opens the list -->
+    <button type="button" class="sb-group sb-dev-head" id="sb-dev-head" data-tab="devtools" aria-expanded="false" aria-controls="sb-dev">Developer tools<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+    <div class="sb-group-line" aria-hidden="true"></div>
+    <button type="button" class="sb-item sb-dev-rail" id="sb-dev-rail" data-tab="devtools" style="--c:var(--c-dev)" aria-haspopup="true" aria-expanded="false" aria-controls="sb-dev">
+      <span class="sb-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><%- I.dev_wrench %></svg></span>
+      <span class="sb-txt"><span class="sb-label">Developer tools</span></span>
+    </button>
+    <div class="sb-dev" id="sb-dev" role="group" aria-label="Developer tools">
+      <button type="button" class="sb-item sb-dev-item" data-page="dev-jwt" data-tab="devtools" style="--c:var(--c-dev)">
+        <span class="sb-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><%- I.dev_key %></svg></span>
+        <span class="sb-txt"><span class="sb-label">JWT decoder</span><span class="sb-sub">Read a token</span></span>
+      </button>
+      <button type="button" class="sb-item sb-dev-item" data-page="dev-json" data-tab="devtools" style="--c:var(--c-dev)">
+        <span class="sb-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><%- I.dev_braces %></svg></span>
+        <span class="sb-txt"><span class="sb-label">JSON formatter</span><span class="sb-sub">Format, test a path, request body</span></span>
+      </button>
+      <button type="button" class="sb-item sb-dev-item" data-page="dev-xml" data-tab="devtools" style="--c:var(--c-dev)">
+        <span class="sb-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><%- I.dev_tags %></svg></span>
+        <span class="sb-txt"><span class="sb-label">XML formatter</span><span class="sb-sub">Format, test an XPath</span></span>
+      </button>
+      <button type="button" class="sb-item sb-dev-item" data-page="dev-url" data-tab="devtools" style="--c:var(--c-dev)">
+        <span class="sb-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><%- I.dev_pct %></svg></span>
+        <span class="sb-txt"><span class="sb-label">URL encoder</span><span class="sb-sub">Encode, decode, query table</span></span>
+      </button>
+      <button type="button" class="sb-item sb-dev-item" data-page="dev-b64" data-tab="devtools" style="--c:var(--c-dev)">
+        <span class="sb-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><%- I.dev_b64 %></svg></span>
+        <span class="sb-txt"><span class="sb-label">Base64</span><span class="sb-sub">Encode and decode</span></span>
+      </button>
+    </div>
+
+<% } %>
     <!-- Help sits at the bottom of the menu, apart from the tools -->
     <div class="sb-group-line sb-help-line" aria-hidden="true"></div>
     <button type="button" class="sb-item sb-item-help" data-page="help" data-tab="help" style="--c:var(--c-help)">
