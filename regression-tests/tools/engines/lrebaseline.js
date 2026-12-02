@@ -67,7 +67,7 @@ const result = { lib: LIB.split(path.sep).slice(-1)[0], libSha256: libHash, iter
     proofsSent: proofs.length,
     proofsBad: proofs.filter((r) => r.dpop.error || !r.dpop.sig || !r.dpop.htm || !r.dpop.htu || !r.dpop.athOk).length,
     distinctJti: new Set(jtis).size,
-    distinctKeys: new Set(proofs.map((r) => r.dpop.jkt)).size,   // 2 with two iterations = a new key every iteration
+    distinctKeys: new Set(proofs.map((r) => r.dpop.jkt)).size,   // 1 = one key for the whole Vuser; as many as iterations = a new key every iteration
     withAth: proofs.filter((r) => r.dpop.ath).length,
   };
 }
