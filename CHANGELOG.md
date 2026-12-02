@@ -23,6 +23,10 @@ All notable changes, newest first. "Not released yet" lists changes in the curre
 
 ### Script generation
 
+#### PKCE: the code verifier has 43 characters (BUG-192)
+
+- The verifier was 32 characters, below the 43 to 128 that RFC 7636 asks for, in the VuGen library (`generatePkce()` in `lre-utils.js`) and in the DevWeb script Script Studio writes (`new Uint8Array(32)`). Both now make 43 characters from the unreserved set (`A-Z a-z 0-9 - . _ ~`); the challenge is still the base64url SHA-256 of the verifier. A server that checks the length no longer rejects the flow. Tests: the characterization test (43 characters, alphabet, challenge, 30 runs), a Script Studio test that runs the generated DevWeb block, and the real-engine check `lrehelpers.js` (the verifier sent has 43 characters and its challenge matches). Both mistakes put back (32) are caught.
+
 #### lre_ helpers: clean-up and documentation (step C5)
 
 - The converter's object-literal builder for JWT claims (`_buildJwtMapClaimsLiteral`) is removed: the helpers replaced it and nothing calls it. The old `generateDpopProof` call (after `lre_ensure(1)`) and the JavaScript `aud` step stay, for the two cases a helper cannot take (an argument with a backslash).

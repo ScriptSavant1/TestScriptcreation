@@ -626,7 +626,14 @@ describe('PKCE', () => {
     expect(set.size).toBe(50);
   });
 
-  test('KNOWN LIMITATION: the verifier has 32 characters; RFC 7636 asks for 43 to 128 (the code comment says 43)', () => {
-    expect(newEngine().ctx.generatePkce().length).toBe(32);
+  test('BUG-192: the verifier has 43 characters, the shortest RFC 7636 allows (43 to 128), all unreserved characters', () => {
+    const e = newEngine();
+    for (let i = 0; i < 30; i++) {
+      const v = e.ctx.generatePkce();
+      expect(v.length).toBe(43);
+      expect(v).toMatch(/^[A-Za-z0-9-._~]{43}$/);
+      expect(e.params.store.pkce_challenge).toBe(sha256b64u(v));
+      expect(e.params.store.pkce_challenge.length).toBe(43);   // the challenge: base64url of 32 bytes
+    }
   });
 });

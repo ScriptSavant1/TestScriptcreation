@@ -170,6 +170,22 @@ describe('Studio scripts — PKCE, bodies, DevWeb sign-in', () => {
     expect(gh).toContain('static int lre_pkce(void)');
   });
 
+  test('BUG-192, DevWeb: the PKCE block makes a 43-character verifier (RFC 7636: 43 to 128) and its SHA-256 challenge — the block is run', async () => {
+    const r = loadStudio();
+    r.S.hasPkce = true;
+    const { mj } = generate(r, [ent('https://login.example.com/authorize?code_challenge=x')]);
+    const a = mj.indexOf('// PKCE — generate fresh code_verifier + code_challenge for this iteration');
+    const b = mj.indexOf('\n    }\n', a) + '\n    }\n'.length;
+    expect(a).toBeGreaterThan(-1);
+    const block = mj.slice(a, b);
+    expect(block).toContain('new Uint8Array(43)');
+    const load = { global: {} };
+    // eslint-disable-next-line no-new-func
+    await new Function('load', 'crypto', 'btoa', 'TextEncoder', 'return (async () => {' + block + '})();')(load, require('crypto').webcrypto, btoa, TextEncoder);
+    expect(load.global.pkce_verifier).toMatch(/^[A-Za-z0-9\-._~]{43}$/);
+    expect(load.global.pkce_challenge).toBe(require('crypto').createHash('sha256').update(load.global.pkce_verifier).digest('base64url'));
+  });
+
   test('long bodies are split between escape sequences only (BUG-091)', () => {
     const r = loadStudio();
     const esc = 'x'.repeat(198) + '\\\\\\"' + 'y'.repeat(50) + '\\xC3\\xA9';     // "\\" and "\"" straddling the 200 mark

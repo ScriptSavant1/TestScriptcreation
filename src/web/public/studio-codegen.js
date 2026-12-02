@@ -1681,7 +1681,7 @@ function genMainJS(entries, correlations) {
     o += "    // PKCE — generate fresh code_verifier + code_challenge for this iteration\n";
     o += "    {\n";
     o += "        const _pkceChars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~';\n";
-    o += "        const _vBytes = crypto.getRandomValues(new Uint8Array(32));\n";
+    o += "        const _vBytes = crypto.getRandomValues(new Uint8Array(43));\n";
     o += "        load.global.pkce_verifier = Array.from(_vBytes).map(b => _pkceChars[b % _pkceChars.length]).join('');\n";
     o += "        const _hBuf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(load.global.pkce_verifier));\n";
     o += "        load.global.pkce_challenge = btoa(String.fromCharCode(...new Uint8Array(_hBuf)))\n";

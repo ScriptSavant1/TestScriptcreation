@@ -2009,7 +2009,8 @@ function generatePkce() {
   var chars =
     "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~";
   var vBytes = [];
-  for (var i = 0; i < 32; i++) vBytes.push(Math.floor(Math.random() * 256));
+  /* RFC 7636: a code_verifier has 43 to 128 characters; 43 of the 66 unreserved characters is the shortest, with 256 bits or more of choice */
+  for (var i = 0; i < 43; i++) vBytes.push(Math.floor(Math.random() * 256));
   var verifier = vBytes
     .map(function (b) {
       return chars[b % chars.length];

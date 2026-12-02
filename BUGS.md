@@ -7,7 +7,6 @@ Every bug found in PerfX Studio, newest first. Open bugs are at the top; fixed b
 | Bug | Severity | Description |
 |-----|----------|-------------|
 | BUG-191 | Low | **Home: at 1366 px the label "LRE scenario (Vusers, pacing)" runs past its box** in the welcome picture (light and dark). Found by eye on 2026-12-01; it was there before the Developer tools. Not fixed. |
-| BUG-192 | Medium | **PKCE: `generatePkce()` in `lre-utils.js` makes a code verifier of 32 characters; RFC 7636 asks for 43 to 128 (its own comment says 43).** A server that checks the length rejects the VuGen PKCE flow. Found while writing the characterization tests for the library (2026-12-02), pinned by a test marked KNOWN LIMITATION. Not fixed: changing it changes what every PKCE script sends, so it waits for the library change that is planned. |
 | BUG-193 | Low | **JWT claims: a character outside the Basic Multilingual Plane (an emoji) is written as invalid UTF-8** by `_strToBytes` in `lre-utils.js` (each half of the pair becomes three bytes). The signature is correct but the claim text is damaged. Letters, quotes and other BMP characters are fine. Pinned by a test marked KNOWN LIMITATION. Not fixed. |
 
 ## Known limitations
@@ -26,6 +25,7 @@ Behaviour that is deliberate or deferred, recorded so it is not reported again a
 
 | ID | Severity | Description |
 |----|----------|-------------|
+| BUG-192 | Medium | **PKCE: the code verifier had 32 characters; RFC 7636 asks for 43 to 128.** `generatePkce()` in `lre-utils.js` (VuGen) made 32 characters from 32 random bytes, and Script Studio's DevWeb script did the same with `new Uint8Array(32)`; a server that checks the length rejected the PKCE flow. Found while writing the characterization tests for the library (2026-12-02). Fix: 43 characters (the shortest allowed, from the 66 unreserved characters) in both; the challenge (SHA-256 of the verifier, base64url) is unchanged in kind. Verified: tests for both (the DevWeb block is run), and on the real VuGen engine the verifier sent has 43 characters and its challenge matches. |
 | BUG-190 | Low | **A JSON path with a quote or backslash broke the script** (a JSON key can hold one): the path was written unescaped in `web_reg_save_param_json` (both emitter copies) and in Script Studio's `JsonPathExtractor`. Fix: the path is escaped. Test: tests/unit/jsonPathQuoting.test.js. |
 | BUG-188 | Low | **Results Analyser: a tab clicked while a run is still being read threw** ("Cannot read properties of null" in app.js). Cause: `renderTab` drew the tab before the run had arrived. Fix: `renderTab` waits while there is no run; `renderAll` draws the chosen tab when the run arrives. Proof: tabs clicked all through the reading of the demo run — no error, the Transactions table shows its rows. |
 | BUG-189 | Low | **Postman / JMeter: a message (for example "Every request is in the script again. Undo") stayed on screen over another tool** for up to 6 seconds after you opened that tool. Fix: the message closes as soon as the converter page is no longer shown (`toast` in converter-app.js). |

@@ -151,7 +151,7 @@ const result = { lib: path.basename(LIB), libSha256: crypto.createHash('sha256')
     && claims.every((p) => p.iss === 'my-client' && p.aud === 'https://auth.example.com/as/token.oauth2' && p['custom-intent-id'] === 'consent "1"' && p.exp - p.iat === 600 && p._typ === undefined)
     && seg(each[0].split('.')[0]).typ === 'JWS', claims[0]);
   const auth = r.wire.filter((q) => /\/authorize\?/.test(q.url));
-  check('PKCE: the challenge is the SHA-256 of the verifier', auth.length === n && auth.every((q) => { const u = new URL(q.url); return u.searchParams.get('code_challenge') === crypto.createHash('sha256').update(u.searchParams.get('code_verifier')).digest('base64url'); }), { sent: auth.length });
+  check('PKCE: the verifier has 43 characters (RFC 7636: 43 to 128) and the challenge is its SHA-256', auth.length === n && auth.every((q) => { const u = new URL(q.url); const v = u.searchParams.get('code_verifier'); return v.length === 43 && /^[A-Za-z0-9-._~]+$/.test(v) && u.searchParams.get('code_challenge') === crypto.createHash('sha256').update(v).digest('base64url'); }), { sent: auth.length });
   result.main = { iterations: r.summary.iterationsDone, requests: r.summary.requests, rcs: r.rcs[0] };
 }
 
