@@ -2784,35 +2784,9 @@ function _generateDpopKeyPair() {
 }
 
 /* =========================================================
-   _saveDpopKey  -  keep the key this Vuser just made in the LoadRunner parameter dpop_jwk.
-   VuGen empties its JavaScript engine every iteration but keeps parameters, and the generated scripts call
-   initDpopKey(LR.getParam('dpop_jwk')) at the top of every iteration, so the next iteration loads this key instead of
-   making another: one key per Vuser, as a client behaves, and one key creation less per iteration.
-   The parameter dpop_key_per_iteration = 1 turns this off (a new key every iteration).
-   ========================================================= */
-function _saveDpopKey() {
-  try {
-    if (String(LR.getParam("dpop_key_per_iteration")) === "1") return;
-    LR.setParam(
-      "dpop_jwk",
-      JSON.stringify({
-        kty: "EC",
-        crv: "P-256",
-        x: _dpopPubJwk.x,
-        y: _dpopPubJwk.y,
-        d: _b64uEncode(_dpopPriv)
-      })
-    );
-  } catch (ignored) {
-    /* the key just stays in this iteration, as before */
-  }
-}
-
-/* =========================================================
    initDpopKey  —  call at start of every web_js_run Code=
-   jwkParam: a JWK string with the private part d (optional)
-   If omitted, empty or not usable, a fresh key is generated and kept in the parameter dpop_jwk (see _saveDpopKey).
-   A key that is supplied is used as it is and never replaced.
+   jwkParam: base64url-encoded JWK string (optional)
+   If omitted or empty, a fresh ephemeral key is generated.
    ========================================================= */
 function initDpopKey(jwkParam) {
   try {
@@ -2825,11 +2799,9 @@ function initDpopKey(jwkParam) {
       }
     }
     _generateDpopKeyPair();
-    _saveDpopKey();
     return "ok:generated";
   } catch (e) {
     _generateDpopKeyPair();
-    _saveDpopKey();
     return "ok:fallback:" + e.message;
   }
 }

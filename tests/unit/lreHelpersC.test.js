@@ -335,19 +335,32 @@ const unhex = (h) => (h === '-' ? '' : Buffer.from(h, 'hex').toString('utf8'));
       expect(seg((await vu.get('_a')).split('.')[0]).jwk).toEqual(seg((await vu.get('_b')).split('.')[0]).jwk);
     });
 
-    test('one key for the whole Vuser: a new iteration (engine emptied) loads the library again and the same key', async () => {
+    test('as the generated scripts always did: one key in an iteration (initDpopKey once, a proof for every request); a new iteration starts again and makes a new key', async () => {
       await fresh();
       await vu.cmd('DPOP', '_a', 'https://a.example/1', 'GET', '');
       const jwk1 = seg((await vu.get('_a')).split('.')[0]).jwk;
-      expect(JSON.parse(await vu.get('dpop_jwk')).d).toBeDefined();
-      for (let i = 0; i < 3; i++) {
+      for (let i = 0; i < 2; i++) {
         vu.newIteration();
         const r = await vu.cmd('DPOP', '_a', 'https://a.example/1', 'GET', '');
         expect(r.ret).toBe(0);
-        expect(r.calls.filter((c) => c.src).length).toBe(1);
-        expect(seg((await vu.get('_a')).split('.')[0]).jwk).toEqual(jwk1);
+        expect(r.calls.filter((c) => c.src).length).toBe(1);                     // the library is loaded again, the key started again
+        expect(seg((await vu.get('_a')).split('.')[0]).jwk).not.toEqual(jwk1);   // a new key, as before
         expect(verifyEs(await vu.get('_a'))).toBe(true);
       }
+    });
+
+    test('a key the script supplies in dpop_jwk is used in every iteration, as before', async () => {
+      await fresh();
+      const kp = crypto.generateKeyPairSync('ec', { namedCurve: 'P-256' });
+      await vu.set('dpop_jwk', JSON.stringify(kp.privateKey.export({ format: 'jwk' })));
+      const xs = new Set();
+      for (let i = 0; i < 3; i++) {
+        vu.newIteration();
+        expect((await vu.cmd('DPOP', '_a', 'https://a.example/1', 'GET', '')).ret).toBe(0);
+        xs.add(seg((await vu.get('_a')).split('.')[0]).jwk.x);
+      }
+      expect(xs.size).toBe(1);
+      expect([...xs][0]).toBe(kp.publicKey.export({ format: 'jwk' }).x);
     });
 
     test('two Vusers have two keys', async () => {
