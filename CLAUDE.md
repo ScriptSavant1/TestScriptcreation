@@ -29,7 +29,7 @@ Converts HAR recordings, Bruno/Postman collections, and JMX files into:
 | File | Size | Purpose |
 |------|------|---------|
 | `src/web/public/VuGen-Script-Studio.html` | HTML | All HTML/modals for Studio |
-| `src/web/public/shared/vugen-codegen.js` | JS | Shared VuGen codegen (UMD, works browser+Node) — loaded first |
+| `src/web/public/shared/vugen-codegen.js` | JS | Shared VuGen codegen (UMD, works browser+Node) — loaded first. Also the `lre_` C helpers for JWT / DPoP / PKCE (`LRE_HELPERS_C`, `lreDpopCall`, `lreJwtCall`, `lreClaimsCalls`, `lrePkceCall`; not yet used by a generator — design `Docs/redesign/lre-helpers-design.md`, proof `tests/unit/lreHelpersC.test.js`) |
 | `src/web/public/shared/request-filter.js` | JS | One rule set for which recorded requests go into the script (UMD `RequestFilter`): `TYPES` (8 type buttons), `typeKey`, `leftOut` (reason: report, websocket, nonhttp, prefetch, domain, options, ads, type), `prefetchDuplicates`. Used by the HAR reading engine (`recorder-core.js`), Studio `applyFilters` and the HAR Explorer (page + worker) — BUG-142; `tests/unit/requestFilter.test.js` |
 | `src/web/public/shared/page-resources.js` | JS | Groups static resources under their page step (VuGen EXTRARES / DevWeb resources[]) (UMD) |
 | `src/web/public/VuGen-Script-Studio-constants.js` | JS | Shared constants |

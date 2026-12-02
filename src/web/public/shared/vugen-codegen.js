@@ -228,6 +228,358 @@
     return s.replace(/(\/\/?)([A-Za-z_][\w.-]*)/g, function (m, sl, name) { return sl + "*[local-name()='" + name + "']"; });
   }
 
+  // ── lre_ helpers: JWT, DPoP and PKCE through lre-utils.js ──────────────────────────────────────────────
+  //
+  // The C text goes into globals.h of a script that uses one of them (the converter and Script Studio both write it
+  // from here); the call writers below give the lines a generator puts in Action. Every JavaScript name the helpers
+  // use already exists in lre-utils.js, so old and new scripts work with the same library. Design:
+  // Docs/redesign/lre-helpers-design.md; proof: tests/unit/lreHelpersC.test.js (the C text is compiled, run against
+  // the real library and compared with what the generators wrote before).
+  var LRE_HELPERS_C = String.raw`/* ==================================================================
+   lre_ helpers: JWT (PS256), DPoP and PKCE through lre-utils.js
+
+   They only say what to sign and with what values; they load lre-utils.js
+   when it is not in this iteration's JavaScript engine (VuGen empties the
+   engine every iteration, parameters stay) and start the DPoP key when a
+   proof is made. Every function returns 0 when it worked and -1 when it did
+   not, after one lr_error_message that never holds a key, token or proof.
+   An argument written {name} is a parameter: its value is used. A key is
+   passed by the NAME of its parameter, "{private_key}" or "private_key".
+   The primary JWT is renewed by the same rule as before: lre-utils.js keeps
+   it in the parameter given as out_param and the time it runs out in
+   _jwt_expires_at (9 minutes). To sign on every call (a test of JWT speed),
+   save "0" in _jwt_expires_at before the call, or use lre_jwt_claims_every_call.
+   ================================================================== */
+static char lre_claims[8192];
+static int lre_claims_len = 0;
+static int lre_claims_bad = 0;
+static int lre_claims_count = 0;
+
+/* "0" nothing loaded, "1" lre-utils.js loaded, "2" loaded and the DPoP key started */
+static char lre_state(void)
+{
+    lr_save_string("0", "_lre_state");
+    web_js_run(
+        "Code=(typeof createJWT === 'function') ? ((typeof _dpopPriv !== 'undefined' && _dpopPriv) ? '2' : '1') : '0';",
+        "ResultParam=_lre_state",
+        LAST);
+    return lr_eval_string("{_lre_state}")[0];
+}
+
+static int lre_ensure(int need_key)
+{
+    char st;
+    st = lre_state();
+    if (st == '0') {
+        lr_save_string("0", "_lre_state");
+        web_js_run(
+            "Code='1';",
+            "ResultParam=_lre_state",
+            SOURCES,
+            "File=lre-utils.js", ENDITEM,
+            LAST);
+        if (lr_eval_string("{_lre_state}")[0] != '1') {
+            lr_error_message("lre: lre-utils.js could not be loaded (is it in the script's extra files, renamed from lre-utils.dat?)");
+            return -1;
+        }
+        st = '1';
+    }
+    if (need_key && st != '2') {
+        lr_save_string("0", "_lre_state");
+        web_js_run(
+            "Code=initDpopKey(LR.getParam('dpop_jwk')); '2';",
+            "ResultParam=_lre_state",
+            LAST);
+        if (lr_eval_string("{_lre_state}")[0] != '2') {
+            lr_error_message("lre: the DPoP key could not be started");
+            return -1;
+        }
+    }
+    return 0;
+}
+
+/* keep the value of a {param} text in the parameter name */
+static void lre_arg(const char *name, const char *value)
+{
+    lr_save_string(lr_eval_string((char *)value), name);
+}
+
+/* "{private_key}" and "private_key" both name the parameter private_key */
+static void lre_ref(const char *name, const char *ref)
+{
+    char buf[128];
+    int n;
+    n = (int)strlen(ref);
+    if (n > 2 && ref[0] == '{' && ref[n - 1] == '}' && n < (int)sizeof(buf)) {
+        memcpy(buf, ref + 1, n - 2);
+        buf[n - 2] = 0;
+        lr_save_string(buf, name);
+    } else {
+        lr_save_string(ref, name);
+    }
+}
+
+/* a signed token (or proof) always starts with the encoded header {"... = eyJ */
+static int lre_take(const char *what, const char *out_param)
+{
+    char *v;
+    v = lr_eval_string("{_lre_out}");
+    if (strncmp(v, "eyJ", 3) != 0) {
+        lr_error_message("lre: %s could not be made for %s (see the log above for the JavaScript error)", what, out_param);
+        return -1;
+    }
+    lr_save_string(v, out_param);
+    return 0;
+}
+
+/* ---- DPoP ---- */
+static int lre_dpop(const char *out_param, const char *url, const char *method, const char *access_token)
+{
+    if (lre_ensure(1) != 0) return -1;
+    lre_arg("_lre_a1", url);
+    lre_arg("_lre_a2", method);
+    lre_arg("_lre_a3", access_token);
+    lr_save_string("", "_lre_out");
+    web_js_run(
+        "Code=generateDpopProof(LR.getParam('_lre_a1').split('?')[0].split('#')[0], LR.getParam('_lre_a2'), LR.getParam('_lre_a3'));",
+        "ResultParam=_lre_out",
+        LAST);
+    return lre_take("a DPoP proof", out_param);
+}
+
+/* ---- JWT with the standard claims (iss = sub = client_id, aud, scope) ---- */
+static int lre_jwt(const char *out_param, const char *client_id, const char *aud, const char *scope, const char *kid, const char *key_param)
+{
+    if (lre_ensure(0) != 0) return -1;
+    lre_arg("_lre_a1", client_id);
+    lre_arg("_lre_a2", aud);
+    lre_arg("_lre_a3", scope);
+    lre_arg("_lre_a4", kid);
+    lre_ref("_lre_key", key_param);
+    lr_save_string(out_param, "_lre_outname");
+    lr_save_string("", "_lre_out");
+    web_js_run(
+        "Code=refreshJWT(LR.getParam('_lre_a1'), LR.getParam('_lre_a2'), LR.getParam('_lre_a3'), LR.getParam('_lre_a4'), LR.getParam(LR.getParam('_lre_key')), LR.getParam('_lre_outname'));",
+        "ResultParam=_lre_out",
+        LAST);
+    return lre_take("a JWT", out_param);
+}
+
+/* ---- JWT with any claims: lre_claim_* first, then one of the two lre_jwt_claims* ---- */
+static void lre_claims_reset(void)
+{
+    lre_claims[0] = '{';
+    lre_claims[1] = 0;
+    lre_claims_len = 1;
+    lre_claims_bad = 0;
+    lre_claims_count = 0;
+}
+
+static void lre_put(const char *s)
+{
+    int n;
+    n = (int)strlen(s);
+    if (lre_claims_len == 0) lre_claims_reset();
+    if (lre_claims_len + n + 2 >= (int)sizeof(lre_claims)) {
+        lre_claims_bad = 1;
+        return;
+    }
+    memcpy(lre_claims + lre_claims_len, s, n + 1);
+    lre_claims_len += n;
+}
+
+/* the text s as a JSON string */
+static void lre_put_str(const char *s)
+{
+    char tmp[8];
+    unsigned char c;
+    lre_put("\"");
+    for (; *s; s++) {
+        c = (unsigned char)*s;
+        if (c == '"') lre_put("\\\"");
+        else if (c == '\\') lre_put("\\\\");
+        else if (c == '\n') lre_put("\\n");
+        else if (c == '\r') lre_put("\\r");
+        else if (c == '\t') lre_put("\\t");
+        else if (c == 8) lre_put("\\b");
+        else if (c == 12) lre_put("\\f");
+        else if (c < 32) {
+            sprintf(tmp, "\\u%04x", (int)c);
+            lre_put(tmp);
+        } else {
+            tmp[0] = (char)c;
+            tmp[1] = 0;
+            lre_put(tmp);
+        }
+    }
+    lre_put("\"");
+}
+
+static void lre_claim_name(const char *name)
+{
+    if (lre_claims_len == 0) lre_claims_reset();
+    if (lre_claims_count > 0) lre_put(",");
+    lre_put_str(name);
+    lre_put(":");
+    lre_claims_count++;
+}
+
+/* a claim with a text value; the text may hold {params} */
+static void lre_claim_text(const char *name, const char *text)
+{
+    lre_claim_name(name);
+    lre_put_str(lr_eval_string((char *)text));
+}
+
+/* a claim with the value of a parameter */
+static void lre_claim_param(const char *name, const char *param)
+{
+    char ref[128];
+    if (strlen(param) + 3 > sizeof(ref)) {
+        lre_claims_bad = 1;
+        return;
+    }
+    sprintf(ref, "{%s}", param);
+    lre_claim_name(name);
+    lre_put_str(lr_eval_string(ref));
+}
+
+/* a claim with a number (for example _expOffset) */
+static void lre_claim_number(const char *name, long value)
+{
+    char tmp[32];
+    lre_claim_name(name);
+    sprintf(tmp, "%ld", value);
+    lre_put(tmp);
+}
+
+/* the claims as one JSON text, and the builder cleared; NULL when something did not fit */
+static char *lre_claims_take(void)
+{
+    static char json[8192];
+    if (lre_claims_len == 0) lre_claims_reset();
+    if (lre_claims_bad) {
+        lre_claims_reset();
+        return NULL;
+    }
+    lre_put("}");
+    if (lre_claims_bad) {
+        lre_claims_reset();
+        return NULL;
+    }
+    memcpy(json, lre_claims, lre_claims_len + 1);
+    lre_claims_reset();
+    return json;
+}
+
+/* signs the claims; a JWT already made is reused until _jwt_expires_at, as lre_jwt does */
+static int lre_jwt_claims(const char *out_param, const char *kid, const char *key_param)
+{
+    char *json;
+    json = lre_claims_take();
+    if (json == NULL) {
+        lr_error_message("lre: the claims for %s do not fit (more than %d characters)", out_param, (int)sizeof(lre_claims) - 3);
+        return -1;
+    }
+    if (lre_ensure(0) != 0) return -1;
+    lr_save_string(json, "_lre_claims");
+    lre_arg("_lre_a4", kid);
+    lre_ref("_lre_key", key_param);
+    lr_save_string(out_param, "_lre_outname");
+    lr_save_string("", "_lre_out");
+    web_js_run(
+        "Code=refreshJWTFromMap(LR.getParam('_lre_claims'), LR.getParam('_lre_a4'), LR.getParam(LR.getParam('_lre_key')), LR.getParam('_lre_outname'));",
+        "ResultParam=_lre_out",
+        LAST);
+    return lre_take("a JWT", out_param);
+}
+
+/* signs the claims on every call (a JWT for each request) */
+static int lre_jwt_claims_every_call(const char *out_param, const char *kid, const char *key_param)
+{
+    char *json;
+    json = lre_claims_take();
+    if (json == NULL) {
+        lr_error_message("lre: the claims for %s do not fit (more than %d characters)", out_param, (int)sizeof(lre_claims) - 3);
+        return -1;
+    }
+    if (lre_ensure(0) != 0) return -1;
+    lr_save_string(json, "_lre_claims");
+    lre_arg("_lre_a4", kid);
+    lre_ref("_lre_key", key_param);
+    lr_save_string("", "_lre_out");
+    web_js_run(
+        "Code=createJWTFromMap(LR.getParam('_lre_claims'), LR.getParam('_lre_a4'), LR.getParam(LR.getParam('_lre_key')));",
+        "ResultParam=_lre_out",
+        LAST);
+    return lre_take("a JWT", out_param);
+}
+
+/* ---- PKCE: makes pkce_verifier and pkce_challenge ---- */
+static int lre_pkce(void)
+{
+    char *v;
+    if (lre_ensure(0) != 0) return -1;
+    lr_save_string("", "_lre_out");
+    web_js_run(
+        "Code=generatePkce();",
+        "ResultParam=_lre_out",
+        LAST);
+    v = lr_eval_string("{_lre_out}");
+    if (v[0] == 0 || v[0] == '{') {
+        lr_error_message("lre: the PKCE values could not be made");
+        return -1;
+    }
+    return 0;
+}
+`;
+
+  // A C string literal for a helper argument. lr_eval_string removes a backslash from a text, so a text with one
+  // cannot be passed as it is: the writers return null for it and the generator keeps the old way for that script.
+  function lreArg(s) {
+    s = String(s);
+    return s.indexOf('\\') === -1 ? '"' + esc(s) + '"' : null;
+  }
+  function lreLine(indent, name, args) {
+    for (var i = 0; i < args.length; i++) if (args[i] === null) return null;
+    return (indent === undefined ? '    ' : indent) + name + '(' + args.join(', ') + ');\n';
+  }
+
+  /** lre_dpop("out", "url with {params}", "METHOD", "token or {param} or empty"); */
+  function lreDpopCall(out, url, method, token, indent) {
+    return lreLine(indent, 'lre_dpop', [lreArg(out), lreArg(url), lreArg(method), lreArg(token || '')]);
+  }
+
+  /** lre_jwt("out", client_id, aud, scope, kid, key): the standard claims; each argument may be {param} */
+  function lreJwtCall(out, clientId, aud, scope, kid, key, indent) {
+    return lreLine(indent, 'lre_jwt', [lreArg(out), lreArg(clientId), lreArg(aud), lreArg(scope), lreArg(kid), lreArg(key)]);
+  }
+
+  /**
+   * The lines for a JWT with any claims: one lre_claim_* line for each claim, then lre_jwt_claims (renewed by the
+   * 9-minute rule) or, with everyCall, lre_jwt_claims_every_call. claims = [{name, text} | {name, param} | {name, number}].
+   */
+  function lreClaimsCalls(claims, out, kid, key, everyCall, indent) {
+    var ind = indent === undefined ? '    ' : indent, s = '', i, c, line;
+    for (i = 0; i < claims.length; i++) {
+      c = claims[i];
+      if (c.param !== undefined) line = lreLine(ind, 'lre_claim_param', [lreArg(c.name), lreArg(c.param)]);
+      else if (c.number !== undefined) {
+        if (typeof c.number !== 'number' || !isFinite(c.number) || Math.floor(c.number) !== c.number) return null;
+        line = lreLine(ind, 'lre_claim_number', [lreArg(c.name), String(c.number)]);
+      } else line = lreLine(ind, 'lre_claim_text', [lreArg(c.name), lreArg(c.text)]);
+      if (line === null) return null;
+      s += line;
+    }
+    line = lreLine(ind, everyCall ? 'lre_jwt_claims_every_call' : 'lre_jwt_claims', [lreArg(out), lreArg(kid), lreArg(key)]);
+    return line === null ? null : s + line;
+  }
+
+  /** lre_pkce(); */
+  function lrePkceCall(indent) {
+    return (indent === undefined ? '    ' : indent) + 'lre_pkce();\n';
+  }
+
   // ── Exports ─────────────────────────────────────────────────────────────────
   exports.emitBoundary      = emitBoundary;
   exports.emitJson          = emitJson;
@@ -238,6 +590,11 @@
   exports.vugenSearchFilter = vugenSearchFilter;
   exports.vugenRegexpScope  = vugenRegexpScope;
   exports.escapeCString     = esc; // exposed so callers don't need core/utils too
+  exports.LRE_HELPERS_C     = LRE_HELPERS_C;
+  exports.lreDpopCall       = lreDpopCall;
+  exports.lreJwtCall        = lreJwtCall;
+  exports.lreClaimsCalls    = lreClaimsCalls;
+  exports.lrePkceCall       = lrePkceCall;
 
 })(
   // UMD: works in Node.js (module.exports) and browser (window.VugenCodegen)
