@@ -40,7 +40,7 @@ function extractCodeString(vuserInitOutput) {
   return m[1];
 }
 
-describe('studio-codegen.js genVuserInit() — DPoP init Code= string', () => {
+describe('studio-codegen.js — every Code= string written for DPoP is valid JavaScript', () => {
   function loadStudioCodegen() {
     const code = fs.readFileSync(
       path.resolve(__dirname, '../../src/web/public/studio-codegen.js'),
@@ -48,21 +48,25 @@ describe('studio-codegen.js genVuserInit() — DPoP init Code= string', () => {
     );
     const S = { entries1: [], bgDecisions: new Map(), hasDpop: true, dpopKeyVar: null };
     // eslint-disable-next-line no-new-func
-    const factory = new Function('S', 'VuGenCodeGen', 'VUGEN_TEMPLATES',
-      code + '\nreturn { genVuserInit };'
+    const factory = new Function('S', 'VuGenCodeGen', 'VugenCodegen', 'VUGEN_TEMPLATES',
+      code + '\nreturn { genVuserInit, genGlobalsH };'
     );
-    return { fns: factory(S, {}, {}), S };
+    return { fns: factory(S, {}, require('../../src/web/public/shared/vugen-codegen.js'), {}), S };
   }
 
-  test('DPoP init Code= string is valid JavaScript (no stray colon)', () => {
+  test('vuser_init has no DPoP Code= string any more: the helpers in globals.h load the library and start the key', () => {
     const { fns } = loadStudioCodegen();
     const output = fns.genVuserInit();
-    expect(output).toContain(
-      "Code=initDpopKey(LR.getParam('dpop_jwk')); 'DPoP engine initialized successfully';"
-    );
-    expect(output).not.toContain("successfully':");
+    expect(output).not.toMatch(/Code=|SOURCES|initDpopKey/);
+  });
 
-    const codeStr = extractCodeString(output);
-    expect(() => new Function(codeStr)).not.toThrow();
+  test('the init Code= string in globals.h is valid JavaScript (no stray colon), and so is every other one', () => {
+    const { fns } = loadStudioCodegen();
+    const gh = fns.genGlobalsH();
+    expect(gh).toContain("Code=initDpopKey(LR.getParam('dpop_jwk')); '2';");
+    expect(gh).not.toMatch(/'2':|'1':/);
+    const codes = [...gh.matchAll(/"Code=([^"]*)"/g)].map((m) => m[1]);
+    expect(codes.length).toBeGreaterThanOrEqual(8);
+    for (const c of codes) expect(() => new Function(c)).not.toThrow();
   });
 });

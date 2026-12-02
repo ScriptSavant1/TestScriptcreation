@@ -251,9 +251,9 @@ DevWeb 26.3 (DevWeb.exe run directly) refuses an rts.yml without `network.ipVers
   `OverrideNTLMCreds=1` (with `UseNativeNTLM=1` the engine signs in as its Windows account — BUG-131); `WebRecorderVersion`
   must be in `default.cfg` (without it VuGen answers NTLM with Basic — BUG-132). The user for VuGen NTLM is `DOMAIN\user`.
   Only servers the finished script writes are declared (`HostParams.usedKeys`; Studio reads `S._stActionC`).
-- Action: a pointer comment, `lre-utils.js` reloaded at the top when DPoP/PKCE/JWT is used (VuGen empties its JS
-  engine every new-user iteration — BUG-092), one DPoP proof right before each request (htu = URL as sent, via
-  `LR.getParam`; `ath` only when the request presents a token), think time between steps but not after the last,
+- Action: a pointer comment; in Script Studio the `lre_dpop` / `lre_pkce` helpers (globals.h, written from `shared/vugen-codegen.js`) load `lre-utils.js` again when the iteration's engine lacks it (VuGen empties its JS
+  engine every new-user iteration — BUG-092) and start the DPoP key, so Action has no loading block (the converter still writes the blocks until step C4); one DPoP proof right before each request (htu = URL as sent;
+  `ath` only when the request presents a token), think time between steps but not after the last,
   `Mode=HTTP` except page loads, 4-space indentation. DevWeb: `const App_Server = load.config.user.args["App_Server"] || 'host';`
   (user argument wins — checked with DevWeb, module level is fine), lower-case header names, `load.thinkTime`.
 - Left out in Studio (and the HAR Explorer): browser prefetch of a page later opened (`recPrefetchDuplicates`), analytics / ads by

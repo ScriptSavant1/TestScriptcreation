@@ -29,7 +29,7 @@ function loadStudio() {
   // eslint-disable-next-line no-new-func
   const factory = new Function('PageResources', 'HostParams', 'VugenCodegen', 'VUGEN_TEMPLATES',
     read('VuGen-Script-Studio-constants.js') + '\n' + read('VuGen-Script-Studio-correlation.js') + '\n' + read('studio-codegen.js') +
-    '\nreturn { S, genActionC, genVuserInit, genMainJS, genDefaultCfg, _cChunks, _cUrlToJs, escBodyBinary: typeof escBodyBinary === "function" ? escBodyBinary : null };');
+    '\nreturn { S, genActionC, genVuserInit, genGlobalsH, genMainJS, genDefaultCfg, _cChunks, _cUrlToJs, escBodyBinary: typeof escBodyBinary === "function" ? escBodyBinary : null };');
   return factory(PageResources, HostParams, VugenCodegen, {});
 }
 
@@ -53,7 +53,8 @@ function generate(r, entries, correlations = []) {
   const ac = r.genActionC(entries, correlations);
   const vi = r.genVuserInit();
   const mj = r.genMainJS(entries, correlations);
-  return { ac, vi, mj };
+  const gh = r.genGlobalsH();
+  return { ac, vi, mj, gh };
 }
 
 describe('Studio scripts — vuser_init layout', () => {
@@ -95,13 +96,14 @@ describe('Studio scripts — DPoP proofs (checked against a DPoP verifier with V
     r.S.hasDpop = true; r.S.dpopTokenVar = 'AccessToken';
     const { ac } = generate(r, dpopRecording());
     expect(ac).not.toMatch(/_dpop_proof_\d|generateDpopProofs/);       // no batch parameters left
-    expect((ac.match(/"Code=generateDpopProof\(/g) || []).length).toBe(2);
+    expect((ac.match(/lre_dpop\(/g) || []).length).toBe(2);              // one helper call for each proof (lre_dpop is in globals.h)
+    expect(ac).not.toMatch(/web_js_run|generateDpopProof/);              // no JavaScript block left in Action
     // the token request presents no token: no ath
-    expect(ac).toContain("\"Code=generateDpopProof('https://' + LR.getParam('Api_Server') + '/oauth/token', 'POST');\"");
+    expect(ac).toContain('\tlre_dpop("_dpop_proof", "https://{Api_Server}/oauth/token", "POST", "");\n');
     // a recorded (not correlated) token: ath of exactly that token
-    expect(ac).toContain("'/v1/accounts/AC-1/balance', 'GET', 'rec.tok.en');\"");
+    expect(ac).toContain('\tlre_dpop("_dpop_proof", "https://{Api_Server}/v1/accounts/AC-1/balance", "GET", "rec.tok.en");\n');
     // proof right before the header and the request it belongs to
-    expect(ac).toMatch(/generateDpopProof\([^\n]*balance[^\n]*\n\t\t"ResultParam=_dpop_proof",\n\t\tLAST\);\n[\s\S]*?web_add_header\("Dpop", "\{_dpop_proof\}"\);\n[\s\S]*?web_url\("balance"/);
+    expect(ac).toMatch(/lre_dpop\("_dpop_proof", [^\n]*balance[^\n]*\);\n[\s\S]*?web_add_header\("Dpop", "\{_dpop_proof\}"\);\n[\s\S]*?web_url\("balance"/);
   });
 
   test('the proof URL is the URL the script sends: a correlated path part is read from its parameter', () => {
@@ -115,16 +117,37 @@ describe('Studio scripts — DPoP proofs (checked against a DPoP verifier with V
         usages: [{ reqIdx: 1, location: 'url_path_seg', originalValue: 'AC-1' }] },
     ];
     const { ac } = generate(r, rec, corrs);
-    expect(ac).toContain("\"Code=generateDpopProof('https://' + LR.getParam('Api_Server') + '/v1/accounts/' + LR.getParam('AccountId') + '/balance', 'GET', LR.getParam('AccessToken'));\"");
+    expect(ac).toContain('\tlre_dpop("_dpop_proof", "https://{Api_Server}/v1/accounts/{AccountId}/balance", "GET", "{AccessToken}");\n');
   });
 
-  test('"Simulate a new user" empties the JavaScript engine: Action loads lre-utils.js again, before the first proof', () => {
+  test('"Simulate a new user" empties the JavaScript engine: lre_dpop (globals.h) loads lre-utils.js again and starts the key when it is missing; no block does it in Action or vuser_init', () => {
     const r = loadStudio();
     r.S.hasDpop = true; r.S.dpopTokenVar = 'AccessToken';
-    const { ac, vi } = generate(r, dpopRecording());
-    expect(ac).toMatch(/web_js_run\(\n\t\t"Code=initDpopKey\(LR\.getParam\('dpop_jwk'\)\); 'DPoP engine ready';",\n\t\t"ResultParam=dpop_init_result",\n\t\tSOURCES,\n\t\t"File=lre-utils\.js", ENDITEM,/);
-    expect(ac.indexOf("'DPoP engine ready'")).toBeLessThan(ac.indexOf('generateDpopProof'));
-    expect(vi).toContain("initDpopKey(LR.getParam('dpop_jwk')); 'DPoP engine initialized successfully';");   // still checked once at start
+    const { ac, vi, gh } = generate(r, dpopRecording());
+    expect(ac).not.toMatch(/SOURCES|initDpopKey|lre-utils/);
+    expect(vi).not.toMatch(/web_js_run|SOURCES|initDpopKey|DPoP Initialization/);
+    expect(vi).toContain('SETUP REQUIRED');                                  // the file still has to be renamed and added as an extra file
+    expect(gh).toContain('static int lre_dpop(const char *out_param, const char *url, const char *method, const char *access_token)');
+    expect(gh).toMatch(/"Code=initDpopKey\(LR\.getParam\('dpop_jwk'\)\); '2';",\n\s*"ResultParam=_lre_state",/);   // the key: a new one each iteration, or dpop_jwk
+    expect(gh).toMatch(/SOURCES,\n\s*"File=lre-utils\.js", ENDITEM,/);
+    expect(gh.indexOf('#include "lrw_custom_body.h"')).toBeLessThan(gh.indexOf('static int lre_dpop('));
+    expect(gh.trimEnd().endsWith('#endif // _GLOBALS_H')).toBe(true);
+  });
+
+  test('a script without DPoP or PKCE has no helpers in globals.h (REGRESSION: the file is as it was)', () => {
+    const r = loadStudio();
+    const { gh } = generate(r, [ent('https://api.example.com/v1/items')]);
+    expect(gh).not.toMatch(/lre_|web_js_run/);
+    expect(gh).toBe('#ifndef _GLOBALS_H\n#define _GLOBALS_H\n\n//--------------------------------------------------------------------\n// Include Files\n#include "lrun.h"\n#include "web_api.h"\n#include "lrw_custom_body.h"\n\n//--------------------------------------------------------------------\n// Global Variables\n\n#endif // _GLOBALS_H\n');
+  });
+
+  test('a proof argument with a backslash cannot go through a helper: that request keeps the call as it was written before, after lre_ensure(1)', () => {
+    const r = loadStudio();
+    r.S.hasDpop = true; r.S.dpopTokenVar = 'AccessToken';
+    const odd = 'https://api.example.com/v1/x';
+    const { ac } = generate(r, [ent(odd, { reqHdrs: H([['DPoP', proof(odd, 'GET')], ['Authorization', 'Bearer rec\\tok']]) })]);
+    expect(ac).toContain('\tlre_ensure(1);\n\tweb_js_run(\n\t\t"Code=generateDpopProof(');
+    expect(ac).not.toContain('lre_dpop(');
   });
 
   test('DevWeb: proof URL as sent, ath only with a token, the header is the proof variable', () => {
@@ -137,11 +160,14 @@ describe('Studio scripts — DPoP proofs (checked against a DPoP verifier with V
 });
 
 describe('Studio scripts — PKCE, bodies, DevWeb sign-in', () => {
-  test('PKCE: generatePkce() loads lre-utils.js itself on every iteration', () => {
+  test('PKCE: lre_pkce() makes the verifier and the challenge at the start of every iteration and loads lre-utils.js itself', () => {
     const r = loadStudio();
     r.S.hasPkce = true;
-    const { ac } = generate(r, [ent('https://login.example.com/authorize?code_challenge=x')]);
-    expect(ac).toMatch(/"Code=generatePkce\(\);",\n\t\t"ResultParam=pkce_verifier",\n\t\tSOURCES,\n\t\t"File=lre-utils\.js", ENDITEM,\n\t\tLAST\);/);
+    const { ac, vi, gh } = generate(r, [ent('https://login.example.com/authorize?code_challenge=x')]);
+    expect(ac).toContain('\t// PKCE — generate fresh code_verifier and code_challenge for this iteration\n\tlre_pkce();\n');
+    expect(ac).not.toMatch(/web_js_run|generatePkce|SOURCES/);
+    expect(vi).not.toMatch(/web_js_run|SOURCES/);
+    expect(gh).toContain('static int lre_pkce(void)');
   });
 
   test('long bodies are split between escape sequences only (BUG-091)', () => {

@@ -2900,7 +2900,17 @@ function genActionC(entries, correlations) {
         } catch {}
       }
       const athArg = dk === "dpop" && tokenJs ? ", " + tokenJs : "";
-      s += `\tweb_js_run(\n\t\t"Code=generateDpopProof(${escJs(_cUrlToJs(htuC) + ", '" + e.method + "'" + athArg)});",\n\t\t"ResultParam=${resultParam}",\n\t\tLAST);\n`;
+      // lre_dpop(out, url with {params}, method, token): loads lre-utils.js and starts the key when this iteration's
+      // engine has not got them yet (shared/vugen-codegen.js, Docs/redesign/lre-helpers-design.md). The token is the
+      // parameter the request presents ({name}) or the recorded one; none for DPoP-PF and for the token request.
+      const tokenArg = dk === "dpop" ? (authU ? "{" + authU.name + "}" : authM ? authM[1] : "") : "";
+      const helperLine = VugenCodegen.lreDpopCall(resultParam, htuC, e.method, tokenArg, "\t");
+      if (helperLine !== null) s += helperLine;
+      else {
+        // an argument with a backslash cannot be passed to a helper (lr_eval_string drops it): the call as it was written before
+        s += "\tlre_ensure(1);\n";
+        s += `\tweb_js_run(\n\t\t"Code=generateDpopProof(${escJs(_cUrlToJs(htuC) + ", '" + e.method + "'" + athArg)});",\n\t\t"ResultParam=${resultParam}",\n\t\tLAST);\n`;
+      }
     }
     return s;
   }
@@ -2942,26 +2952,13 @@ function genActionC(entries, correlations) {
   }
 
   // "Simulate a new user on each iteration" (Runtime Settings, on by default) also empties the JavaScript engine, so
-  // lre-utils.js loaded in vuser_init is gone from iteration 2 (BUG-092, found by replaying with VuGen): load it again
-  // once per iteration before the DPoP proofs / PKCE values below.
-  if (S.hasDpop) {
-    o += "\t// The JavaScript engine starts empty on every iteration — load lre-utils.js again for the DPoP proofs below\n";
-    o += "\tweb_js_run(\n";
-    o += "\t\t\"Code=initDpopKey(LR.getParam('dpop_jwk')); 'DPoP engine ready';\",\n";
-    o += '\t\t"ResultParam=dpop_init_result",\n';
-    o += "\t\tSOURCES,\n";
-    o += '\t\t"File=lre-utils.js", ENDITEM,\n';
-    o += "\t\tLAST);\n\n";
-  }
-  // PKCE (RFC 7636) — generate code_verifier + code_challenge at start of each iteration.
-  // generatePkce() is in lre-utils.js; it calls LR.setParam so {pkce_verifier} and {pkce_challenge} are available.
+  // lre-utils.js is gone at the start of every iteration (BUG-092, found by replaying with VuGen). The lre_dpop /
+  // lre_pkce helpers (globals.h) load it again when they find it missing and start the DPoP key: a new key in each
+  // iteration, or the one in dpop_jwk when the script supplies one — as the block that was written here did.
+  // PKCE (RFC 7636) — a fresh code_verifier and code_challenge at the start of each iteration ({pkce_verifier}, {pkce_challenge}).
   if (S.hasPkce) {
     o += "\t// PKCE — generate fresh code_verifier and code_challenge for this iteration\n";
-    o += "\tweb_js_run(\n";
-    o += '\t\t"Code=generatePkce();",\n';
-    o += '\t\t"ResultParam=pkce_verifier",\n';
-    if (!S.hasDpop) o += "\t\tSOURCES,\n" + '\t\t"File=lre-utils.js", ENDITEM,\n';
-    o += "\t\tLAST);\n\n";
+    o += VugenCodegen.lrePkceCall("\t") + "\n";
   }
 
   let snap = 1;
@@ -3790,37 +3787,13 @@ function genVuserInit() {
       "\tlr_save_string(value != NULL && value[0] != '\\0' ? value : recorded, name);\n}\n\n"
     : "";
 
-  if (S.hasDpop) {
+  if (S.hasDpop || S.hasPkce) {
+    // the lre_ helpers (globals.h) load lre-utils.js in the iteration that uses it, so nothing is loaded here
     return (
       _LRE_SETUP_COMMENT +
       _setServerFn +
       "vuser_init()\n{\n\n" +
       _viInit +
-      "\t// Load lre-utils.dat ONCE and initialize DPoP engine\n" +
-      "\tweb_js_run(\n" +
-      "\t\t\"Code=initDpopKey(LR.getParam('dpop_jwk')); 'DPoP engine initialized successfully';\",\n" +
-      '\t\t"ResultParam=dpop_init_result",\n' +
-      "\t\tSOURCES,\n" +
-      '\t\t\t"File=lre-utils.js", ENDITEM,\n' +
-      "\t\tLAST);\n\n" +
-      '\tlr_output_message("DPoP Initialization: %s", lr_eval_string("{dpop_init_result}"));\n\n' +
-      _viSetup +
-      "\treturn 0;\n}\n\n"
-    );
-  }
-  if (S.hasPkce) {
-    return (
-      _LRE_SETUP_COMMENT +
-      _setServerFn +
-      "vuser_init()\n{\n\n" +
-      _viInit +
-      "\t// Load lre-utils.dat — provides generatePkce() (Action loads it again on every iteration)\n" +
-      "\tweb_js_run(\n" +
-      '\t\t"Code=\'lre-utils loaded\';",\n' +
-      '\t\t"ResultParam=_lre_init",\n' +
-      "\t\tSOURCES,\n" +
-      '\t\t\t"File=lre-utils.js", ENDITEM,\n' +
-      "\t\tLAST);\n\n" +
       _viSetup +
       "\treturn 0;\n}\n\n"
     );
@@ -3832,7 +3805,9 @@ function genVuserEnd() {
 }
 function genGlobalsH() {
   // VuGen parameters set by web_reg_save_param are runtime-managed — no char* declarations needed.
-  return `#ifndef _GLOBALS_H\n#define _GLOBALS_H\n\n//--------------------------------------------------------------------\n// Include Files\n#include "lrun.h"\n#include "web_api.h"\n#include "lrw_custom_body.h"\n\n//--------------------------------------------------------------------\n// Global Variables\n\n#endif // _GLOBALS_H\n`;
+  // lre_dpop / lre_pkce (shared/vugen-codegen.js): JWT, DPoP and PKCE through lre-utils.js
+  const lre = S.hasDpop || S.hasPkce ? `//--------------------------------------------------------------------\n// lre_ helpers (lre-utils.js)\n${VugenCodegen.LRE_HELPERS_C}\n` : "";
+  return `#ifndef _GLOBALS_H\n#define _GLOBALS_H\n\n//--------------------------------------------------------------------\n// Include Files\n#include "lrun.h"\n#include "web_api.h"\n#include "lrw_custom_body.h"\n\n//--------------------------------------------------------------------\n// Global Variables\n\n${lre}#endif // _GLOBALS_H\n`;
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
