@@ -269,7 +269,7 @@ DevWeb 26.3 (DevWeb.exe run directly) refuses an rts.yml without `network.ipVers
   undeclared `{params}` too; `tidyC` collapses blank-line runs.
 - Proof: `regression-tests/tools/engines/` — `mockproxy.js` (TLS test proxy, HAR replay, DPoP verifier), `runvugen.js` /
   `rundevweb.js` (real engines), `wirediff.js`, `withkeys.js` (throwaway key + cert for the sample collections),
-  `convwire.sh` / `studiowire.sh`, `lrebaseline.js` (JWT + DPoP scripts on the real VuGen engine with a chosen `lre-utils.js`, every assertion and proof verified; the same checks as `tests/unit/lreUtilsCharacterization.test.js`). Compare old vs new on the wire before changing generated code.
+  `convwire.sh` / `studiowire.sh`, `lrehelpers.js` (the `lre_` helpers on the real VuGen engine, 16 checks on the wire), `lrebaseline.js` (JWT + DPoP scripts on the real VuGen engine with a chosen `lre-utils.js`, every assertion and proof verified; the same checks as `tests/unit/lreUtilsCharacterization.test.js`). Compare old vs new on the wire before changing generated code.
 
 ## Global State Object `S` (studio-app.js)
 ```
