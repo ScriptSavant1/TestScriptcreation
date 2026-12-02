@@ -9,6 +9,7 @@
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22%3E%3Cpath fill=%22none%22 stroke=%22%233b82f6%22 stroke-width=%222.5%22 stroke-linecap=%22round%22 d=%22M3 20h18M6 16v-5M10 16V7M14 16v-8M18 16V4%22/%3E%3C/svg%3E">
   <!-- the portal design system (tokens + components), then this page's own layer -->
   <link rel="stylesheet" href="portal/ds.css">
+  <link rel="stylesheet" href="portal/brand.css">
   <link rel="stylesheet" href="ra/app.css">
 </head>
 <body>
@@ -28,23 +29,13 @@
     <!-- ── START ─────────────────────────────────────────────────────────── -->
     <section id="view-start" class="view active">
       <!-- header band (portal/ds.css .ds-band-panel) — the same look as the other tool pages -->
-      <header class="ds-band ds-band-panel ra-band" style="--c: var(--c-results)">
+      <header class="ds-band ds-band-panel ds-band-short ra-band" style="--c: var(--c-results)">
         <div class="ds-band-text">
           <div class="ds-band-title"><span class="ds-band-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 20h18M6 16v-5M10 16V7M14 16v-8M18 16V4"/></svg></span><div><h1>Results Analyser</h1><p class="ds-band-tag">Analyse a LoadRunner Enterprise run</p></div></div>
-          <p class="ds-band-lead">Pick the run's <b>raw results</b> folder or ZIP. Statistics, steady state, workload, errors and insights
-            come from <code>RawData.eve</code> and the scenario files — independently of LRE Analysis — ready for Excel, Word and PDF.</p>
         </div>
-        <figure class="ds-flow" aria-label="LRE raw results, then analyse, then a report in Excel, Word or PDF">
-          <ol>
-            <li><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></span><b>LRE raw results</b></li>
-            <li><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 20h18M6 16v-5M10 16V7M14 16v-8M18 16V4"/></svg></span><b>Analyse</b></li>
-            <li><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/></svg></span><b>Report</b></li>
-          </ol>
-          <figcaption class="ds-hand"><span>From raw results<br>to a shareable report</span><svg viewBox="0 0 40 30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 27c12 0 22-6 30-19"/><path d="m26 9 7-2 1 7"/></svg></figcaption>
-        </figure>
       </header>
-      <div class="start-card ds-card">
-       <div class="start-main">
+      <div class="start-card ds-start"><div class="ds-start-cards">
+       <div class="start-main ds-card">
 
         <div class="drop ds-drop" id="drop">
           <span class="drop-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4"/><path d="M7 9l5-5 5 5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg></span>
@@ -75,7 +66,11 @@
         </p>
        </div>
 
-        <div class="info-grid start-side">
+        <aside class="info-grid start-side ds-card ds-what" aria-labelledby="ra-what-h">
+          <h2 class="ds-what-h" id="ra-what-h">What it does</h2>
+          <p class="ds-what-lead">Pick the run's <b>raw results</b> folder or ZIP. Statistics, steady state, workload, errors and insights come from <code>RawData.eve</code> and the scenario files — independently of LRE Analysis — ready for Excel, Word and PDF.</p>
+          <ol class="ds-steps-line" aria-label="LRE raw results, then analyse, then a report in Excel, Word or PDF"><li><span>LRE raw results</span></li><li><span>Analyse</span></li><li><span>Report</span></li></ol>
+          <hr class="ds-what-sep">
           <div class="info">
             <h3>What you get</h3>
             <ul class="get-list">
@@ -85,22 +80,22 @@
               <li>Exports: <b>Excel</b>, <b>Word</b>, <b>PDF</b>, <b>HTML</b> and the result data (JSON)</li>
             </ul>
           </div>
-          <div class="info">
-            <h3>What is read</h3>
+          <details class="info">
+            <summary><h3>What is read</h3></summary>
             <ul>
               <li><code>RawData.eve</code> — every transaction sample (required)</li>
               <li><code>res*.lrr</code>, <code>RunInfo.ini</code>, <code>_t_rep.eve</code>, <code>RawData.map</code> — run, schedule, VUsers (required)</li>
               <li><code>*.usp</code> / <code>*.cfg</code> / <code>*.usr</code> — pacing, think time, transactions per script</li>
               <li><code>SqliteDb.db</code> — errors · <code>sum_data/</code> — LG CPU, HTTP codes, pass/fail</li>
             </ul>
-          </div>
-          <div class="info">
-            <h3>Very large runs</h3>
+          </details>
+          <details class="info">
+            <summary><h3>Very large runs</h3></summary>
             <p>Any size works here — the file is streamed. For runs of hundreds of GB the command line is faster and can run on a server or LG with the files:</p>
             <pre>node lre-results-analyser/cli/analyse.js "D:\Results\Run_59" --xlsx run59.xlsx --html run59.html</pre>
-          </div>
-        </div>
-      </div>
+          </details>
+        </aside>
+      </div></div>
     </section>
 
     <!-- ── PROGRESS ──────────────────────────────────────────────────────── -->
@@ -131,16 +126,18 @@
           </div>
         </div>
         <div class="toolbar-actions">
+          <!-- one Export button: every format in its menu (app.js setMenu — arrow keys, Escape, a click outside) -->
           <div class="export-group" role="group" aria-label="Export the report">
-            <button class="btn ds-btn" data-export="xlsx" title="Excel workbook — every table and chart"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/></svg>Excel</button>
-            <button class="btn ds-btn" data-export="docx" title="Word report you can edit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h6"/></svg>Word</button>
-            <button class="btn ds-btn" data-export="pdf" title="Opens the report ready to print — choose Save as PDF"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/></svg>PDF</button>
-            <button class="btn ds-btn" data-export="html" title="The same report as a web page you can keep, email or open in any browser"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5"/></svg>HTML</button>
             <div class="menu">
-              <button class="btn ds-btn" id="btn-more" aria-haspopup="menu" aria-expanded="false" aria-controls="menu-more">More<svg class="caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
-              <div class="menu-list" id="menu-more" role="menu" hidden>
-                <button data-export="json" role="menuitem">Result data (JSON)</button>
-                <button data-export="json-redacted" role="menuitem">Result data — redacted (safe to share)</button>
+              <button class="btn ds-btn" id="btn-more" aria-haspopup="menu" aria-expanded="false" aria-controls="menu-more" title="Excel, Word, PDF, HTML or the result data"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5"/><path d="M4 19h16"/></svg><span id="btn-more-l">Export</span><svg class="caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+              <div class="menu-list menu-export" id="menu-more" role="menu" aria-label="Export the report" hidden>
+                <button data-export="xlsx" role="menuitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/></svg><span><b>Excel workbook</b><small>every table and chart</small></span></button>
+                <button data-export="docx" role="menuitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h6"/></svg><span><b>Word report</b><small>a report you can edit</small></span></button>
+                <button data-export="pdf" role="menuitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/></svg><span><b>PDF</b><small>opens the report ready to print — choose Save as PDF</small></span></button>
+                <button data-export="html" role="menuitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5"/></svg><span><b>HTML page</b><small>the same report as a web page to keep, email or open in any browser</small></span></button>
+                <div class="menu-sep" role="separator"></div>
+                <button data-export="json" role="menuitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H7a2 2 0 0 0-2 2v5a2 2 0 0 1-2 2 2 2 0 0 1 2 2v5a2 2 0 0 0 2 2h1M16 3h1a2 2 0 0 1 2 2v5a2 2 0 0 0 2 2 2 2 0 0 0-2 2v5a2 2 0 0 1-2 2h-1"/></svg><span><b>Result data (JSON)</b><small>every figure, for other tools</small></span></button>
+                <button data-export="json-redacted" role="menuitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H7a2 2 0 0 0-2 2v5a2 2 0 0 1-2 2 2 2 0 0 1 2 2v5a2 2 0 0 0 2 2h1M16 3h1a2 2 0 0 1 2 2v5a2 2 0 0 0 2 2 2 2 0 0 0-2 2v5a2 2 0 0 1-2 2h-1"/></svg><span><b>Result data — redacted</b><small>safe to share: no names of hosts, scripts or addresses</small></span></button>
               </div>
             </div>
           </div>

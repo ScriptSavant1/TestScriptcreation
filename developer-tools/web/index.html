@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en" data-theme="dark" data-portal-tool="devtools">
+  <head>
+    <meta charset="UTF-8" />
+    <script src="portal/frame-guard.js"></script>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Developer tools — PerfX Studio</title>
+    <link rel="icon" href="data:," />
+    <script>
+      // Theme before first paint; inside the portal the portal's theme is applied by lrePortalInit()
+      (function () {
+        var t = "dark";
+        try { t = localStorage.getItem("lr-theme") || "dark"; } catch (e) { /* ignore */ }
+        document.documentElement.setAttribute("data-theme", t);
+        if (window.parent !== window) document.documentElement.classList.add("embedded");
+      })();
+    </script>
+    <link rel="stylesheet" href="portal/ds.css" />
+    <link rel="stylesheet" href="portal/brand.css" />
+    <link rel="stylesheet" href="dt/dev-tools.css" />
+  </head>
+  <body>
+    <!-- the portal's top bar names the page; this one is for the page opened on its own -->
+    <header class="dt-top"><h1 id="dt-title">JWT decoder</h1></header>
+
+    <main class="dt" aria-labelledby="dt-title">
+      <div class="dt-panes">
+        <section class="dt-pane" aria-labelledby="dt-in-h" id="dt-inpane">
+          <div class="dt-head">
+            <h2 id="dt-in-h">Input</h2><span class="dt-grow"></span>
+            <label class="ds-btn ds-btn-sm" tabindex="0" role="button" id="dt-open">Open file<input type="file" id="dt-file" hidden /></label>
+            <button type="button" class="ds-btn ds-btn-sm" id="dt-sample">Sample</button>
+            <button type="button" class="ds-btn ds-btn-sm" id="dt-clear">Clear</button>
+          </div>
+          <div class="dt-inwrap">
+            <!-- behind the text: marks what was clicked in the JSON path tester -->
+            <div class="dt-back" id="dt-back" aria-hidden="true"></div>
+            <textarea class="dt-in" id="dt-in" spellcheck="false" autocomplete="off" autocapitalize="off" aria-labelledby="dt-in-h" placeholder="Paste here, or drop a file"></textarea>
+          </div>
+          <div class="dt-size" id="dt-size"></div>
+        </section>
+
+        <section class="dt-pane" aria-labelledby="dt-out-h">
+          <div class="dt-head">
+            <h2 id="dt-out-h">Result</h2>
+            <div class="ds-seg" role="group" aria-label="What the result shows" id="dt-modes"></div>
+            <label class="dt-check" id="dt-safe-l" hidden><input type="checkbox" id="dt-safe" /> URL-safe</label>
+            <span class="dt-grow"></span>
+            <button type="button" class="ds-btn ds-btn-sm ds-btn-primary" id="dt-copy">Copy</button>
+          </div>
+          <div class="dt-path" id="dt-path-l" hidden>
+            <input class="dt-field" id="dt-path" spellcheck="false" autocomplete="off" />
+            <p class="dt-hint" id="dt-path-hint"></p>
+          </div>
+          <div class="dt-out" id="dt-out" tabindex="0" aria-live="off"></div>
+        </section>
+      </div>
+      <div class="dt-status">
+        <span class="dt-st" id="dt-status" role="status"></span>
+        <span>Worked out in your browser. Nothing is sent or saved.</span>
+      </div>
+    </main>
+
+    <script src="dt/engine/dev-tools.js"></script>
+    <!-- the extractor and body code, and reading a JSON path, are Script Studio's own -->
+    <script src="shared/vugen-codegen.js"></script>
+    <script src="studio-codegen.js"></script>
+    <script src="portal/studio-editor.js"></script>
+    <script src="dt/page.js"></script>
+  </body>
+</html>

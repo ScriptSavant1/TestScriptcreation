@@ -5,7 +5,28 @@
 // ═══════════════════════════════════════════════════════════════════════════
 // ZIP DOWNLOAD
 // ═══════════════════════════════════════════════════════════════════════════
-async function dlZip(fmt) {
+// opts.collect (an array): the ZIPs are added to it as { name, blob } instead of being downloaded — the Script Studio
+// page hands them to the Workload Modeller (Plan the load). Without it: downloaded, as always.
+// The script's name when none is typed on the page: the recording's file name, made safe for VuGen (letters, digits, _;
+// starts with a letter; up to 60). Nothing usable in it, or both formats in one go (two files): the name per format.
+function scriptNameFromFile(file) {
+  let n = String(file || "").replace(/^.*[\\/]/, "").replace(/(\.(har|json|zip|log|txt))+$/i, "");
+  n = n.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9_]+/g, "_").replace(/_{2,}/g, "_").replace(/^_+/, "");
+  if (/^[0-9]/.test(n)) n = "Script_" + n;
+  return n.slice(0, 60).replace(/_+$/, "");
+}
+function studioScriptName(fmt) {
+  return (fmt !== "both" && scriptNameFromFile(S.har1Name)) || (fmt === "webhttp" ? "WebHttpScript_Correlated" : "DevWebScript_Correlated");
+}
+
+async function dlZip(fmt, opts) {
+  const deliver = (blob, name) => {
+    if (opts && Array.isArray(opts.collect)) { opts.collect.push({ name, blob }); return; }
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    a.click();
+  };
   if (!S.scripts.ac && !S.scripts.mj) {
     showToast("No scripts generated yet.", "warning");
     return;
@@ -18,7 +39,7 @@ async function dlZip(fmt) {
   const isDev = fmt === "devweb" || fmt === "both";
 
   async function makeWebHttpZip() {
-    const nm = "WebHttpScript_Correlated";
+    const nm = S.scriptName || (fmt === "both" ? "WebHttpScript_Correlated" : studioScriptName("webhttp"));   // the name typed on the page (letters, digits, _), else the recording's
     const zip = new JSZip();
     zip.file("Action.c", S.scripts.ac || "");
     zip.file("vuser_init.c", S.scripts.vi || "");
@@ -47,20 +68,20 @@ async function dlZip(fmt) {
     // Parameterization files
     if (S.params && S.params.length > 0) {
       zip.file("ParameterFile.prm", S.scripts.prm || genParamFilePrm());
-      zip.file("collection_data.dat", S.scripts.dat || genCollectionDataCsv());
+      // the shared data file, then a file of its own for each parameter given one (Test data table)
+      const _files = genParamDataFiles();
+      if (_files.collection_data !== undefined) zip.file("collection_data.dat", S.scripts.dat || _files.collection_data);
+      Object.keys(_files).forEach((f) => { if (f !== "collection_data") zip.file(f + ".dat", _files[f]); });
     }
     const blob = await zip.generateAsync({
       type: "blob",
       mimeType: "application/zip",
     });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = nm + ".zip";
-    a.click();
+    deliver(blob, nm + ".zip");
   }
 
   async function makeDevWebZip() {
-    const nm = "DevWebScript_Correlated";
+    const nm = S.scriptName || (fmt === "both" ? "DevWebScript_Correlated" : studioScriptName("devweb"));
     const zip = new JSZip();
     zip.file("main.js", S.scripts.mj || "");
     if (S.scripts.corrjs) zip.file("correlations.js", S.scripts.corrjs);
@@ -86,7 +107,9 @@ async function dlZip(fmt) {
     );
     // Parameterization data file
     if (S.params && S.params.length > 0) {
-      zip.file("collection_data.csv", S.scripts.csv || genCollectionDataCsv());
+      const _files = genParamDataFiles();
+      if (_files.collection_data !== undefined) zip.file("collection_data.csv", S.scripts.csv || _files.collection_data);
+      Object.keys(_files).forEach((f) => { if (f !== "collection_data") zip.file(f + ".csv", _files[f]); });
     }
     // DevWebSdk.d.ts — the one copy the server serves (src/web/public); a warning when it cannot be loaded
     let sdkAdded = false;
@@ -111,10 +134,7 @@ async function dlZip(fmt) {
       type: "blob",
       mimeType: "application/zip",
     });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = nm + ".zip";
-    a.click();
+    deliver(blob, nm + ".zip");
   }
 
   if (isWeb) await makeWebHttpZip();
@@ -156,6 +176,8 @@ async function analyze() {
 
     // Quality / source warnings
     S.candidates = [];
+    // the Script Studio page notes what the user took out of the previous reading (kept over this one)
+    if (typeof studioBeforeRead === "function") studioBeforeRead();
     S.advisorCandidates = [];
     S.harWarning = "";
 
@@ -193,6 +215,8 @@ async function analyze() {
     setMsg("Detecting transactions...", "Finding START/END markers in HAR");
     await tick();
     detectMarkers(S.entries1); // sets isMarker, txnName, S.txns
+    // the user's own transaction edits (portal/studio-txn.js, kept by request id), applied again on every analysis
+    if (typeof studioAfterMarkers === "function") studioAfterMarkers(S.entries1);
 
     setMsg("Applying filters...", "Removing static resources & noise");
     await tick();
@@ -541,21 +565,22 @@ async function analyze() {
 
       // Build auth note for warning
       const authNote = ssoWindowsAuth
-        ? `Windows authentication (${((S.auth && S.auth.type) || "negotiate").toUpperCase()}) detected on SSO servers — ` +
-          `web_set_user() and Runtime Settings (Enable Integrated Authentication) are generated automatically. ` +
-          `Set username and password in collection_data.csv to the load generator service account credentials ` +
-          `(domain\\username format for NTLM, UPN format for Kerberos).`
-        : `No Windows authentication (NTLM/Kerberos) headers found on SSO servers — treating as form-based OAuth/OIDC login. ` +
-          `If VuGen replays fail with 401 on the SSO page, your IdP uses Windows auth: ` +
-          `add web_set_user("{username}","{password}","sso-server") at the top of Action.c.`;
+        ? `The sign-in server uses Windows sign-in (${((S.auth && S.auth.type) || "negotiate").toUpperCase()}): the script signs in with web_set_user() and the run-time setting Enable Integrated Authentication. ` +
+          `Put the load generator's service account in collection_data.csv — DOMAIN\\user for NTLM, user@domain for Kerberos.`
+        : `No Windows sign-in (NTLM / Kerberos) was seen on the sign-in server, so it is treated as a sign-in form (OAuth / OIDC). ` +
+          `If a replay fails with 401 on the sign-in page, it uses Windows sign-in: add web_set_user("{username}","{password}","sso-server") at the top of Action.c.`;
 
       const ssoMsg =
-        `SSO/OAuth redirect chain detected (${ssoRedirects.length} redirect step${ssoRedirects.length > 1 ? "s" : ""} — ${ssoHosts}). ` +
-        `Redirect tokens and state parameters are correlated automatically. ` +
+        `The sign-in goes through another server (${ssoRedirects.length} redirect step${ssoRedirects.length > 1 ? "s" : ""} — ${ssoHosts}). ` +
+        `Its tokens and state values are correlated for you. ` +
         `${authNote} ` +
-        `Verify manually: (1) login form POST is in the script, (2) OAuth callback POST (id_token/code) is in the script.`;
+        `Check that the login form POST and the sign-in callback (id_token / code) are in the script.`;
       S.harWarning = S.harWarning ? S.harWarning + " | " + ssoMsg : ssoMsg;
     }
+
+    // the user's own Test data choices (Script Studio page: renamed, removed, added parameters, how values are taken),
+    // applied again on every analysis
+    if (typeof studioAfterParams === "function") studioAfterParams();
 
     // Correlation Advisor — scan request bodies for values that came from prior responses.
     // Runs AFTER all existing correlation engines so it skips already-handled values.
@@ -571,6 +596,8 @@ async function analyze() {
       console.warn("[Advisor] Non-fatal scan error:", advErr);
       S.advisorCandidates = [];
     }
+    // the Script Studio page lists the engines' own correlations with the Advisor's (advisorMirrorEngine)
+    if (typeof studioAfterAdvisor === "function") studioAfterAdvisor();
 
     // ── Phase 4: Background review gate ─────────────────────────────────────
     // If this HAR was recorded by the extension and has periodic entries,
@@ -713,17 +740,19 @@ async function _generateAndRenderScripts() {
   document.getElementById("code-body").textContent =
     S.scripts[S.tab] || "// No content";
 
-  // Silently record Studio usage — fires when analysis completes (not on download).
-  // Mirrors the server-side analytics.finishEvent() used by the converter tools.
-  try {
+  // Silently record Studio usage — once per opened recording (Script Studio reads it again after each filter or
+  // transaction change; loadFile() starts a new recording). Mirrors analytics.finishEvent() of the converter tools.
+  if (!S._usageSent) try {
+    S._usageSent = true;
     const _entries = (S.entries1 || []).filter(function (e) {
       return !e.filtered && !e.isMarker;
     });
     const _corrs = (S.correlations || []).filter(function (c) {
       return !c._suppressed;
     });
+    // (the engines' own correlations listed as candidates — _engineCorr — are counted once, in _corrs)
     const _found =
-      (S.advisorCandidates || S.candidates || []).length + _corrs.length ||
+      (S.advisorCandidates || S.candidates || []).filter((c) => !c._engineCorr).length + _corrs.length ||
       null;
     const _trackBase = window.location.pathname.replace(
       /\/studio$|\/[^/]*\.html$/,

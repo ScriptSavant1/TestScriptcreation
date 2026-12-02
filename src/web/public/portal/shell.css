@@ -87,7 +87,7 @@ button.sb-item, button.sb-brand { border: 0; background: transparent; font: inhe
 .sb-item[aria-current="page"] { background: var(--sb-active); color: var(--ds-text); }
 .sb-item[aria-current="page"]::before { content: ""; position: absolute; left: -12px; top: 9px; bottom: 9px; width: 3px; border-radius: 0 3px 3px 0; background: var(--c); }
 .sb-item[aria-current="page"] .sb-ico { background: var(--c); color: #fff; }
-.sb-badge { margin-left: auto; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 99px; background: var(--ds-ok-soft); color: var(--ds-ok); white-space: nowrap; }
+.sb-badge { margin-left: auto; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 99px; background: var(--ds-ok-soft); color: color-mix(in srgb, var(--ds-ok) 62%, var(--ds-text)); white-space: nowrap; }   /* mixed with the text colour: 4.5:1 on its pale ground in both themes */
 
 /* footer: privacy / status note, collapse */
 .sb-foot { flex: none; border-top: 1px solid var(--sb-line); padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; }
@@ -100,10 +100,36 @@ button.sb-item, button.sb-brand { border: 0; background: transparent; font: inhe
 .sb-collapse svg { transition: transform .22s; }
 html.sb-collapsed .sb-collapse svg { transform: rotate(180deg); }
 
+/* Developer tools: a foldable group of short rows (no icons); folded to icons: one icon, the list opens beside it */
+.sb-dev-head { display: flex; align-items: center; justify-content: space-between; flex: none; width: 100%; border: 0; background: none; font-family: inherit; text-align: left; cursor: pointer; border-radius: 8px; }
+.sb-dev-head:hover { color: var(--ds-text); }
+.sb-dev-head svg { width: 14px; height: 14px; transition: transform .15s; }
+.sb-dev-head[aria-expanded="false"] svg { transform: rotate(-90deg); }
+.sb-item.sb-dev-rail { display: none; }
+.sb-dev { display: none; flex: none; flex-direction: column; gap: 2px; }
+.sb-dev.is-open { display: flex; }
+.sb-dev .sb-item { min-height: 32px; height: 32px; margin-left: 18px; width: calc(100% - 18px); }
+.sb-dev .sb-ico { display: none; }
+html.sb-collapsed .sb-dev-head { display: none; }
+html.sb-collapsed .sb-item.sb-dev-rail { display: flex; }
+html.sb-collapsed .sb-dev { display: none; }
+html.sb-collapsed .sb-dev.is-fly { display: flex; position: fixed; z-index: 1000; min-width: 200px; padding: 8px; border: 1px solid var(--ds-border-2); border-radius: 12px; background: var(--ds-surface); box-shadow: 0 8px 24px rgba(0, 0, 0, .25); }
+html.sb-collapsed .sb-dev.is-fly .sb-item { justify-content: flex-start; margin-left: 0; width: 100%; padding: 0 10px; }
+html.sb-collapsed .sb-dev.is-fly .sb-item[aria-current="page"]::before { display: none; }
+html.sb-collapsed .sb-dev.is-fly .sb-txt { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
+@media (max-width: 900px) {
+  html.sb-collapsed .sb-dev-head { display: flex; }
+  html.sb-collapsed .sb-item.sb-dev-rail { display: none; }
+  html.sb-collapsed .sb-dev.is-open { display: flex; }
+  html.sb-collapsed .sb-dev .sb-ico { display: none; }
+}
+
 /* collapsed rail: icons only, centred; labels appear as tooltips */
 html.sb-collapsed .sb-brand { padding: 0; justify-content: center; }
-html.sb-collapsed .sb-brand-text, html.sb-collapsed .sb-txt, html.sb-collapsed .sb-group, html.sb-collapsed .sb-badge,
+html.sb-collapsed .sb-brand-text, html.sb-collapsed .sb-group, html.sb-collapsed .sb-badge,
 html.sb-collapsed .sb-note span { display: none; }
+/* folded to icons: the item's words stay for screen readers (its name), only out of sight */
+html.sb-collapsed .sb-txt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 html.sb-collapsed .sb-group-line { display: block; }
 html.sb-collapsed .sb-nav { padding: 12px 10px; }
 html.sb-collapsed .sb-item { justify-content: center; padding: 5px 0; }
@@ -146,12 +172,13 @@ html.sb-collapsed .sb-note { justify-content: center; padding: 7px 0; }
 /* ── small screens: the sidebar becomes a drawer ── */
 .sb-scrim { display: none; }
 @media (max-width: 900px) {
-  :root, html.sb-collapsed { --sb-w: 0px; --ds-page-x: 18px; }
+  :root, html.sb-collapsed { --sb-w: 0px; --ds-page-x: 16px; }   /* = the page padding below: bands run edge to edge exactly (BUG-133) */
   .sb { width: var(--sb-w-open); transform: translateX(-100%); box-shadow: var(--ds-shadow-2); }
   html.sb-open .sb { transform: none; }
   html.sb-open .sb-scrim { display: block; position: fixed !important; inset: 0; z-index: 390; background: var(--ds-overlay); }
   html.sb-collapsed .sb-brand-text, html.sb-collapsed .sb-txt, html.sb-collapsed .sb-group, html.sb-collapsed .sb-note span { display: initial; }
   html.sb-collapsed .sb-txt, html.sb-collapsed .sb-brand-text { display: flex; }
+  html.sb-collapsed .sb-txt { position: static; width: auto; height: auto; overflow: visible; clip-path: none; white-space: normal; }
   html.sb-collapsed .sb-brand { padding: 0 18px; justify-content: flex-start; }
   html.sb-collapsed .sb-item { justify-content: flex-start; padding: 5px 10px; }
   html.sb-collapsed .sb-group-line { display: none; }
@@ -232,3 +259,24 @@ html.sb-collapsed .sb-subnav, html.sb-collapsed .sb-chev { display: none !import
 .pal-foot { display: flex; gap: 16px; padding: 10px 16px; border-top: 1px solid var(--ds-border); font-size: var(--ds-fs-xs); color: var(--ds-text-3); }
 .pal-foot kbd { margin-right: 3px; }
 @media (max-width: 600px) { .pal-dlg { margin-top: 8vh; } .pal-foot { display: none; } }
+
+/* ── Mockup alignment: menu toggle at the top beside the brand; purple brand mark and active item;
+      one line per tool (descriptions in the hover tooltip) ── */
+.sb-top { height: var(--tb-h); flex: none; display: flex; align-items: center; border-bottom: 1px solid var(--sb-line); padding-right: 10px; }
+.sb-top .sb-brand { flex: 1; min-width: 0; height: 100%; border-bottom: 0 !important; padding-right: 6px; }
+.sb-brand-sub { overflow: hidden; text-overflow: ellipsis; }
+.sb-collapse { flex: none; width: 34px; height: 34px; min-height: 0; display: grid; place-items: center; border: 0; border-radius: 9px; background: transparent; color: var(--ds-text-3); cursor: pointer; }
+.sb-collapse:hover { background: var(--sb-active); color: var(--ds-text); }
+.sb-collapse:focus-visible { outline: 2px solid var(--ds-focus); outline-offset: 1px; }
+.sb-collapse svg { width: 18px; height: 18px; transform: none !important; }
+.vh { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+html.sb-collapsed .sb-top { justify-content: center; padding: 0; }
+html.sb-collapsed .sb-top .sb-brand { display: none; }
+.sb-logo { background: linear-gradient(135deg, #7c3aed, #5b21b6); }
+.sb-item[aria-current="page"] { background: color-mix(in srgb, #7c3aed 12%, var(--ds-surface)); }
+.sb-item[aria-current="page"]::before { background: #7c3aed; }
+/* one line per tool: the description is the hover tooltip; Help at the bottom of the menu */
+.sb-nav > .sb-help-line { display: block !important; margin: auto 8px 8px; padding: 0; }
+html.sb-collapsed .sb-item .sb-sub { display: none; }
+@media (max-width: 900px) { html.sb-collapsed .sb-top .sb-brand { display: flex; } html.sb-collapsed .sb-top { justify-content: flex-start; } }
+.sb-badge.is-rec { background: color-mix(in srgb, var(--ds-bad) 14%, transparent); color: color-mix(in srgb, var(--ds-bad) 70%, var(--ds-text)); font-weight: 700; letter-spacing: .04em; }

@@ -1,0 +1,598 @@
+/* Workload Modeller — the page's own layer on the portal design system (portal/ds.css: tokens, components, the tool
+   colour --c-work). Prefix wm-. Weights 400 / 600 / 700 only. */
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--ds-bg); color: var(--ds-text); font: 400 var(--ds-fs)/1.5 var(--ds-font); }
+button, input, select { font: inherit; color: inherit; }
+/* top bar — the same as the Results Analyser's */
+.wm-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px var(--ds-page-x); border-bottom: 1px solid var(--ds-border); background: var(--ds-surface);
+  position: sticky; top: 0; z-index: 30; }   /* the outputs (Copy LRE settings, Download Excel) stay in view */
+.wm-top-sep { width: 1px; height: 22px; background: var(--ds-border); }
+.ds-btn[aria-disabled="true"] { opacity: .55; cursor: not-allowed; }   /* not ready: still clickable, says why */
+.wm-brand { display: flex; align-items: center; gap: 10px; font-weight: 700; }
+.wm-top-r { display: flex; align-items: center; gap: 10px; color: var(--ds-text-3); font-size: var(--ds-fs-sm); }
+/* inside the portal its top bar names the tool and switches the theme: keep only this page's own controls */
+html.embedded .wm-brand, html.embedded #btn-theme { display: none; }
+html.embedded .wm-top { justify-content: flex-end; padding-top: 8px; padding-bottom: 8px; }
+.wm-top-r svg { width: 16px; height: 16px; }
+.wm-wrap { padding: 0 var(--ds-page-x) 48px; --band-top: 0px; }
+.wm-band { margin-bottom: 20px; }
+/* page */
+.wm-page { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--ds-gap); align-items: start; }
+.wm-col { display: flex; flex-direction: column; gap: var(--ds-gap); min-width: 0; }
+.wm-sticky { position: sticky; top: 12px; }
+.ds-card-head h2 { margin: 0; font-size: var(--ds-fs-md); font-weight: 700; flex: 1; }
+.wm-n { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--ds-accent-soft); color: var(--ds-accent-text); font-size: var(--ds-fs-xs); font-weight: 700; flex: none; }
+.wm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px 14px; }
+.wm-f { display: flex; flex-direction: column; gap: 5px; font-size: var(--ds-fs-sm); color: var(--ds-text-2); font-weight: 600; min-width: 0; }
+.wm-f small { font-weight: 400; color: var(--ds-text-3); font-size: var(--ds-fs-xs); line-height: 1.35; overflow-wrap: anywhere; }   /* a long name (an address) wraps, never runs into the next box */
+.wm-f .ds-field { width: 100%; min-width: 0; }
+.wm-f.wide { grid-column: 1 / -1; }
+.wm-f[hidden] { display: none; }
+.wm-unit { position: relative; }
+.wm-unit > span { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); color: var(--ds-text-3); font-size: var(--ds-fs-xs); pointer-events: none; }
+.wm-unit .ds-field { padding-right: 46px; }
+.wm-help { margin: 0 0 14px; color: var(--ds-text-2); font-size: var(--ds-fs-sm); }
+.wm-seg { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.wm-choice { flex: 1 1 140px; text-align: left; border: 1px solid var(--ds-border-2); background: var(--ds-inset); border-radius: var(--ds-r-btn); padding: 9px 12px; cursor: pointer; }
+.wm-choice b { display: block; font-size: var(--ds-fs-sm); }
+.wm-choice span { display: block; font-size: var(--ds-fs-xs); color: var(--ds-text-3); line-height: 1.35; }
+.wm-choice[aria-pressed="true"] { border-color: var(--ds-accent-text); background: var(--ds-accent-soft); }
+.wm-choice:focus-visible, .wm-x:focus-visible { outline: 2px solid var(--ds-focus); outline-offset: 2px; }
+/* script cards */
+.wm-script { border: 1px solid var(--ds-border); border-radius: var(--ds-r-tile); background: var(--ds-surface-2); margin-bottom: 12px; }
+.wm-script-head { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid var(--ds-border); flex-wrap: wrap; }
+.wm-script-head .ds-field { flex: 1 1 160px; height: 34px; font-weight: 600; }
+.wm-script-body { padding: 12px; display: flex; flex-direction: column; gap: 14px; }
+.wm-sub { font-size: var(--ds-fs-xs); font-weight: 700; color: var(--ds-text-3); margin: 0 0 8px; }
+.wm-x { border: 0; background: none; color: var(--ds-text-3); cursor: pointer; border-radius: 8px; width: 30px; height: 30px; display: grid; place-items: center; }
+.wm-x:hover { color: var(--ds-bad); background: var(--ds-bad-soft); }
+.wm-x svg { width: 16px; height: 16px; }
+.wm-gres { font-size: var(--ds-fs-xs); }
+/* light theme: the shared green is 4.3:1 on the tinted script card — the Results Analyser's darker green keeps ≥ 4.5:1 */
+[data-theme="light"] .ds-chip.ok { color: #11652f; }
+.wm-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+body.simple .adv { display: none !important; }
+/* the user's own ramp: "Start [1] Vusers every [5] s" on one line, as LRE writes it */
+.wm-ramp-own { display: grid; gap: 8px; }
+.wm-ramp-own[hidden] { display: none; }
+.wm-ramp-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: var(--ds-fs-sm); }
+.wm-ramp-row > span:first-child { min-width: 40px; font-weight: 600; }
+.wm-ramp-own .wm-ramp-row > .ds-field { width: 100px; flex: none; }
+.wm-ramp-own .wm-ramp-row .wm-unit { width: 110px; flex: none; }
+.wm-ramp-own .wm-ramp-row .wm-unit .ds-field { padding-right: 26px; }
+details.wm-more > summary { cursor: pointer; color: var(--ds-accent-text); font-size: var(--ds-fs-sm); font-weight: 600; list-style: none; }
+details.wm-more > summary::before { content: "+ "; }
+details.wm-more[open] > summary::before { content: "− "; }
+details.wm-more[open] > summary { margin-bottom: 12px; }
+/* results */
+.wm-summary { margin-bottom: 14px; }
+.wm-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 10px; }
+.wm-tiles .ds-tile { padding: 11px 13px; background: var(--ds-surface-2); }
+.wm-tiles .ds-tile-value { font-size: 21px; }
+.wm-tiles small { display: block; color: var(--ds-text-3); font-size: var(--ds-fs-xs); margin-top: 2px; }
+.wm-chart { width: 100%; height: auto; max-height: 300px; margin-top: 14px; display: block; }
+.wm-chart text { fill: var(--ds-text-3); font-size: 11px; font-family: var(--ds-font); }
+.wm-phbar { display: flex; height: 8px; margin: 4px 6.9% 0 6.25%; border-radius: 4px; overflow: hidden; background: var(--ds-surface-2); }
+.wm-phbar span { display: block; height: 100%; }
+.wm-phases { width: 100%; margin-top: 12px; border-collapse: collapse; font-size: var(--ds-fs-sm); font-variant-numeric: tabular-nums; }
+.wm-phases th { text-align: left; font-size: var(--ds-fs-xs); font-weight: 600; color: var(--ds-text-3); padding: 0 8px 4px 0; }
+.wm-phases td { padding: 4px 8px 4px 0; border-top: 1px solid var(--ds-border); }
+.wm-phases td:not(:first-child), .wm-phases th:not(:first-child) { text-align: right; white-space: nowrap; }
+.wm-phases tr.steady td { font-weight: 700; }
+.wm-phases i.dot { display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-right: 7px; vertical-align: baseline; }
+.wm-legend { display: flex; gap: 16px; font-size: var(--ds-fs-xs); color: var(--ds-text-2); margin-top: 6px; flex-wrap: wrap; }
+.wm-legend i { display: inline-block; width: 14px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 6px; }
+.wm-checks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.wm-checks li { font-size: var(--ds-fs-sm); padding: 8px 12px; border-radius: 10px; border-left: 3px solid; }
+.wm-checks li.bad { background: var(--ds-bad-soft); border-color: var(--ds-bad); }
+.wm-checks li.warn { background: var(--ds-warn-soft); border-color: var(--ds-warn); }
+.wm-checks li.ok { background: var(--ds-ok-soft); border-color: var(--ds-ok); }
+.wm-checks li.info { background: var(--ds-info-soft); border-color: var(--ds-info); }
+.wm-pane { display: none; padding: 14px var(--ds-pad) var(--ds-pad); }
+.wm-pane.on { display: block; }
+.wm-tw { overflow-x: auto; border: 1px solid var(--ds-border); border-radius: var(--ds-r-tile); }
+.wm-tw .ds-table th { position: static; }
+.wm-why { margin: 6px 0 14px; padding-left: 18px; color: var(--ds-text-2); font-size: var(--ds-fs-sm); }
+.wm-muted { color: var(--ds-text-3); font-size: var(--ds-fs-xs); }
+.ds-code { border-radius: var(--ds-r-tile); border: 1px solid var(--ds-border); white-space: pre-wrap; }
+.wm-empty { color: var(--ds-text-3); font-size: var(--ds-fs-sm); padding: 8px 0; }
+/* each column hides to a strip (never both at once): the other column gets the full width */
+.wm-page { transition: grid-template-columns .2s var(--ds-ease); }
+.wm-page.res-hidden { grid-template-columns: minmax(0, 1fr) 72px; }
+.wm-page.in-hidden { grid-template-columns: 72px minmax(0, 1fr); }
+.wm-page.res-hidden #results-col > :not(#rail), .wm-page.in-hidden #inputs-col > :not(#rail-in) { display: none; }
+.wm-page.in-hidden #inputs-col { position: sticky; top: 12px; }
+.wm-rail { display: none; }
+.wm-page.res-hidden #rail, .wm-page.in-hidden #rail-in { display: flex; flex-direction: column; align-items: center; gap: 14px; width: 72px; padding: 14px 6px 18px;
+  background: var(--ds-surface); border: 1px solid var(--ds-border); border-radius: var(--ds-r-card); cursor: pointer; color: var(--ds-text); text-align: center; }
+.wm-rail:hover { border-color: var(--ds-accent-line); background: var(--ds-surface-2); }
+.wm-rail:focus-visible { outline: 2px solid var(--ds-focus); outline-offset: 2px; }
+.wm-rail svg { width: 18px; height: 18px; color: var(--ds-accent-text); }
+.wm-rail-label { writing-mode: vertical-rl; transform: rotate(180deg); font-weight: 700; font-size: var(--ds-fs-sm); letter-spacing: .02em; }
+.wm-rail-v { display: flex; flex-direction: column; gap: 1px; font-size: var(--ds-fs-md); font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.2; }
+.wm-rail-v small { font-size: 11px; font-weight: 400; color: var(--ds-text-3); }
+.wm-rail .ds-chip { padding: 0 7px; }
+/* column bar: the column's name, expand / collapse its sections, hide the column (button on the edge it folds to) */
+.wm-colbar { display: flex; align-items: center; gap: 4px; min-height: 32px; margin-bottom: -6px; }
+.wm-colbar-t { flex: 1; font-size: var(--ds-fs-xs); font-weight: 700; color: var(--ds-text-3); padding: 0 4px; }
+.wm-colbar .wm-chev svg { width: 16px; height: 16px; }
+/* undo after a clear */
+.wm-toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 50; display: flex; align-items: center; gap: 10px; max-width: calc(100vw - 32px);
+  padding: 8px 8px 8px 16px; background: var(--ds-surface); border: 1px solid var(--ds-border-2); border-radius: var(--ds-r-tile); box-shadow: 0 8px 28px rgba(0, 0, 0, .28); font-size: var(--ds-fs-sm); color: var(--ds-text); }
+.wm-toast[hidden], .wm-toast [hidden] { display: none !important; }
+@media (max-width: 1100px) {
+  .wm-page, .wm-page.res-hidden, .wm-page.in-hidden { grid-template-columns: minmax(0, 1fr); }
+  .wm-sticky, .wm-page.in-hidden #inputs-col { position: static; }
+  .wm-page.res-hidden #rail, .wm-page.in-hidden #rail-in { flex-direction: row; width: 100%; justify-content: space-between; padding: 10px 14px; }
+  .wm-page .wm-rail-label { writing-mode: horizontal-tb; transform: none; }
+  .wm-page .wm-rail-v { flex-direction: row; gap: 5px; align-items: baseline; }
+}
+@media (max-width: 560px) { :root { --ds-page-x: 16px; } .wm-top-r .wm-priv, .wm-brand .ds-chip, .wm-top-sep { display: none; } .wm-top { flex-wrap: wrap; position: static; } .wm-top-r { flex-wrap: wrap; justify-content: flex-end; }
+  .ds-card-head { flex-wrap: wrap; row-gap: 8px; } }   /* a section's buttons go under its title on a phone */
+.ds-tabs { overflow-x: auto; overflow-y: hidden; }   /* the underline sits 1px low: no stray vertical scroll bar */
+/* folding: every section and every script / pool card */
+.wm-chev { width: 30px; height: 30px; flex: none; border: 0; background: none; color: var(--ds-text-2); border-radius: 8px; display: grid; place-items: center; cursor: pointer; }
+.wm-chev:hover { background: var(--ds-surface-2); color: var(--ds-text); }
+.wm-chev:focus-visible { outline: 2px solid var(--ds-focus); outline-offset: 1px; }
+.wm-chev svg { width: 16px; height: 16px; transition: transform .15s; }
+.wm-chev[aria-expanded="false"] svg { transform: rotate(-90deg); }
+.ds-card-head h2 { cursor: pointer; user-select: none; }
+.wm-fold-sum { display: none; margin-left: 8px; font-size: var(--ds-fs-sm); font-weight: 400; color: var(--ds-text-3); }
+.ds-card.is-folded .wm-fold-sum { display: inline; }
+.ds-card.is-folded > .ds-card-head { border-bottom: 0; }
+.ds-card.is-folded > :not(.ds-card-head) { display: none !important; }
+.wm-script.is-folded > .wm-script-body { display: none; }
+.wm-script.is-folded > .wm-script-head { border-bottom: 0; }
+.wm-facts { display: none; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px 16px; padding: 0 14px 12px 52px; cursor: pointer; }
+.wm-script.is-folded > .wm-facts { display: grid; }
+.wm-facts div { min-width: 0; font-size: var(--ds-fs-sm); color: var(--ds-text); font-weight: 600; font-variant-numeric: tabular-nums; }
+.wm-facts span { display: block; font-size: var(--ds-fs-xs); font-weight: 400; color: var(--ds-text-3); }
+.wm-facts .need { color: var(--ds-warn); }
+.wm-src { font-size: var(--ds-fs-xs); color: var(--ds-text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 220px; }
+.wm-bar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+.wm-bar .wm-break { flex-basis: 100%; height: 0; }   /* the actions start a row of their own */
+.wm-bar .wm-bar-view { margin-left: auto; display: inline-flex; gap: 4px; }   /* Expand / Collapse cards: together, at the end */
+.wm-import { margin-bottom: 12px; }
+/* the notes at the top of Scripts: what each box means, with a worked example */
+.wm-notes { margin: 0 0 14px; padding: 10px 14px; border: 1px solid var(--ds-border); border-radius: 12px; background: var(--ds-surface-2, transparent); }
+.wm-notes ul { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: var(--ds-fs-sm); color: var(--ds-text-2); line-height: 1.5; }
+.wm-tile-warn { border-color: var(--ds-warn); }
+.wm-tile-warn .ds-tile-value { color: var(--ds-warn); }
+#res-notes { margin: 12px 0 0; }
+/* no plan yet ("Almost there"): the notes, the phase bar and the phase table are empty — not shown (an empty <details>
+   showed the browser's own "Details" label and the bar an empty line) */
+#res-notes:empty, .wm-phbar:empty, #phases:empty { display: none; }
+.wm-notes-f { display: block; margin: 2px 0 0 12px; font-family: var(--ds-mono); font-size: var(--ds-fs-xs); color: var(--ds-text); }
+.wm-import[hidden] { display: none; }
+.wm-import ul { margin: 4px 0 0; padding-left: 18px; }
+.wm-import li { margin: 2px 0; }
+.wm-import .wm-x { margin-left: auto; align-self: flex-start; }
+#scripts-card.drop-over { outline: 2px dashed var(--ds-accent-text); outline-offset: -6px; }
+.wm-dropzone { display: flex; align-items: center; gap: 14px; padding: 14px 16px; margin-bottom: 14px; border: 1.5px dashed var(--ds-border-2); border-radius: var(--ds-r-tile); background: var(--ds-surface-2); color: var(--ds-text-2); font-size: var(--ds-fs-sm); cursor: pointer; }
+.wm-dropzone:hover, .wm-dropzone:focus-visible { border-color: var(--ds-accent-text); background: var(--ds-accent-soft); outline: none; }
+.wm-dropzone svg { width: 26px; height: 26px; flex: none; color: var(--ds-accent-text); }
+.wm-dropzone b { color: var(--ds-text); display: block; }
+.wm-dropzone.compact { padding: 8px 12px; }
+.wm-dropzone.compact .wm-dz-more { display: none; }
+.wm-dropzone.compact svg { width: 20px; height: 20px; }
+/* script head: name, protocol, source, status — never wraps the status under the name */
+.wm-script-head .ds-field { flex: 1 1 140px; max-width: 280px; }
+.wm-script-head .wm-gres { margin-left: auto; }
+.wm-plan { margin: 0; padding: 8px 12px; border-radius: 10px; background: var(--ds-surface); border: 1px solid var(--ds-border); font-size: var(--ds-fs-sm); }
+.wm-plan.wm-plan-bad { background: var(--ds-bad-soft); border-color: var(--ds-bad); line-height: 1.5; }
+.wm-plan-fix { display: block; margin-top: 6px; font-weight: 600; }
+.wm-plan-ways { margin: 4px 0 0; padding-left: 20px; }
+.wm-plan-ways li { margin: 4px 0; }
+.wm-plan-ways .ds-btn { margin-left: 6px; vertical-align: middle; }
+.wm-f select:disabled, .wm-f input:disabled { opacity: .55; cursor: not-allowed; }
+.wm-empty-res { color: var(--ds-text-2); font-size: var(--ds-fs-sm); }
+.wm-empty-res ol { margin: 8px 0 0; padding-left: 20px; }
+.wm-empty-res li { margin: 3px 0; }
+.ds-field.wm-need { border-color: var(--ds-warn); box-shadow: 0 0 0 1px var(--ds-warn); }
+.ds-field.wm-need:focus { border-color: var(--ds-focus); box-shadow: 0 0 0 3px var(--ds-accent-soft); }   /* the focus shows on a field that still needs a value */
+.wm-goto { border: 0; background: none; padding: 0; margin-left: 6px; color: var(--ds-accent-text); font: inherit; font-weight: 600; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; white-space: nowrap; }
+.wm-goto:focus-visible { outline: 2px solid var(--ds-focus); outline-offset: 2px; border-radius: 4px; }
+.wm-skip { margin-top: 8px; color: var(--ds-warn); }
+.wm-skip ul { color: var(--ds-text-2); }
+@media (max-width: 560px) { .wm-facts { padding-left: 14px; } }
+/* many scripts: a folded script is one row of a table (column heads above); narrow → two lines */
+#scripts-list { container-type: inline-size; --wm-cols: 30px minmax(110px, 1.6fr) 88px minmax(74px, 1fr) minmax(100px, 1.25fr) minmax(58px, .7fr) minmax(74px, .9fr) minmax(100px, 1.3fr) 88px 30px; }
+#scripts .wm-script-head { cursor: pointer; }
+#scripts .wm-script-head .wm-facts { display: none; }
+#scripts .wm-name { display: none; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--ds-fs-sm); }
+#scripts .wm-script.is-folded { margin-bottom: 6px; }
+#scripts .wm-script.is-folded:hover { border-color: var(--ds-accent-line); }
+#scripts .wm-script.is-folded > .wm-script-head { display: grid; grid-template-columns: var(--wm-cols); gap: 10px; padding: 7px 12px; }
+#scripts .wm-script.is-folded .wm-name-in, #scripts .wm-script.is-folded .wm-src { display: none; }
+#scripts .wm-script.is-folded .wm-name { display: block; }
+#scripts .wm-script.is-folded .wm-facts { display: contents; }
+#scripts .wm-script.is-folded .wm-facts span { display: none; }
+#scripts .wm-script.is-folded .wm-facts div { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#scripts .wm-script.is-folded .wm-gres { margin-left: 0; justify-self: start; }
+#scripts .wm-script.is-folded .ds-chip { justify-self: start; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.wm-list-head { display: grid; grid-template-columns: var(--wm-cols); gap: 10px; padding: 0 13px 6px; font-size: var(--ds-fs-xs); color: var(--ds-text-3); font-weight: 600; }
+.wm-list-head[hidden] { display: none; }
+@container (max-width: 900px) {
+  #scripts, .wm-list-head { --wm-cols: 30px minmax(100px, 1.7fr) minmax(70px, 1fr) minmax(46px, .55fr) minmax(46px, .6fr) minmax(84px, 1.1fr) 98px 30px; }
+  #scripts .wm-script.is-folded .ds-chip:not(.wm-gres), #scripts .wm-script.is-folded .wm-facts div:nth-child(2), .wm-list-head .wm-wide { display: none; }
+}
+@container (max-width: 560px) {
+  #scripts .wm-script.is-folded > .wm-script-head { grid-template-columns: 30px minmax(0, 1fr) auto auto 30px; row-gap: 6px; }
+  #scripts .wm-script.is-folded .wm-facts { display: grid; grid-column: 2 / -1; grid-row: 2; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 6px 14px; padding: 0; }
+  #scripts .wm-script.is-folded .wm-facts span { display: block; }
+  .wm-list-head { display: none; }
+}
+.wm-common { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px 16px; padding: 10px 12px; margin-bottom: 12px; border: 1px solid var(--ds-border); border-radius: var(--ds-r-tile); background: var(--ds-surface-2); }
+.wm-common[hidden] { display: none; }
+.wm-common .wm-f { flex: 0 1 180px; }
+.wm-common .wm-ctitle { flex: 1 1 100%; display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-size: var(--ds-fs-sm); font-weight: 700; color: var(--ds-text); }
+.wm-common .wm-ctitle span { font-weight: 400; color: var(--ds-text-3); font-size: var(--ds-fs-xs); }
+.wm-common .ds-seg button { height: 32px; }
+.wm-common .wm-ctps { flex: 1 1 320px; }
+.wm-crow { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.wm-crow .wm-unit { flex: 1 1 120px; max-width: 180px; }
+.wm-common small.bad { color: var(--ds-bad); }
+.wm-dflt { font-style: italic; color: var(--ds-text-2); }
+.wm-find { flex: 1 1 180px; max-width: 260px; height: 32px; }
+.wm-fseg button b { font-weight: 700; margin-left: 4px; }
+.wm-shown { font-size: var(--ds-fs-xs); color: var(--ds-text-3); }
+.wm-panel { border: 1px solid var(--ds-accent-line); background: var(--ds-surface-2); border-radius: var(--ds-r-tile); padding: 12px; margin-bottom: 12px; }
+.wm-panel[hidden], .wm-panel [hidden], #scripts-bar [hidden], #scripts .wm-script[hidden] { display: none !important; }
+/* the scripts as a table: one line per script, scrolls inside its own box, header and name column fixed */
+.wm-tv { max-height: min(70vh, 860px); overflow: auto; border: 1px solid var(--ds-border); border-radius: var(--ds-r-tile); background: var(--ds-surface-2); margin-bottom: 12px; }
+.wm-tv[hidden], #sview[hidden] { display: none; }
+.wm-tt { border-collapse: separate; border-spacing: 0; min-width: 100%; font-size: var(--ds-fs-sm); font-variant-numeric: tabular-nums; }
+.wm-tt th { position: sticky; top: 0; z-index: 2; background: var(--ds-surface); text-align: left; font-size: var(--ds-fs-xs); font-weight: 600; color: var(--ds-text-3); padding: 8px 6px; border-bottom: 1px solid var(--ds-border); white-space: nowrap; }
+.wm-tt td { padding: 4px 6px; border-bottom: 1px solid var(--ds-border); white-space: nowrap; vertical-align: middle; background: var(--ds-surface-2); }
+.wm-tt .c-name { position: sticky; left: 0; z-index: 1; border-right: 1px solid var(--ds-border); }
+.wm-tt th.c-name { z-index: 3; padding-left: 56px; }
+.wm-tt .num { text-align: right; font-weight: 600; padding-right: 10px; }
+.wm-tt .ds-field { height: 30px; padding: 0 8px; font-size: var(--ds-fs-sm); }
+.wm-tt select.ds-field { width: auto; min-width: 104px; padding-right: 24px; }
+.wm-tt tr.is-open > td { background: color-mix(in srgb, var(--ds-accent-text) 10%, var(--ds-surface-2)); }
+.wm-tn { display: flex; align-items: center; gap: 4px; }
+.wm-tn .ds-field { width: 170px; font-weight: 600; }
+.wm-dot { width: 10px; height: 10px; border-radius: 50%; flex: none; background: var(--ds-text-3); margin: 0 2px; }
+.wm-dot.ok { background: var(--ds-ok); } .wm-dot.warn { background: var(--ds-warn); } .wm-dot.bad { background: var(--ds-bad); }
+.wm-tv-more { margin: 0 0 8px; font-size: var(--ds-fs-xs); color: var(--ds-text-3); }
+.wm-tv-more[hidden] { display: none; }
+.wm-tc { display: flex; gap: 4px; align-items: center; }
+.wm-tu { position: relative; display: inline-block; vertical-align: middle; }
+.wm-tu > span { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); color: var(--ds-text-3); font-size: var(--ds-fs-xs); pointer-events: none; }
+.wm-tu .ds-field { width: 78px; text-align: right; padding-right: 30px; }
+.wm-tu.nu .ds-field { width: 64px; padding-right: 8px; }
+.wm-tu input::-webkit-outer-spin-button, .wm-tu input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.wm-tu input[type=number] { -moz-appearance: textfield; appearance: textfield; }
+.wm-na { color: var(--ds-text-3); padding: 0 8px; }
+.wm-vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.wm-tt .wm-chev[aria-expanded="false"] svg { transform: rotate(-90deg); }
+@container (max-width: 560px) { .wm-tn .ds-field { width: 120px; } }
+.wm-subh { font-weight: 400; color: var(--ds-text-3); text-transform: none; letter-spacing: 0; }
+.wm-panel h3 { margin: 0 0 4px; font-size: var(--ds-fs-sm); font-weight: 700; }
+.wm-phead { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.wm-phead .wm-x { flex: none; margin: -4px -4px 0 0; }
+.wm-pmsg { margin: 10px 0 0; font-size: var(--ds-fs-xs); color: var(--ds-bad); }
+.wm-pmsg:empty { display: none; }
+#scripts-bar .ds-btn[aria-expanded="true"] { background: var(--ds-accent-soft, var(--ds-surface-2)); color: var(--ds-accent-text); }
+.wm-steps { margin: 0 0 10px; padding-left: 20px; font-size: var(--ds-fs-sm); display: grid; gap: 6px; }
+.wm-steps select.ds-field { width: auto; margin-left: 6px; height: 32px; }
+.wm-panel textarea { width: 100%; min-height: 120px; font-family: var(--ds-mono); font-size: var(--ds-fs-xs); resize: vertical; }
+.wm-panel .wm-actions { margin-top: 12px; }
+
+/* "All the formulas" in How it is worked out */
+.wm-formulas { margin-top: 14px; }
+.wm-formulas .wm-fh { margin: 14px 0 4px; font-size: var(--ds-fs-sm); font-weight: 700; color: var(--ds-text); }
+.wm-formulas > p { margin: 8px 0 0; font-size: var(--ds-fs-xs); }
+/* LRE setup: one line per cell, the table scrolls sideways in its box */
+.wm-setup td, .wm-setup th { white-space: nowrap; }
+/* ── Brand pilot (purple, clear structure) — this page first, the other tools after review ─────────────────────
+   One place: the brand colour and the structure colours are tokens here; everything below reads them.
+   Structure: every section is a box with a solid border and a tinted header bar; tabs, choices and table
+   headers have a filled background so the current one is plain to see. Contrast ≥ 4.5:1 in both themes. */
+:root:not([data-theme="light"]) {
+  --ds-accent: #7c3aed; --ds-accent-hover: #6d28d9; --ds-accent-text: #b9a3ff;
+  --ds-accent-soft: rgba(139, 92, 246, .18); --ds-accent-line: rgba(185, 163, 255, .55); --ds-focus: #b9a3ff;
+  --ds-info: #b9a3ff; --ds-info-soft: rgba(185, 163, 255, .13);
+  --ds-bg: #0b0d17; --ds-border: #2c3350; --ds-border-2: #424b6c;
+  --wm-head: #1b1d33;          /* section header bars, table headers, tab bar */
+  --wm-zebra: #151a2a;         /* every other table row */
+}
+:root[data-theme="light"] {
+  --ds-accent: #6d28d9; --ds-accent-hover: #5b21b6; --ds-accent-text: #6227c9;
+  --ds-accent-soft: rgba(109, 40, 217, .09); --ds-accent-line: rgba(109, 40, 217, .4); --ds-focus: #6d28d9;
+  --ds-info: #6227c9; --ds-info-soft: rgba(109, 40, 217, .08);
+  --ds-bg: #eeebf5; --ds-surface-2: #f7f5fc; --ds-border: #d6d0e6; --ds-border-2: #b9b0d2;
+  --ds-warn: #8a4904; --ds-bad: #b01f1f;   /* stay ≥ 4.5:1 on the tinted header bars */
+  --wm-head: #f0ebfb;
+  --wm-zebra: #faf8fe;
+}
+[data-theme="light"] .ds-hand { color: var(--ds-accent-text); }
+.wm-top { border-bottom-color: var(--ds-border-2); }
+/* sections: solid box, tinted header bar */
+.ds-card { border-color: var(--ds-border-2); }
+.ds-card > .ds-card-head { background: var(--wm-head); border-bottom-color: var(--ds-border-2); border-radius: calc(var(--ds-r-card) - 1px) calc(var(--ds-r-card) - 1px) 0 0; }
+.ds-card.is-folded > .ds-card-head { border-radius: calc(var(--ds-r-card) - 1px); }
+.wm-n { background: var(--ds-accent); color: #fff; }
+/* column bars (Inputs / Results): a filled strip */
+.wm-colbar { padding: 4px 6px; margin-bottom: 0; border: 1px solid var(--ds-accent-line); border-radius: var(--ds-r-btn); background: var(--ds-accent-soft); }
+.wm-colbar-t { font-size: var(--ds-fs-sm); color: var(--ds-accent-text); }
+/* tabs: a tinted bar, the current tab filled with a thick underline */
+.ds-card > .ds-tabs { background: var(--wm-head); border-bottom: 1px solid var(--ds-border-2); padding: 6px 10px 0; gap: 4px; }
+.ds-tabs > * { border-radius: 8px 8px 0 0; }
+.ds-tabs > .on, .ds-tabs > [aria-selected="true"] { background: var(--ds-surface); color: var(--ds-accent-text); box-shadow: inset 0 0 0 1px var(--ds-border-2); }
+.ds-tabs > .on::after, .ds-tabs > [aria-selected="true"]::after { left: 0; right: 0; height: 3px; background: var(--ds-accent); }
+/* one-of-a-few choices: the chosen one filled */
+.ds-seg { border-color: var(--ds-border-2); }
+.ds-seg > .on, .ds-seg > [aria-pressed="true"], .ds-seg > [aria-checked="true"], .ds-seg > [aria-selected="true"] { background: var(--ds-accent-soft); color: var(--ds-accent-text); box-shadow: inset 0 0 0 1px var(--ds-accent-line); }
+.wm-choice[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--ds-accent-text); }
+/* tables: filled header, solid lines, every other row tinted */
+.wm-tw, .ds-code { border-color: var(--ds-border-2); }
+.ds-table th { background: var(--wm-head); color: var(--ds-text-2); border-bottom-color: var(--ds-border-2); }
+.ds-table tbody tr:nth-child(even) td { background: var(--wm-zebra); }
+.wm-phases th { border-bottom: 1px solid var(--ds-border-2); padding-bottom: 6px; }
+/* boxes inside a section: solid borders */
+.wm-tiles .ds-tile, .wm-script, .wm-choice { border-color: var(--ds-border-2); }
+.wm-script > .wm-script-head { background: var(--ds-surface); border-bottom-color: var(--ds-border-2); border-radius: calc(var(--ds-r-tile) - 1px) calc(var(--ds-r-tile) - 1px) 0 0; }
+.wm-script.is-folded > .wm-script-head { border-radius: calc(var(--ds-r-tile) - 1px); }
+.ds-btn:hover { border-color: var(--ds-accent-line); }
+
+/* Transactions per iteration — every name in a window (app.js openTxList) */
+.wm-dlg { width: min(760px, calc(100vw - 32px)); max-height: min(80vh, 760px); margin: auto; padding: 0; border: 1px solid var(--ds-border-2); border-radius: var(--ds-r-card); background: var(--ds-surface); color: var(--ds-text); box-shadow: var(--ds-shadow-2); }
+.wm-dlg[open] { display: flex; flex-direction: column; }
+.wm-dlg::backdrop { background: rgba(10, 12, 24, .45); }
+.wm-dlg-h { padding: 14px 18px; border-bottom: 1px solid var(--ds-border); }
+.wm-dlg-h h2 { margin: 0; font-size: var(--ds-fs-md); font-weight: 700; overflow-wrap: anywhere; }
+.wm-dlg-b { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 14px 18px; }
+.wm-dlg-lead { margin: 0 0 10px; font-size: var(--ds-fs-sm); color: var(--ds-text-2); }
+.wm-dlg-f { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 18px; border-top: 1px solid var(--ds-border); }
+.wm-tx-t .wm-txn { overflow-wrap: anywhere; font-family: var(--ds-mono); font-size: var(--ds-fs-xs); }
+.wm-tx-t td.ds-num, .wm-tx-t th.ds-num { white-space: nowrap; }
+.wm-tx-out { margin: 4px 0 0; padding-left: 18px; font-size: var(--ds-fs-sm); overflow-wrap: anywhere; }
+
+/* The test types: five equal cards, each with a drawing of its load over time; under them "About this test" (app.js
+   renderAbout: why, load, how long, what to look at, when — hidden to one line when the user hides it) */
+/* the test-type cards: their own class — .wm-tt is the scripts table (sharing it turned the table into a grid) */
+.wm-ttypes { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; container-type: inline-size; min-width: 100%; font-size: var(--ds-fs-sm); font-variant-numeric: tabular-nums; }
+.wm-ttypes .wm-choice { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 10px 12px 11px; }
+.wm-ttypes .wm-choice b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wm-tt-shape { display: block; width: 100%; height: 28px; color: var(--ds-text-3); }
+.wm-choice[aria-pressed="true"] .wm-tt-shape { color: var(--ds-accent-text); }
+.wm-choice:hover .wm-tt-shape { color: var(--ds-text-2); }
+@container (max-width: 640px) { .wm-ttypes .wm-choice > span { display: none; } }
+@media (max-width: 520px) { .wm-ttypes { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.wm-about { margin: -2px 0 16px; border: 1px solid var(--ds-accent-line); border-radius: var(--ds-r-tile); background: linear-gradient(100deg, var(--ds-accent-soft), var(--ds-surface) 75%); overflow: hidden; }
+.wm-about-h { display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 14px; border-bottom: 1px solid var(--ds-border); flex-wrap: wrap; }
+.wm-about-h b { font-size: var(--ds-fs); font-weight: 700; }
+.wm-about-h span { flex: 1 1 160px; color: var(--ds-text-2); font-size: var(--ds-fs-sm); }
+.wm-about-i, .wm-about-show svg { width: 17px; height: 17px; flex: none; color: var(--ds-accent-text); }
+.wm-about-b { display: grid; grid-template-columns: minmax(180px, 0.8fr) minmax(0, 2fr); gap: 14px 18px; padding: 12px 14px 14px; align-items: start; }
+.wm-about-fig { margin: 0; }
+.wm-about-fig svg { display: block; width: 100%; height: 96px; color: var(--ds-accent-text); }
+.wm-about-100 { stroke: var(--ds-text-3); stroke-dasharray: 3 4; }
+.wm-about-fill { fill: currentColor; opacity: .12; }
+.wm-about-line { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.wm-about-fig figcaption { display: flex; justify-content: space-between; gap: 6px; margin-top: 2px; font-size: 11px; color: var(--ds-text-2); }
+.wm-about-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 18px; margin: 0; }
+.wm-about-facts > div:last-child { grid-column: 1 / -1; }
+.wm-about-facts dt { font-size: var(--ds-fs-xs); font-weight: 700; color: var(--ds-text-2); }
+.wm-about-facts dd { margin: 2px 0 0; font-size: var(--ds-fs-sm); line-height: 1.5; color: var(--ds-text); }
+.wm-about-facts dd b { font-weight: 700; color: var(--ds-accent-text); }
+.wm-about-show { display: inline-flex; align-items: center; gap: 6px; margin: -4px 0 14px; padding: 4px 2px; border: 0; background: none; color: var(--ds-accent-text); font: inherit; font-size: var(--ds-fs-sm); font-weight: 600; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.wm-about-show:focus-visible { outline: 2px solid var(--ds-focus); outline-offset: 2px; border-radius: 4px; }
+@container (max-width: 1px) { .wm-about { display: none; } }
+@media (max-width: 600px) { .wm-about-facts { grid-template-columns: minmax(0, 1fr); } }
+#sc-shape { display: flex; flex-wrap: wrap; width: max-content; max-width: 100%; }
+#sc-shape button { white-space: normal; }
+.wm-tt-100 { stroke: currentColor; stroke-dasharray: 2 3; opacity: .45; }
+.wm-about-key { display: flex; align-items: center; gap: 6px; margin: 6px 0 0; font-size: 11px; color: var(--ds-text-2); }
+.wm-about-key i { width: 18px; border-top: 1.5px dashed var(--ds-text-3); }
+
+/* working on a plan: the band gives its room to the work (page.js workingNow) */
+body.wm-working .wm-band { display: none; }
+body.wm-working .wm-wrap { padding-top: 16px; }
+/* wide screens: the results stay in view while the inputs scroll — the column scrolls on its own */
+@media (min-width: 1101px) {
+  .wm-sticky { top: 64px; max-height: calc(100vh - 76px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding-right: 2px; }
+  html.embedded .wm-sticky { top: 60px; max-height: calc(100vh - 72px); }
+}
+.wm-sticky > * { flex-shrink: 0; }   /* the column scrolls; nothing in it is squashed */
+/* narrower columns: the drawing beside the notes, small */
+@media (max-width: 1500px) {
+  .wm-about-b { grid-template-columns: 150px minmax(0, 1fr); gap: 12px 16px; }
+  .wm-about-fig svg { height: 64px; }
+  .wm-about-fig figcaption span:nth-child(2) { display: none; }
+}
+@media (max-width: 1500px) and (min-width: 1101px) { .wm-about-facts { grid-template-columns: minmax(0, 1fr); gap: 8px; } }
+@media (max-width: 700px) { .wm-about-b { grid-template-columns: minmax(0, 1fr); } }
+
+/* script cards: what a field means is said once — in the first open card, and in another card while its field has the
+   focus (page.js markHelps); what is about the script itself (its transactions, its kind, a needed value) always shows */
+.wm-script:not(.wm-help-card) .wm-f:not(:focus-within) > small.wm-gh { display: none; }
+/* spike: normal load → burst, on one line */
+.wm-spike-row { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap; }
+.wm-spike-row > .wm-f { flex: 0 1 190px; }
+.wm-spike-to { padding-bottom: 9px; color: var(--ds-text-3); font-size: var(--ds-fs-md); }
+.wm-err { color: var(--ds-bad) !important; font-weight: 600 !important; }
+.wm-err[hidden] { display: none; }
+.ds-field[aria-invalid] { border-color: var(--ds-bad); }
+@media (max-width: 600px) { .wm-spike-to { display: none; } .wm-spike-row > .wm-f { flex: 1 1 100%; } }
+/* the scripts table on a laptop (its box narrower than its columns): headings on two lines, narrower name and lists,
+   a pacing's or think time's own boxes under its list, and "Think time at replay" in each row's full card (the chevron) —
+   every field stays one click away and nothing is behind a sideways scroll. Wide screens unchanged. */
+#tv { container: wmtv / inline-size; }
+@container wmtv (max-width: 1460px) {   /* the full table needs about 1440 px */
+  .wm-tt th { white-space: normal; vertical-align: bottom; line-height: 1.25; }
+  .wm-tt th:not(.c-name) { max-width: 96px; }
+  .wm-tt th.c-name { padding-left: 50px; }
+  .wm-tt tr[data-id] .wm-tn .ds-field { width: 112px; }
+  .wm-tt tr[data-id] > td, .wm-tt th { padding-left: 4px; padding-right: 4px; }
+  .wm-tt tr[data-id] .wm-tu .ds-field { width: 70px; padding-right: 26px; }
+  .wm-tt tr[data-id] .wm-tu.nu .ds-field { width: 58px; }
+  .wm-tt tr[data-id] > td:nth-child(3) .wm-tu .ds-field { width: 94px; padding-right: 32px; }   /* 21600 / h in full */
+  .wm-tt tr[data-id] select.ds-field { min-width: 0; width: 112px; }   /* the row's own lists only — not the full card under it */
+  .wm-tt tr[data-id] > td:nth-child(7) select.ds-field { width: 138px; }   /* Tool chooses / After + delay in full */
+  .wm-tt tr[data-id] > td:nth-child(7) .wm-tc { flex-wrap: wrap; width: 160px; row-gap: 4px; }
+  .wm-tt th:nth-child(8), .wm-tt tr[data-id] > td:nth-child(8) { display: none; }
+}
+
+/* ── Four steps, as in Script Studio (steps.js): The test · Scripts · Load generators · Result — one task per screen.
+   The sections are the same; only the one of the current step is shown. No columns to hide, no sections to fold. ── */
+body.wm-stepped .wm-page, body.wm-stepped .wm-page.res-hidden, body.wm-stepped .wm-page.in-hidden { grid-template-columns: minmax(0, 1fr); }
+/* the columns' folded state (wm-layout, or folded by the table before) has no place in steps: steps.js never lets it in */
+body.wm-stepped .wm-sticky { position: static; max-height: none; overflow: visible; padding-right: 0; }
+body.wm-stepped .wm-colbar, body.wm-stepped .wm-rail, body.wm-stepped .wm-page.res-hidden #rail, body.wm-stepped .wm-page.in-hidden #rail-in { display: none; }
+/* a section alone on its step has nothing to fold; The test (with Fine tuning in Detailed) and Result (Result, Checks,
+   Details) keep their fold buttons, remembered as before */
+body.wm-stepped .ds-card:is([data-fold="scripts"], [data-fold="lg"]) > .ds-card-head > .wm-chev, body.wm-stepped.simple .ds-card[data-fold="test"] > .ds-card-head > .wm-chev { display: none; }
+body.wm-stepped .ds-card:is([data-fold="scripts"], [data-fold="lg"]) > .ds-card-head h2, body.wm-stepped.simple .ds-card[data-fold="test"] > .ds-card-head h2 { pointer-events: none; cursor: default; }
+body.wm-stepped .ds-card[data-fold] > .ds-card-head .wm-n { display: none; }
+body.wm-stepped #tv-wide-or, body.wm-stepped #setup-more { display: none !important; }
+body.wm-stepped .wm-dropzone.compact { display: none; }
+body.wm-stepped:not(.wm-step-0) .wm-band { display: none; }
+body.wm-stepped.wm-step-0 .wm-band { display: block; }
+body.wm-step-0 .wm-page { display: none; }
+body.wm-step-0 .wm-top { display: none; }   /* the start: nothing to save or change yet (the outputs would give the built-in sample) */
+body.wm-step-1 #results-col, body.wm-step-2 #results-col, body.wm-step-3 #results-col, body.wm-step-4 #inputs-col { display: none; }
+body.wm-step-1 #inputs-col > [data-fold]:not([data-fold="test"]):not([data-fold="tune"]),
+body.wm-step-2 #inputs-col > [data-fold]:not([data-fold="scripts"]),
+body.wm-step-3 #inputs-col > [data-fold]:not([data-fold="lg"]) { display: none; }
+#inputs-col, #results-col { display: flex; flex-direction: column; gap: var(--ds-gap); }
+body.wm-stepped .wm-wrap { padding-top: 16px; --band-top: 16px; }
+
+/* the title row: the plan in one line (a click opens Result) */
+.wm-top .wm-top-r { margin-left: auto; }
+.wm-sum { display: inline-flex; align-items: center; gap: 12px; min-height: 40px; padding: 4px 14px 4px 6px; border: 1px solid var(--ds-border-2); border-radius: 12px; background: var(--ds-surface); color: var(--ds-text); cursor: pointer; text-align: left; font: inherit; }
+.wm-sum[hidden] { display: none; }
+.wm-sum:hover { border-color: var(--ds-accent-text); }
+.wm-sum:focus-visible { outline: 2px solid var(--ds-focus); outline-offset: 2px; }
+.wm-sum > i { width: 30px; height: 30px; flex: none; border-radius: 9px; display: grid; place-items: center; background: color-mix(in srgb, var(--c-work) 22%, transparent); color: color-mix(in srgb, var(--c-work) 45%, var(--ds-text)); }
+.wm-sum > i svg { width: 17px; height: 17px; }
+.wm-fig { display: flex; flex-direction: column; line-height: 1.15; }
+.wm-fig b { font-size: var(--ds-fs-md); font-weight: 700; font-variant-numeric: tabular-nums; }
+.wm-fig small { font-size: 11px; color: var(--ds-text-2); white-space: nowrap; }
+.wm-sum .wm-none { font-size: var(--ds-fs-sm); color: var(--ds-text-2); max-width: 280px; line-height: 1.25; }
+.wm-state { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border-radius: 99px; font-size: var(--ds-fs-xs); font-weight: 700; white-space: nowrap; }
+.wm-state::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.wm-state.ok { background: var(--ds-ok-soft); color: color-mix(in srgb, var(--ds-ok) 70%, var(--ds-text)); }
+.wm-state.warn { background: var(--ds-warn-soft); color: color-mix(in srgb, var(--ds-warn) 75%, var(--ds-text)); }
+.wm-state.bad { background: var(--ds-bad-soft); color: color-mix(in srgb, var(--ds-bad) 75%, var(--ds-text)); }
+@media (max-width: 1320px) { .wm-fig.wm-opt { display: none; } .wm-top-sep { display: none; } }
+@media (max-width: 1180px) { .wm-top { flex-wrap: wrap; row-gap: 8px; } .wm-top .wm-top-r { flex-wrap: wrap; justify-content: flex-end; } }
+.wm-sum:not([hidden]) ~ .wm-top-r .wm-priv { display: none; }   /* said in the summary's tooltip */
+
+/* the steps */
+.wm-stepbar { align-self: stretch; position: sticky; top: var(--wm-top-h, 57px); z-index: 29; display: flex; align-items: center; gap: 8px; padding: 7px var(--ds-page-x); background: var(--wm-head); border-bottom: 1px solid var(--ds-border-2); }
+.wm-stepbar[hidden] { display: none; }
+.wm-stepbar .wm-grow { flex: 1; }
+.wm-stepbar .ds-btn[hidden] { display: none; }
+.wm-steplist { display: flex; gap: 4px; flex-wrap: wrap; }
+.wm-step { display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 12px 0 6px; border: 1px solid transparent; border-radius: 10px; background: none; cursor: pointer; color: var(--ds-text-2); font: inherit; font-size: var(--ds-fs-sm); font-weight: 600; }
+.wm-step:hover { background: var(--ds-surface); color: var(--ds-text); }
+.wm-step:focus-visible { outline: 2px solid var(--ds-focus); outline-offset: 2px; }
+.wm-step em { width: 24px; height: 24px; flex: none; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: 12px; font-weight: 700; border: 1px solid var(--ds-border-2); background: var(--ds-surface); color: var(--ds-text-2); }
+.wm-step[aria-current="step"] { background: var(--ds-surface); border-color: var(--ds-accent-line); color: var(--ds-text); }
+.wm-step[aria-current="step"] em { background: var(--ds-accent); border-color: var(--ds-accent); color: #fff; }
+.wm-cnt { min-width: 22px; height: 20px; padding: 0 7px; border-radius: 99px; display: inline-grid; place-items: center; background: var(--ds-surface-2); border: 1px solid var(--ds-border); font-size: 11px; font-weight: 700; color: var(--ds-text-2); }
+.wm-cnt:empty { display: none; }
+.wm-cnt.warn { background: var(--ds-warn-soft); border-color: transparent; color: color-mix(in srgb, var(--ds-warn) 75%, var(--ds-text)); }
+.ds-btn.wm-soft { background: var(--ds-accent-soft); border-color: var(--ds-accent-line); color: var(--ds-accent-text); }
+.ds-btn.wm-soft svg { order: 2; }
+@media (max-width: 860px) { .wm-step .wm-cnt { display: none; } }
+
+/* the start: no scripts yet */
+.wm-start { display: flex; min-height: calc(100vh - 150px); padding: 4px 0 20px; }
+.wm-start[hidden] { display: none; }
+.wm-start-drop { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; min-height: 220px; padding: 24px; border: 2px dashed var(--ds-accent-line); border-radius: 18px; background: var(--ds-surface); text-align: center; cursor: pointer; }
+.wm-start-drop:hover, .wm-start-drop:focus-visible, .wm-start-drop.drop-over { border-color: var(--ds-accent); background: var(--ds-accent-soft); outline: none; }
+.wm-start-drop > svg { width: 34px; height: 34px; color: var(--ds-accent-text); }
+.wm-start-drop > b { font-size: var(--ds-fs-md); }
+.wm-start-drop > span:not(.ds-btn) { font-size: var(--ds-fs-sm); color: var(--ds-text-2); max-width: 540px; }
+.wm-start-alt { padding: 22px 24px; border-radius: 18px; }
+.wm-start-card { display: flex; flex-direction: column; gap: 14px; padding: 22px; border-radius: 18px; }
+.wm-start-card .wm-start-drop { flex: 1; border-radius: 12px; }
+.wm-start-priv { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0; font-size: var(--ds-fs-sm); color: var(--ds-text-3); }
+.wm-start-priv svg { width: 16px; height: 16px; flex: none; }
+.wm-start-alt p:not(.ds-what-lead) { margin: 0; font-size: var(--ds-fs-sm); color: var(--ds-text-2); }
+.wm-start-btns { display: flex; gap: 10px; flex-wrap: wrap; }
+
+
+/* step 2: the toolbar and its More menu */
+#scripts-bar .wm-grow { flex: 1; }
+#scripts-bar .wm-bar-view { margin-left: 0; }
+.wm-menuwrap { position: relative; display: inline-flex; }
+.wm-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 40; width: 300px; max-height: calc(100vh - 200px); overflow: auto; padding: 6px; border: 1px solid var(--ds-border-2); border-radius: 12px; background: var(--ds-surface); box-shadow: var(--ds-shadow-2); }
+.wm-menu[hidden] { display: none; }
+.wm-menu hr { margin: 4px 6px; border: 0; border-top: 1px solid var(--ds-border); }
+.wm-mi { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 36px; padding: 6px 10px; border: 0; border-radius: 8px; background: none; color: var(--ds-text); font: inherit; font-size: var(--ds-fs-sm); font-weight: 600; text-align: left; cursor: pointer; }
+.wm-mi[hidden] { display: none; }
+.wm-mi svg { width: 16px; height: 16px; flex: none; color: var(--ds-text-2); }
+.wm-mi:hover, .wm-mi:focus-visible { background: var(--ds-accent-soft); outline: none; }
+.wm-mi[data-clear] { color: color-mix(in srgb, var(--ds-bad) 80%, var(--ds-text)); }
+/* its pop-ups (Overwrite, Paste from Excel, Defaults, What each box means): in the middle of the window, over a dimmed page */
+.wm-panel.wm-popup:not([hidden]) { position: fixed; z-index: 60; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(720px, calc(100vw - 32px)); max-height: calc(100vh - 48px); overflow: auto; margin: 0; padding: 16px 18px; background: var(--ds-surface); border-color: var(--ds-border-2); border-radius: 16px; box-shadow: 0 0 0 100vmax rgba(10, 8, 25, .5), var(--ds-shadow-2); }
+.wm-popup .wm-phead { display: flex; align-items: center; gap: 10px; margin: -4px 0 10px; }
+.wm-popup .wm-phead h3 { flex: 1; margin: 0; font-size: var(--ds-fs-md); }
+#common-pop .wm-common { margin: 0; border: 0; padding: 0; background: none; }
+#common-pop .wm-ctitle { font-size: 0; }   /* the pop-up's own title says it; the note "Stays in force" stays */
+#common-pop .wm-ctitle span { font-size: var(--ds-fs-xs); }
+#notes-pop .wm-notes { margin: 0; border: 0; padding: 0; }
+#notes-pop .wm-notes > summary { display: none; }
+
+/* one script's fields in a pop-up (table view) */
+dialog.wm-cdlg { width: min(1180px, calc(100vw - 96px)); max-width: none; max-height: calc(100vh - 96px); margin: auto; padding: 0; border: 1px solid var(--ds-border-2); border-radius: 18px; background: var(--ds-surface); color: var(--ds-text); box-shadow: var(--ds-shadow-2); font: 400 var(--ds-fs)/1.5 var(--ds-font); }
+dialog.wm-cdlg[open] { display: flex; flex-direction: column; }
+dialog.wm-cdlg::backdrop { background: rgba(10, 8, 25, .5); }
+.wm-cdlg-h { flex: none; display: flex; align-items: center; gap: 8px; padding: 10px 12px 10px 18px; background: var(--wm-head); border-bottom: 1px solid var(--ds-border-2); cursor: move; }
+.wm-cdlg-h h2 { margin: 0; font-size: var(--ds-fs-md); font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wm-cdlg-h .wm-grow { flex: 1; }
+.wm-cdlg-b { flex: 1; min-height: 0; overflow: auto; padding: 14px 18px; container: wmdlg / inline-size; }
+.wm-cdlg-f { flex: none; display: flex; align-items: center; gap: 8px; padding: 10px 18px; background: var(--ds-surface-2); border-top: 1px solid var(--ds-border); }
+.wm-cdlg-f .wm-grow { flex: 1; }
+#card-dlg .wm-script { margin: 0; border: 0; background: none; }
+#card-dlg .wm-script > .wm-script-head { padding: 0 0 12px; border: 0; background: none; cursor: default; }
+#card-dlg .wm-script-head [data-fold-card], #card-dlg .wm-script-head .wm-name { display: none; }
+#card-dlg .wm-script-body { padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; align-items: start; }
+#card-dlg .wm-script-body > .wm-plan { grid-column: 1 / -1; }
+#card-dlg .wm-script-body > div:not(.wm-plan) { border: 1px solid var(--ds-border); border-radius: 14px; padding: 4px 14px 14px; }
+#card-dlg .wm-script-body .wm-grid { grid-template-columns: minmax(0, 1fr); }
+#card-dlg .wm-f > small.wm-gh { display: block; }
+@container wmdlg (max-width: 900px) { #card-dlg .wm-script-body { grid-template-columns: minmax(0, 1fr); } #card-dlg .wm-script-body .wm-grid { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); } }
+#tv tr.is-open > td { background: var(--ds-accent-soft); }
+
+/* step 3: the machines this plan needs, beside the pools */
+.ds-card[data-fold="lg"] > .ds-card-body { display: grid; grid-template-columns: minmax(0, 1fr); column-gap: 18px; align-items: start; }
+.wm-need { border: 1px solid var(--ds-border-2); border-radius: 14px; background: var(--ds-surface); padding: 12px 14px; margin-top: 12px; }
+.wm-need h3 { margin: 0 0 6px; font-size: var(--ds-fs-md); font-weight: 700; }
+.wm-need p { margin: 0 0 8px; font-size: var(--ds-fs-sm); }
+.wm-need-l { display: grid; gap: 8px; }
+.wm-need-m { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 12px; padding: 8px 10px; border: 1px solid var(--ds-border); border-radius: 10px; font-size: var(--ds-fs-sm); }
+.wm-need-m b { grid-row: span 2; align-self: center; }
+.wm-need-m small { font-size: var(--ds-fs-xs); color: var(--ds-text-2); }
+.wm-need-bar { display: block; width: 100%; max-width: 240px; height: 6px; margin-top: 3px; border-radius: 99px; background: var(--ds-surface-2); border: 1px solid var(--ds-border); overflow: hidden; }
+.wm-need-bar i { display: block; height: 100%; background: var(--c-work); }
+@media (min-width: 1400px) {
+  .ds-card[data-fold="lg"] > .ds-card-body { grid-template-columns: minmax(0, 1fr) minmax(300px, 400px); }
+  .ds-card[data-fold="lg"] > .ds-card-body > :not(#lg-need) { grid-column: 1; }
+  .ds-card[data-fold="lg"] > .ds-card-body > #lg-need { grid-column: 2; grid-row: 1 / span 20; margin-top: 0; }
+}
+
+/* the chart, its phase bar and legend share one box no wider than the chart can be (300 px high), so the bar's phases
+   stay under the chart's time axis; on a wide screen the phase table sits beside it */
+.wm-chartbox { max-width: 1010px; }
+@media (min-width: 1400px) {
+  body.wm-step-4 .wm-chartrow { display: grid; grid-template-columns: minmax(0, 1010px) minmax(320px, 1fr); gap: 24px; align-items: center; }
+  body.wm-step-4 .wm-chartrow > .wm-phases { margin-top: 14px; }
+}
+/* the scripts table with room to spare: the name and the target boxes wider (the unit never on the number) */
+@container wmtv (min-width: 1461px) {   /* the compact table (≤ 1460) keeps its own widths */
+  .wm-tt th.c-name { width: 22%; }
+  .wm-tt tr[data-id] .wm-tn .ds-field { width: auto; flex: 1; min-width: 170px; }
+  .wm-tt tr[data-id] .wm-tu .ds-field { width: 86px; padding-right: 36px; }
+  .wm-tt tr[data-id] .wm-tu.nu .ds-field { width: 64px; padding-right: 8px; }
+}
+/* Load generators: the explanation folded under one line; a pool's three groups side by side on a wide screen */
+.wm-lghelp { margin-bottom: 12px; }
+.wm-lghelp > .wm-help { margin: 8px 0 0; }
+@media (min-width: 1300px) { body.wm-stepped #pools .wm-script-body { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 22px; align-items: start; } }
+@media (min-width: 1400px) { body.wm-step-4 .wm-tiles { grid-template-columns: repeat(6, minmax(0, 1fr)); } }   /* the result full width: tiles in even rows (6 + 5), not 10 + 1 */

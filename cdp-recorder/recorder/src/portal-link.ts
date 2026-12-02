@@ -1,5 +1,5 @@
 /**
- * portal-link.ts — the Windows side of recording started from the PerfX Studio Recorder page.
+ * portal-link.ts — the Windows side of recording started from the PerfX Studio page.
  *
  *  - registerLink(): makes perfx-recorder: links start this .exe, for the current Windows user only
  *    (HKCU\Software\Classes — no administrator rights). Run on every start of the packaged .exe, so
@@ -14,8 +14,9 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
-import { homedir } from "node:os";
+import { homedir, release } from "node:os";
 import { LINK_SCHEME, linkCommand, expandEnv, readAllowedPages } from "./portal-mode.js";
+import { barPrefsOf } from "./page-bar.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -39,9 +40,16 @@ async function regQuery(key: string, value: string | null): Promise<string | nul
  * Registers perfx-recorder: for this .exe. Skips the registry writes when it already points here.
  * Returns what happened, for the console; never throws (recording works without it, by double-click).
  */
+/** conhost.exe when it can run a program without a window (--headless: Windows 10 1809, build 17763, and later). */
+function headlessHost(): string | undefined {
+  const build = parseInt(String(release()).split(".")[2] ?? "0", 10);
+  const p = join(process.env.SystemRoot ?? "C:\\Windows", "System32", "conhost.exe");
+  return build >= 17763 && existsSync(p) ? p : undefined;
+}
+
 export async function registerLink(exePath = process.execPath): Promise<"registered" | "unchanged" | "failed"> {
   const root = `HKCU\\Software\\Classes\\${LINK_SCHEME}`;
-  const command = linkCommand(exePath);
+  const command = linkCommand(exePath, headlessHost());
   if ((await regQuery(`${root}\\shell\\open\\command`, null)) === command) return "unchanged";
   try {
     await execFileAsync("reg", ["add", root, "/ve", "/d", "URL:PerfX CDP Recorder", "/f"]);
@@ -87,6 +95,31 @@ export function saveAllowedPages(pages: string[], file = allowedPagesFile()): bo
   try {
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, JSON.stringify({ pages }, null, 2));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Where the floating bar's place (top / bottom, left / middle / right) is remembered — CDP_RECORDER_BAR_FILE overrides it. */
+export function barPrefsFile(): string {
+  return process.env.CDP_RECORDER_BAR_FILE || join(process.env.LOCALAPPDATA || homedir(), "PerfX", "cdp-recorder", "floating-bar.json");
+}
+
+/** The floating bar's remembered place; top, middle when the file is missing or unreadable. */
+export function loadBarPrefs(file = barPrefsFile()): { dock: string; pos: string } {
+  try {
+    return barPrefsOf(JSON.parse(readFileSync(file, "utf8")));
+  } catch {
+    return barPrefsOf(null);
+  }
+}
+
+/** Remembers the floating bar's place; never throws. */
+export function saveBarPrefs(prefs: unknown, file = barPrefsFile()): boolean {
+  try {
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, JSON.stringify(barPrefsOf(prefs), null, 2));
     return true;
   } catch {
     return false;
