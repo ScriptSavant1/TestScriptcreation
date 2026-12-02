@@ -23,6 +23,11 @@ All notable changes, newest first. "Not released yet" lists changes in the curre
 
 ### Script generation
 
+#### lre_ helpers: clean-up and documentation (step C5)
+
+- The converter's object-literal builder for JWT claims (`_buildJwtMapClaimsLiteral`) is removed: the helpers replaced it and nothing calls it. The old `generateDpopProof` call (after `lre_ensure(1)`) and the JavaScript `aud` step stay, for the two cases a helper cannot take (an argument with a backslash).
+- Local guides updated to the helper calls: a new `LRE-HELPERS-GUIDE`, and the JWT, DPoP, PKCE, authentication and VuGen protocol guides (generated-code examples, key lifetime, setup). Last check on the real VuGen engine with the final code: the 16 helper checks and the four converter scenarios (requests, tokens, proofs identical to before the change).
+
 #### Converter, VuGen: JWT and DPoP are written as helper calls (step C4)
 
 - The converter (Postman, Bruno, JMeter into VuGen Web HTTP/HTML) writes the JWT and the DPoP proofs as helper calls instead of `web_js_run` blocks. The primary JWT is `lre_jwt("_jwt_token", "{client_id}", "{token_url}", "{scope}", "{signing_kid}", "{private_key}");` (standard claims) or `lre_claim_*` lines and `lre_jwt_claims("_jwt_token", "{signing_kid}", "{secret}");` (any claims: a JWS, literal claims, a concatenated `aud` written as `lre_claim_text("aud", "https://{iam-host}/as/token.oauth2")`), in `vuser_init` for the first token (so a setup request can send it) and at the top of `Action`. A JWT for one request is `lre_jwt_every_call` / `lre_jwt_claims_every_call`, signed on every call; a proof is `lre_dpop("_dpop_proof", "{base_url}/orders", "GET", "{access_token}");`. The blocks that loaded `lre-utils.js`, started the DPoP key, worked out the `aud` and set the expiry are gone: the helpers, written into `globals.h` when the script has a JWT or DPoP, do it. The renewal logic is the existing one (`_jwt_expires_at`, nine minutes, in `lre-utils.js`); nothing was added to it.

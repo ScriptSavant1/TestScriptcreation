@@ -1320,50 +1320,6 @@ static void perfx_basic(const char *param_name, const char *credentials) {
     );
   }
 
-  /**
-   * Builds the JS object-literal string (for web_js_run's Code=) and any
-   * lr_save_string() pre-step for a dynamic `aud`, for the Map-based JWT
-   * path (createJWTFromMap/refreshJWTFromMap). Every claim value must
-   * already be resolved via LR.getParam() inside the literal itself — unlike
-   * DevWeb's getJwtTokenFromMap(), nothing is resolved at runtime here.
-   * audVarName: the LR parameter name to store the resolved aud under —
-   * callers pick one that won't collide across call sites (e.g. per-request
-   * JWTs suffix it with the request's own output var).
-   */
-  _buildJwtMapClaimsLiteral(cm, audVarName, indent) {
-    const expOffset = cm.expOffset || 600;
-    const hasDynAud = !!cm._audTemplate;
-    const audParam = hasDynAud ? audVarName : cm.aud;
-    const audPreStep = hasDynAud
-      ? this._buildJwtAudResolutionStep(cm._audTemplate, audVarName, indent)
-      : "";
-
-    const claimParts = [];
-    if (audParam) claimParts.push(`aud:LR.getParam('${audParam}')`);
-    if (cm.iss) claimParts.push(`iss:LR.getParam('${cm.iss}')`);
-    if (cm.sub) claimParts.push(`sub:LR.getParam('${cm.sub}')`);
-    if (cm.scope) claimParts.push(`scope:LR.getParam('${cm.scope}')`);
-    for (const [claimName, paramName] of Object.entries(cm.extraClaims || {})) {
-      // Key quoted — claim names are arbitrary script-sourced strings and can
-      // contain characters invalid in a bare JS identifier (e.g. a hyphenated
-      // claim like "custom-intent-id" would otherwise parse as a
-      // subtraction expression instead of an object key).
-      claimParts.push(`${this._jsSingleQuotedForCString(claimName)}:LR.getParam('${paramName}')`);
-    }
-    for (const [claimName, value] of Object.entries(cm.literalClaims || {})) {
-      claimParts.push(`${this._jsSingleQuotedForCString(claimName)}:${this._jsSingleQuotedForCString(value)}`);
-    }
-    if (cm.typ && cm.typ !== "JWT") {
-      claimParts.push(`_typ:${this._jsSingleQuotedForCString(cm.typ)}`);
-    }
-    if (cm.alg && cm.alg !== "PS256") {
-      claimParts.push(`_alg:${this._jsSingleQuotedForCString(cm.alg)}`);
-    }
-    claimParts.push(`_expOffset:${expOffset}`);
-
-    return { objLiteral: `{${claimParts.join(",")}}`, audPreStep };
-  }
-
   generateVuserInitC() {
     // NTLM / Kerberos web_set_user is in Action (see generateActionC), like the Recorder and Script Studio
     const ntlmBlock = "";
