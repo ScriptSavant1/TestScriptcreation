@@ -49,7 +49,7 @@ body.has-shell #portal-home.hm { width: 100%; max-width: var(--ds-page-max); mar
 .hm-map-in { display: flex; flex-direction: column; gap: 12px; }
 .hm-map-in li { display: flex; align-items: center; gap: 10px; height: 42px; padding: 0 12px 0 8px; border-radius: 10px; background: var(--ds-surface); border: 1px solid var(--ds-border); box-shadow: 0 4px 14px -6px rgba(15, 23, 42, .18); font-size: var(--ds-fs-sm); font-weight: 600; color: var(--ds-text); white-space: nowrap; }
 .hm-map-out { display: flex; flex-direction: column; padding: 4px 0; border-radius: 12px; background: var(--ds-surface); border: 1px solid var(--ds-border); box-shadow: 0 8px 24px -10px rgba(15, 23, 42, .22); }
-.hm-map-out li { display: flex; align-items: center; gap: 12px; height: 48px; padding: 0 16px 0 12px; font-size: var(--ds-fs-sm); font-weight: 600; color: var(--ds-text); white-space: nowrap; }
+.hm-map-out li { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 4px 16px 4px 12px; font-size: var(--ds-fs-sm); font-weight: 600; line-height: 1.25; color: var(--ds-text); }   /* a long label wraps inside its row (BUG-191: "LRE scenario (Vusers, pacing)" ran out of the box at 1280 to 1366 px) */
 .hm-map-out li + li { border-top: 1px solid var(--ds-border); }
 .hm-chip-ico { width: 28px; height: 28px; flex: none; border-radius: 8px; display: grid; place-items: center; color: var(--c); background: color-mix(in srgb, var(--c) 13%, transparent); }
 .hm-chip-ico svg { width: 15px; height: 15px; }

@@ -551,6 +551,10 @@ All notable changes, newest first. "Not released yet" lists changes in the curre
 
 ### Portal
 
+#### Home picture: a long label wraps inside its row (BUG-191)
+
+- In the welcome picture the label "LRE scenario (Vusers, pacing)" ran out of its box at window widths of about 1280 to 1366 px, in both themes. A label in the output list now wraps inside its row when the column is too narrow; the row keeps its height, so the box, the arrow and the wires are as before. Measured at six widths in both themes: no label is longer than its row any more.
+
 #### One start page for every tool, as Script Studio
 
 - Postman / Bruno, JMeter, Workload Modeller, Results Analyser and HAR Explorer open on the same start as Script Studio: a short band (icon, name, tagline) and two cards in the middle of the page — the main action (add your files, drop your scripts, pick the run, drop a .har file) and "What it does".
