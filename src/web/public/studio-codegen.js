@@ -3803,10 +3803,14 @@ function genVuserInit() {
 function genVuserEnd() {
   return "vuser_end()\n{\n\treturn 0;\n}\n";
 }
+/** lre_helpers.h: the lre_ helpers the generated code calls and nothing else ('' when it calls none; shared/vugen-codegen.js). */
+function genLreHelpersH(code) {
+  return VugenCodegen.lreHelpersFor(code);
+}
 function genGlobalsH() {
   // VuGen parameters set by web_reg_save_param are runtime-managed — no char* declarations needed.
-  // lre_dpop / lre_pkce (shared/vugen-codegen.js): JWT, DPoP and PKCE through lre-utils.js
-  const lre = S.hasDpop || S.hasPkce ? `//--------------------------------------------------------------------\n// lre_ helpers (lre-utils.js)\n${VugenCodegen.LRE_HELPERS_C}\n` : "";
+  // the lre_ helpers the script calls (DPoP, PKCE) are in lre_helpers.h, which holds only those (genLreHelpersH)
+  const lre = S.scripts && S.scripts.lreh ? `#include "lre_helpers.h"\n\n` : "";
   return `#ifndef _GLOBALS_H\n#define _GLOBALS_H\n\n//--------------------------------------------------------------------\n// Include Files\n#include "lrun.h"\n#include "web_api.h"\n#include "lrw_custom_body.h"\n\n//--------------------------------------------------------------------\n// Global Variables\n\n${lre}#endif // _GLOBALS_H\n`;
 }
 
@@ -3857,7 +3861,7 @@ Profiles=Default Profile
 Default Profile=default.cfg
 [ExtraFiles]
 globals.h=
-[Modified Actions]
+${S.scripts && S.scripts.lreh ? "lre_helpers.h=\n" : ""}[Modified Actions]
 vuser_init=0
 Action=1
 vuser_end=0
@@ -3901,7 +3905,7 @@ function genScriptUploadMetadata(scriptName) {
     <FileEntry Name="default.cfg" Filter="4" />
     <FileEntry Name="default.usp" Filter="4" />
     <FileEntry Name="globals.h" Filter="2" />
-${paramEntries}    <FileEntry Name="Bookmarks.xml" Filter="1" />
+${S.scripts && S.scripts.lreh ? '    <FileEntry Name="lre_helpers.h" Filter="2" />\n' : ""}${paramEntries}    <FileEntry Name="Bookmarks.xml" Filter="1" />
     <FileEntry Name="Breakpoints.xml" Filter="1" />
     <FileEntry Name="custom_body_variables.txt" Filter="1" />
     <FileEntry Name="lrw_custom_body.h" Filter="1" />

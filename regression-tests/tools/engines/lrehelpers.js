@@ -103,8 +103,10 @@ function makeScript(dir, action, { withLib = true } = {}) {
   fs.writeFileSync(path.join(dir, 'vuser_init.c'), 'vuser_init()\n{\n    char *k;\n    k = lr_get_attrib_string("private_key");\n    if (k) lr_save_string(k, "private_key");\n    return 0;\n}\n');
   fs.writeFileSync(path.join(dir, 'vuser_end.c'), 'vuser_end()\n{\n    return 0;\n}\n');
   fs.writeFileSync(path.join(dir, 'Action.c'), action);
-  const g = fs.readFileSync(path.join(dir, 'globals.h'), 'utf8');
-  fs.writeFileSync(path.join(dir, 'globals.h'), g.replace(/#endif\s*$/, '\n' + V.LRE_HELPERS_C + '\n#endif\n'));
+  // the layout the tools write: the helpers the script calls in lre_helpers.h, included once from globals.h
+  const g = fs.readFileSync(path.join(dir, 'globals.h'), 'utf8').replace(/\n*#include "lre_helpers\.h"\n*/, '\n').replace(/#endif\s*$/, '');
+  fs.writeFileSync(path.join(dir, 'lre_helpers.h'), V.lreHelpersFor(action));
+  fs.writeFileSync(path.join(dir, 'globals.h'), g + '\n#include "lre_helpers.h"\n\n#endif\n');
 }
 function run(dir, out, iters) {
   execFileSync(process.execPath, [path.join(__dirname, 'runvugen.js'), dir, out, '--iters=' + iters], { stdio: 'ignore' });

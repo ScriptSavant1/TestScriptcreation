@@ -49,7 +49,7 @@ describe('studio-codegen.js — every Code= string written for DPoP is valid Jav
     const S = { entries1: [], bgDecisions: new Map(), hasDpop: true, dpopKeyVar: null };
     // eslint-disable-next-line no-new-func
     const factory = new Function('S', 'VuGenCodeGen', 'VugenCodegen', 'VUGEN_TEMPLATES',
-      code + '\nreturn { genVuserInit, genGlobalsH };'
+      code + '\nreturn { genVuserInit, genGlobalsH, genLreHelpersH };'
     );
     return { fns: factory(S, {}, require('../../src/web/public/shared/vugen-codegen.js'), {}), S };
   }
@@ -62,11 +62,16 @@ describe('studio-codegen.js — every Code= string written for DPoP is valid Jav
 
   test('the init Code= string in globals.h is valid JavaScript (no stray colon), and so is every other one', () => {
     const { fns } = loadStudioCodegen();
-    const gh = fns.genGlobalsH();
+    // the helper file for a script that calls the DPoP and PKCE helpers (what Script Studio writes into lre_helpers.h)
+    const gh = fns.genLreHelpersH('lre_dpop("_p", "{u}", "GET", ""); lre_pkce();');
     expect(gh).toContain("Code=initDpopKey(LR.getParam('dpop_jwk')); '2';");
     expect(gh).not.toMatch(/'2':|'1':/);
     const codes = [...gh.matchAll(/"Code=([^"]*)"/g)].map((m) => m[1]);
-    expect(codes.length).toBeGreaterThanOrEqual(8);
+    expect(codes.length).toBeGreaterThanOrEqual(5);   // the state check, the load, the key, the proof, the PKCE call
     for (const c of codes) expect(() => new Function(c)).not.toThrow();
+    // and the same for every helper there is
+    const all = [...require('../../src/web/public/shared/vugen-codegen.js').LRE_HELPERS_C.matchAll(/"Code=([^"]*)"/g)].map((m) => m[1]);
+    expect(all.length).toBeGreaterThanOrEqual(8);
+    for (const c of all) expect(() => new Function(c)).not.toThrow();
   });
 });

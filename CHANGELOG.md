@@ -23,6 +23,11 @@ All notable changes, newest first. "Not released yet" lists changes in the curre
 
 ### Script generation
 
+#### VuGen: globals.h stays small, the lre_ helpers are in their own file and only the ones a script calls
+
+- globals.h (compiled once for each Vuser, in the same file as the actions) used to carry every lre_ helper and every random-value helper, about 12 KB, whether the script used them or not. Now the converters and Script Studio write `lre_helpers.h` only when the script calls an lre_ helper, holding just the helpers it calls and what they need (a JWT script: about 3.7 KB; no DPoP, PKCE or claims code), and globals.h only includes it once (include guard). The random-value helpers (`gen_uuid`, `gen_csrf_token`, `gen_hex64` and the generator under them) are written only when the script calls them. A script with no helper gets a 115-byte globals.h and no helper file. `lre_helpers.h` is listed in the `.usr` (`[ExtraFiles]`) and in `ScriptUploadMetadata.xml`, and is in Script Studio's ZIP.
+- The logic of the helpers is unchanged. Shared builder: `lreUsed` / `lreHelpersFor` in `shared/vugen-codegen.js`. Tests: `lreHelperParts.test.js` (which helpers a text calls, what each file holds, every combination compiled alone with `-Wall -Wextra -Werror`, a JWT-only and a DPoP-only header that produce valid tokens, what globals.h holds). Checked on the real VuGen and DevWeb engines with the sample JWT collection from the converter page (the JWT verifies on the wire in every iteration) and with `lrehelpers.js` (16 of 16).
+
 #### VuGen JWT: non-ASCII claim text is written once, as UTF-8 (BUG-193)
 
 - An accent, Chinese text or an emoji in a JWT claim (or in the header `kid`) was written wrongly into every VuGen token: VuGen gives JavaScript the text of a parameter or a C string as one character for each byte, so UTF-8 text was encoded a second time ("ü" became "Ã¼"). `lre-utils.js` now keeps a string that is only bytes and well-formed UTF-8 as it is, and encodes any other string as UTF-8 (a surrogate pair as one 4-byte character, a lone surrogate as U+FFFD). ASCII tokens are unchanged. On the real VuGen engine the claim `"ü 😀 é"` and the `kid` `"kü"` now come out right (before: garbled). `lre-utils.js` is 67,523 bytes (the size guard is 70,000).

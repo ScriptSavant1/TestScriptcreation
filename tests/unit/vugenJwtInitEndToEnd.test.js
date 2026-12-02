@@ -99,10 +99,12 @@ describe('VuGen vuser_init JWT — full chain from default.cfg to a verified tok
     expect(code).not.toMatch(/web_js_run|Code=|SOURCES/);   // so no "//" for VuGen to warn about (MWAR-26311), and no JavaScript to get wrong
     expect(code).toContain('lre_claim_text("aud", "https://{iam-host}/as/token.oauth2");');
     expect(code).toContain('lre_jwt_claims("_jwt_token", "{signing_kid}", "{secret}");');
-    expect(g.generateGlobalsH()).toContain('static int lre_jwt_claims(');
+    expect(g.generateGlobalsH(code)).toContain('#include "lre_helpers.h"');
+    expect(g.generateLreHelpersH(code)).toContain('static int lre_jwt_claims(');
+    expect(g.generateLreHelpersH(code)).not.toContain('static int lre_dpop(');   // only what vuser_init calls
 
     // 3. Run them: the parameters are what lr_get_attrib_string() gives, the helpers are the compiled globals.h text, the JavaScript is the real library.
-    const harness = buildHarness();
+    const harness = buildHarness(g.generateLreHelpersH(code));
     const vu = new Vuser(harness.exe);
     try {
       for (const [k, v] of Object.entries(lrParams)) await vu.set(k, v);

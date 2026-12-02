@@ -560,7 +560,9 @@ class WebHttpScriptGenerator {
     // 4. Generate remaining C source files (vuser_init uses this.parameters for logging)
     const vuserInitC = tidyC(this.generateVuserInitC());
     const vuserEndC = tidyC(this.generateVuserEndC());
-    const globalsH = this.generateGlobalsH();
+    const allC = actionC + vuserInitC + vuserEndC;
+    const globalsH = this.generateGlobalsH(allC);
+    const lreHelpersH = this.generateLreHelpersH(allC);
 
     // 5. Write C files
     if (!fs.existsSync(outputDir)) fs.mkdirSync(outputDir, { recursive: true });
@@ -569,6 +571,8 @@ class WebHttpScriptGenerator {
     fs.writeFileSync(path.join(outputDir, "vuser_init.c"), vuserInitC, "utf8");
     fs.writeFileSync(path.join(outputDir, "vuser_end.c"), vuserEndC, "utf8");
     fs.writeFileSync(path.join(outputDir, "globals.h"), globalsH, "utf8");
+    if (lreHelpersH) fs.writeFileSync(path.join(outputDir, "lre_helpers.h"), lreHelpersH, "utf8");
+    this.mandatoryFilesGen.hasLreHelpers = !!lreHelpersH;   // listed in the .usr and the upload manifest
 
     // 6. Write extracted base64/body data files to data/ subfolder
     if (this.extractedDataFiles.size > 0) {
@@ -1074,7 +1078,18 @@ class WebHttpScriptGenerator {
 
   // ─── C Source File Generation ────────────────────────────────────────────────
 
-  generateGlobalsH() {
+  /**
+   * globals.h: the declarations every action file sees (VuGen compiles globals.h once, then vuser_init.c, Action.c and vuser_end.c, as
+   * one file). With `code` (the text of the three action files) it holds only the random-value helpers that code calls and, when it
+   * calls an lre_ helper, the line that includes lre_helpers.h (generateLreHelpersH); without it, every helper (the old file).
+   */
+  generateGlobalsH(code) {
+    const all = code === undefined;
+    const usesUuid = all || /\bgen_uuid\s*\(/.test(code);
+    const usesCsrf = all || /\bgen_csrf_token\s*\(/.test(code);
+    const usesHex = all || /\bgen_hex64\s*\(/.test(code);
+    const usesRand = usesUuid || usesCsrf || usesHex;
+    const usesLre = all ? this.hasJwt || this.hasDpop : _lre.lreUsed(code).length > 0;
     const scriptName =
       this.collection.info?.name || this.collection.name || "VuGenScript";
 
@@ -1119,7 +1134,7 @@ class WebHttpScriptGenerator {
 #include "web_api.h"
 #include "lrw_custom_body.h"
 
-${jsr223Decls}/* Random values the script makes: rand() gives 15 bits, so each 16-bit group mixes two calls; seeded once per
+${jsr223Decls}${usesRand ? `/* Random values the script makes: rand() gives 15 bits, so each 16-bit group mixes two calls; seeded once per
    Vuser (its time and Vuser id), so two Vusers do not make the same values. */
 static int perfx_r16(void) {
     static int seeded = 0;
@@ -1137,7 +1152,7 @@ static unsigned int perfx_r32(void) {
     return ((unsigned int)perfx_r16() << 16) | (unsigned int)perfx_r16();
 }
 
-static void gen_uuid(const char *param_name) {
+` : ""}${usesUuid ? `static void gen_uuid(const char *param_name) {
     lr_param_sprintf(param_name,
         "%04x%04x-%04x-4%03x-%04x-%04x%04x%04x",
         perfx_r16(), perfx_r16(),
@@ -1147,20 +1162,25 @@ static void gen_uuid(const char *param_name) {
         perfx_r16(), perfx_r16(), perfx_r16());
 }
 
-${this._basicHelper()}static void gen_csrf_token(const char *param_name) {
+` : ""}${this._basicHelper()}${usesCsrf ? `static void gen_csrf_token(const char *param_name) {
     lr_param_sprintf(param_name,
         "%08x%08x%08x%08x",
         perfx_r32(), perfx_r32(), perfx_r32(), perfx_r32());
 }
 
-static void gen_hex64(const char *param_name) {
+` : ""}${usesHex ? `static void gen_hex64(const char *param_name) {
     lr_param_sprintf(param_name,
         "%08x%08x%08x%08x%08x%08x%08x%08x",
         perfx_r32(), perfx_r32(), perfx_r32(), perfx_r32(), perfx_r32(), perfx_r32(), perfx_r32(), perfx_r32());
 }
 
-${this.hasJwt || this.hasDpop ? "/* lre_ helpers (lre-utils.js): JWT and DPoP */\n" + _lre.LRE_HELPERS_C + "\n" : ""}#endif
+` : ""}${usesLre ? "#include \"lre_helpers.h\"\n\n" : ""}#endif
 `;
+  }
+
+  /** lre_helpers.h: the lre_ helpers the code calls and nothing else ('' when it calls none; shared/vugen-codegen.js). */
+  generateLreHelpersH(code) {
+    return _lre.lreHelpersFor(code);
   }
 
   /**

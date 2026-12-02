@@ -235,7 +235,7 @@
   // use already exists in lre-utils.js, so old and new scripts work with the same library. Design:
   // Docs/redesign/lre-helpers-design.md; proof: tests/unit/lreHelpersC.test.js (the C text is compiled, run against
   // the real library and compared with what the generators wrote before).
-  var LRE_HELPERS_C = String.raw`/* ==================================================================
+  var LRE_RAW = String.raw`/* ==================================================================
    lre_ helpers: JWT (PS256), DPoP and PKCE through lre-utils.js
 
    They only say what to sign and with what values; they load lre-utils.js
@@ -561,6 +561,56 @@ static int lre_pkce(void)
 }
 `;
 
+  // The helpers a script uses, and only those. The C text above is cut into parts at its own comments; each part names the parts it
+  // needs; a script's helper file (lre_helpers.h, included once from globals.h) is made from the parts its code calls.
+  function lreCut(from, to) { var a = LRE_RAW.indexOf(from), b = to ? LRE_RAW.indexOf(to) : LRE_RAW.length; return LRE_RAW.slice(a, b); }
+  var LRE_PARTS = [
+    // [name, needs, C text]
+    ['core', [], lreCut('/* "0" nothing loaded', '/* "{private_key}" and "private_key"') + lreCut('/* a signed token', '/* ---- DPoP ---- */')],
+    ['ref', ['core'], lreCut('/* "{private_key}" and "private_key"', '/* a signed token')],
+    ['dpop', ['core'], lreCut('/* ---- DPoP ---- */', '/* ---- JWT with the standard claims (iss')],
+    ['jwt', ['core', 'ref'], lreCut('/* ---- JWT with the standard claims (iss', '/* ---- JWT with the standard claims, signed on every call')],
+    ['jwt_every', ['core', 'ref'], lreCut('/* ---- JWT with the standard claims, signed on every call', '/* ---- JWT with any claims')],
+    ['claims', ['core'], lreCut('static char lre_claims[8192];', '/* "0" nothing loaded') + lreCut('/* ---- JWT with any claims', '/* signs the claims; a JWT already made')],
+    ['jwt_claims', ['core', 'ref', 'claims'], lreCut('/* signs the claims; a JWT already made', '/* signs the claims on every call')],
+    ['jwt_claims_every', ['core', 'ref', 'claims'], lreCut('/* signs the claims on every call', '/* ---- PKCE')],
+    ['pkce', ['core'], lreCut('/* ---- PKCE', null)],
+  ];
+  // the public name of each helper and the part that holds it
+  var LRE_NAMES = {
+    lre_ensure: 'core', lre_dpop: 'dpop', lre_jwt: 'jwt', lre_jwt_every_call: 'jwt_every', lre_claim_text: 'claims', lre_claim_literal: 'claims',
+    lre_claim_param: 'claims', lre_claim_number: 'claims', lre_jwt_claims: 'jwt_claims', lre_jwt_claims_every_call: 'jwt_claims_every', lre_pkce: 'pkce'
+  };
+  var LRE_HEAD = '/* lre_ helpers: JWT (PS256), DPoP and PKCE through lre-utils.js (guide: LRE-HELPERS-GUIDE).\n' +
+    '   They load lre-utils.js when this iteration\'s JavaScript engine lacks it, start the DPoP key, and return 0 or -1\n' +
+    '   after one lr_error_message that never holds a key, token or proof. {name} in an argument is a parameter; a key is\n' +
+    '   passed by the name of its parameter. The primary JWT is renewed by _jwt_expires_at (nine minutes). */\n';
+
+  /** The names of the lre_ helpers a C text calls, e.g. ['lre_jwt'] (nothing for a text that calls none). */
+  function lreUsed(code) {
+    var found = [], re = /\blre_[a-z_]+(?=\s*\()/g, m;
+    code = String(code || '');
+    while ((m = re.exec(code)) !== null) if (LRE_NAMES[m[0]] && found.indexOf(m[0]) < 0) found.push(m[0]);
+    return found;
+  }
+  function lreAssemble(partNames) {
+    var want = {}, i, j, text = '';
+    for (i = 0; i < partNames.length; i++) {
+      want[partNames[i]] = true;
+      for (j = 0; j < LRE_PARTS.length; j++) if (LRE_PARTS[j][0] === partNames[i]) LRE_PARTS[j][1].forEach(function (n) { want[n] = true; });
+    }
+    for (i = 0; i < LRE_PARTS.length; i++) if (want[LRE_PARTS[i][0]]) text += LRE_PARTS[i][2];
+    return text;
+  }
+  /** The helper file (lre_helpers.h) for the code of a script: only the helpers it calls and what they need; '' when it calls none. */
+  function lreHelpersFor(code) {
+    var used = lreUsed(code);
+    if (!used.length) return '';
+    return '#ifndef _LRE_HELPERS_H\n#define _LRE_HELPERS_H\n\n' + LRE_HEAD + '\n' + lreAssemble(used.map(function (n) { return LRE_NAMES[n]; })) + '\n#endif\n';
+  }
+  // every helper, without the include guard (the tests compile this)
+  var LRE_HELPERS_C = LRE_HEAD + '\n' + lreAssemble(LRE_PARTS.map(function (p) { return p[0]; }));
+
   // A C string literal for a helper argument. lr_eval_string removes a backslash from a text, so a text with one
   // cannot be passed as it is: the writers return null for it and the generator keeps the old way for that script.
   function lreArg(s, literal) {
@@ -623,6 +673,8 @@ static int lre_pkce(void)
   exports.vugenRegexpScope  = vugenRegexpScope;
   exports.escapeCString     = esc; // exposed so callers don't need core/utils too
   exports.LRE_HELPERS_C     = LRE_HELPERS_C;
+  exports.lreUsed           = lreUsed;
+  exports.lreHelpersFor     = lreHelpersFor;
   exports.lreDpopCall       = lreDpopCall;
   exports.lreJwtCall        = lreJwtCall;
   exports.lreClaimsCalls    = lreClaimsCalls;

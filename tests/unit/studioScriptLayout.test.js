@@ -29,7 +29,7 @@ function loadStudio() {
   // eslint-disable-next-line no-new-func
   const factory = new Function('PageResources', 'HostParams', 'VugenCodegen', 'VUGEN_TEMPLATES',
     read('VuGen-Script-Studio-constants.js') + '\n' + read('VuGen-Script-Studio-correlation.js') + '\n' + read('studio-codegen.js') +
-    '\nreturn { S, genActionC, genVuserInit, genGlobalsH, genMainJS, genDefaultCfg, _cChunks, _cUrlToJs, escBodyBinary: typeof escBodyBinary === "function" ? escBodyBinary : null };');
+    '\nreturn { S, genActionC, genVuserInit, genGlobalsH, genLreHelpersH, genMainJS, genDefaultCfg, _cChunks, _cUrlToJs, escBodyBinary: typeof escBodyBinary === "function" ? escBodyBinary : null };');
   return factory(PageResources, HostParams, VugenCodegen, {});
 }
 
@@ -53,8 +53,11 @@ function generate(r, entries, correlations = []) {
   const ac = r.genActionC(entries, correlations);
   const vi = r.genVuserInit();
   const mj = r.genMainJS(entries, correlations);
+  // as studio-app.js does: the helper file the code calls, then globals.h (which includes it)
+  const lreh = r.genLreHelpersH(ac + vi);
+  r.S.scripts = Object.assign(r.S.scripts || {}, { lreh });
   const gh = r.genGlobalsH();
-  return { ac, vi, mj, gh };
+  return { ac, vi, mj, gh, lreh };
 }
 
 describe('Studio scripts — vuser_init layout', () => {
@@ -123,15 +126,20 @@ describe('Studio scripts — DPoP proofs (checked against a DPoP verifier with V
   test('"Simulate a new user" empties the JavaScript engine: lre_dpop (globals.h) loads lre-utils.js again and starts the key when it is missing; no block does it in Action or vuser_init', () => {
     const r = loadStudio();
     r.S.hasDpop = true; r.S.dpopTokenVar = 'AccessToken';
-    const { ac, vi, gh } = generate(r, dpopRecording());
+    const { ac, vi, gh, lreh } = generate(r, dpopRecording());
     expect(ac).not.toMatch(/SOURCES|initDpopKey|lre-utils/);
     expect(vi).not.toMatch(/web_js_run|SOURCES|initDpopKey|DPoP Initialization/);
     expect(vi).toContain('SETUP REQUIRED');                                  // the file still has to be renamed and added as an extra file
-    expect(gh).toContain('static int lre_dpop(const char *out_param, const char *url, const char *method, const char *access_token)');
-    expect(gh).toMatch(/"Code=initDpopKey\(LR\.getParam\('dpop_jwk'\)\); '2';",\n\s*"ResultParam=_lre_state",/);   // the key: a new one each iteration, or dpop_jwk
-    expect(gh).toMatch(/SOURCES,\n\s*"File=lre-utils\.js", ENDITEM,/);
-    expect(gh.indexOf('#include "lrw_custom_body.h"')).toBeLessThan(gh.indexOf('static int lre_dpop('));
+    // globals.h only includes lre_helpers.h, which holds the helper the script calls (lre_dpop) and what it needs, nothing else
+    expect(gh).toContain('#include "lre_helpers.h"');
+    expect(gh).not.toContain('static int lre_');
+    expect(lreh).toContain('static int lre_dpop(const char *out_param, const char *url, const char *method, const char *access_token)');
+    expect(lreh).not.toMatch(/lre_pkce|lre_jwt|lre_claim/);
+    expect(lreh).toMatch(/"Code=initDpopKey\(LR\.getParam\('dpop_jwk'\)\); '2';",\n\s*"ResultParam=_lre_state",/);   // the key: a new one each iteration, or dpop_jwk
+    expect(lreh).toMatch(/SOURCES,\n\s*"File=lre-utils\.js", ENDITEM,/);
+    expect(gh.indexOf('#include "lrw_custom_body.h"')).toBeLessThan(gh.indexOf('#include "lre_helpers.h"'));
     expect(gh.trimEnd().endsWith('#endif // _GLOBALS_H')).toBe(true);
+    expect(lreh.trimEnd().endsWith('#endif')).toBe(true);
   });
 
   test('a script without DPoP or PKCE has no helpers in globals.h (REGRESSION: the file is as it was)', () => {
@@ -163,11 +171,13 @@ describe('Studio scripts — PKCE, bodies, DevWeb sign-in', () => {
   test('PKCE: lre_pkce() makes the verifier and the challenge at the start of every iteration and loads lre-utils.js itself', () => {
     const r = loadStudio();
     r.S.hasPkce = true;
-    const { ac, vi, gh } = generate(r, [ent('https://login.example.com/authorize?code_challenge=x')]);
+    const { ac, vi, gh, lreh } = generate(r, [ent('https://login.example.com/authorize?code_challenge=x')]);
     expect(ac).toContain('\t// PKCE — generate fresh code_verifier and code_challenge for this iteration\n\tlre_pkce();\n');
     expect(ac).not.toMatch(/web_js_run|generatePkce|SOURCES/);
     expect(vi).not.toMatch(/web_js_run|SOURCES/);
-    expect(gh).toContain('static int lre_pkce(void)');
+    expect(gh).toContain('#include "lre_helpers.h"');
+    expect(lreh).toContain('static int lre_pkce(void)');
+    expect(lreh).not.toMatch(/lre_dpop|lre_jwt|lre_claim/);
   });
 
   test('BUG-192, DevWeb: the PKCE block makes a 43-character verifier (RFC 7636: 43 to 128) and its SHA-256 challenge — the block is run', async () => {

@@ -87,7 +87,8 @@ const verifyEs = (proof) => { const [h, p, s] = proof.split('.'); return crypto.
 const readCommandArgs = (cfg) => { const out = {}; for (const line of (cfg.split('[CommandArguments]')[1] || '').split('\n')) { const i = line.indexOf('='); if (i > 0) out[line.slice(0, i)] = line.slice(i + 1).replace(/\r$/, ''); } return out; };
 
 (hasGcc ? describe : describe.skip)('converter VuGen scripts with JWT and DPoP: the helper calls it writes, carried out', () => {
-  let tmp, harness;
+  let tmp;
+  const harnesses = {};
   const files = {};
   const users = [];
 
@@ -101,15 +102,16 @@ const readCommandArgs = (cfg) => { const out = {}; for (const line of (cfg.split
       files[name] = {};
       for (const f of fs.readdirSync(path.join(tmp, 'out-' + name))) if (fs.statSync(path.join(tmp, 'out-' + name, f)).isFile()) files[name][f] = fs.readFileSync(path.join(tmp, 'out-' + name, f), 'utf8');
     }
-    harness = buildHarness(files['claims-jwt']['globals.h'].slice(files['claims-jwt']['globals.h'].indexOf('/* lre_ helpers'), files['claims-jwt']['globals.h'].lastIndexOf('#endif')));
+    // every script is run with the lre_helpers.h the converter wrote for IT: only the helpers that script calls
+    for (const name of Object.keys(COLLECTIONS)) harnesses[name] = buildHarness(files[name]['lre_helpers.h']);
   });
-  afterAll(() => { if (harness) harness.dispose(); if (tmp) fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); });
+  afterAll(() => { for (const h of Object.values(harnesses)) h.dispose(); if (tmp) fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); });
   afterEach(async () => { for (const u of users.splice(0)) { u.close(); await u.exited; } });
 
   /** vuser_init once, then the Action calls in each iteration (a new iteration empties the JavaScript engine, the parameters stay). */
   async function run(name, iterations) {
     const f = files[name];
-    const vu = new Vuser(harness.exe);
+    const vu = new Vuser(harnesses[name].exe);
     users.push(vu);
     for (const [k, v] of Object.entries(readCommandArgs(f['default.cfg']))) await vu.set(k, v);
     await vu.set('access_token', 'AT-123.abc');
@@ -119,12 +121,19 @@ const readCommandArgs = (cfg) => { const out = {}; for (const line of (cfg.split
     return { vu, init, iters };
   }
 
-  test('no generated file loads lre-utils.js or runs JavaScript: the helpers (globals.h) do; the setup note and the extra-file entry stay', () => {
+  test('no generated file loads lre-utils.js or runs JavaScript: the helpers (lre_helpers.h, included once from globals.h) do; the setup note and the extra-file entry stay', () => {
     for (const name of Object.keys(COLLECTIONS)) {
       const f = files[name];
       expect([name, /web_js_run|SOURCES|File=lre-utils|generateDpopProof|initDpopKey|refreshJWT|createJWT|DPoP Initialization/.test(f['Action.c'] + f['vuser_init.c'])]).toEqual([name, false]);
-      expect(f['globals.h']).toContain('/* lre_ helpers (lre-utils.js)');
+      expect(f['globals.h']).toContain('#include "lre_helpers.h"');
+      expect(f['globals.h'].length).toBeLessThan(400);                       // globals.h stays small: the helpers are in their own file
+      expect(f['globals.h']).not.toMatch(/lre_state|static int lre_/);
       expect(f['globals.h'].trimEnd().endsWith('#endif')).toBe(true);
+      expect(f['lre_helpers.h']).toContain('#ifndef _LRE_HELPERS_H');
+      expect(f['lre_helpers.h'].trimEnd().endsWith('#endif')).toBe(true);
+      expect(f[Object.keys(f).find((k) => k.endsWith('.usr'))]).toContain('[ExtraFiles]\nglobals.h=\nlre_helpers.h=');
+      expect(f['ScriptUploadMetadata.xml']).toContain('<FileEntry Name="lre_helpers.h" Filter="2" />');
+      expect(f['globals.h']).not.toMatch(/gen_uuid|gen_csrf_token|gen_hex64|perfx_r16/);   // the random-value helpers are written only when a script uses them
       expect(f['vuser_init.c']).toContain('SETUP REQUIRED');
       expect(Object.keys(f)).toContain('lre-utils.dat');
     }
@@ -174,6 +183,24 @@ const readCommandArgs = (cfg) => { const out = {}; for (const line of (cfg.split
     }
     // a load of the library for each iteration, not one for each helper call
     expect(vu.calls.filter((c) => c.src).length).toBeLessThanOrEqual(1 + 2);
+  });
+
+  test('a script gets only the helpers it calls', () => {
+    const has = (name, fn) => new RegExp('static [a-z ]+\\*? ?' + fn + '\\(').test(files[name]['lre_helpers.h']);
+    // the JWT-only script: its own call and what that needs, nothing about DPoP, PKCE or the claims builder
+    expect(has('per-request', 'lre_jwt')).toBe(true);
+    expect(has('per-request', 'lre_jwt_every_call')).toBe(true);
+    expect(has('per-request', 'lre_dpop')).toBe(false);
+    expect(has('per-request', 'lre_pkce')).toBe(false);
+    expect(has('per-request', 'lre_claim_text')).toBe(false);
+    expect(has('dpop', 'lre_dpop')).toBe(true);
+    expect(has('dpop', 'lre_claim_text')).toBe(false);
+    expect(has('claims-jwt', 'lre_jwt_claims')).toBe(true);
+    expect(has('claims-jwt', 'lre_dpop')).toBe(false);
+    // the sizes: all the helpers together are about 10 KB; a JWT-only script needs about 4 KB, DPoP about 3 KB, claims with DPoP about 7.5 KB
+    expect(files['per-request']['lre_helpers.h'].length).toBeLessThan(4500);
+    expect(files['dpop']['lre_helpers.h'].length).toBeLessThan(3500);
+    for (const name of Object.keys(COLLECTIONS)) expect(files[name]['lre_helpers.h'].length).toBeLessThan(8000);
   });
 
   test('a JWT for one request is signed again on every call, the primary JWT keeps its nine-minute rule', async () => {

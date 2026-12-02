@@ -119,18 +119,45 @@ int main(void)
         if (strcmp(cmd, "QUIT") == 0) break;
         else if (strcmp(cmd, "SET") == 0) lr_save_string(a[1], a[0]);
         else if (strcmp(cmd, "GET") == 0) { const char *v = find_param(a[0], strlen(a[0])); printf("VAL "); hex_out(v ? v : ""); printf("\n"); }
+#ifdef HAS_lre_dpop
         else if (strcmp(cmd, "DPOP") == 0) printf("RET %d\n", lre_dpop(a[0], a[1], a[2], a[3]));
+#endif
+#ifdef HAS_lre_jwt
         else if (strcmp(cmd, "JWT") == 0) printf("RET %d\n", lre_jwt(a[0], a[1], a[2], a[3], a[4], a[5]));
+#endif
+#ifdef HAS_lre_jwt_every_call
         else if (strcmp(cmd, "JWTE") == 0) printf("RET %d\n", lre_jwt_every_call(a[0], a[1], a[2], a[3], a[4], a[5]));
+#endif
+#ifdef HAS_lre_claim_literal
         else if (strcmp(cmd, "CL") == 0) lre_claim_literal(a[0], a[1]);
+#endif
+#ifdef HAS_lre_ensure
+        else if (strcmp(cmd, "ENS") == 0) printf("RET %d\n", lre_ensure(atoi(a[0])));
+#endif
+#ifdef HAS_lre_pkce
         else if (strcmp(cmd, "PKCE") == 0) printf("RET %d\n", lre_pkce());
+#endif
+#ifdef HAS_lre_claims_reset
         else if (strcmp(cmd, "CR") == 0) lre_claims_reset();
+#endif
+#ifdef HAS_lre_claim_text
         else if (strcmp(cmd, "CT") == 0) lre_claim_text(a[0], a[1]);
+#endif
+#ifdef HAS_lre_claim_param
         else if (strcmp(cmd, "CP") == 0) lre_claim_param(a[0], a[1]);
+#endif
+#ifdef HAS_lre_claim_number
         else if (strcmp(cmd, "CN") == 0) lre_claim_number(a[0], atol(a[1]));
+#endif
+#ifdef HAS_lre_jwt_claims
         else if (strcmp(cmd, "CJ") == 0) printf("RET %d\n", lre_jwt_claims(a[0], a[1], a[2]));
+#endif
+#ifdef HAS_lre_jwt_claims_every_call
         else if (strcmp(cmd, "CJE") == 0) printf("RET %d\n", lre_jwt_claims_every_call(a[0], a[1], a[2]));
+#endif
+#ifdef HAS_lre_claims_take
         else if (strcmp(cmd, "CTAKE") == 0) { char *j = lre_claims_take(); printf("JSON "); if (j) hex_out(j); else printf("!"); printf("\n"); }
+#endif
         printf("DONE\n"); fflush(stdout);
     }
     return 0;
@@ -150,7 +177,10 @@ function buildHarness(helpersC) {
   fs.writeFileSync(path.join(dir, 'lre_helpers.h'), helpersC || V.LRE_HELPERS_C);
   fs.writeFileSync(path.join(dir, 'harness.c'), HARNESS);
   const exe = path.join(dir, process.platform === 'win32' ? 'harness.exe' : 'harness');
-  const r = spawnSync('gcc', ['-std=gnu89', '-Wall', '-Wextra', '-Werror', '-Wno-unused-function', '-Wno-unused-parameter', '-I', dir, '-o', exe, path.join(dir, 'harness.c')], { encoding: 'utf8' });
+  // the harness knows a command only when the helper it calls is in the header: a script's own lre_helpers.h holds just the helpers it uses
+  const text = fs.readFileSync(path.join(dir, 'lre_helpers.h'), 'utf8');
+  const defs = [...text.matchAll(/^static [a-z ]+\*? ?(lre_[a-z_]+)\(/gm)].map((m) => '-DHAS_' + m[1]);
+  const r = spawnSync('gcc', ['-std=gnu89', '-Wall', '-Wextra', '-Werror', '-Wno-unused-function', '-Wno-unused-parameter'].concat(defs, ['-I', dir, '-o', exe, path.join(dir, 'harness.c')]), { encoding: 'utf8' });
   if (r.status !== 0) throw new Error('gcc failed:\n' + r.stderr);
   return { dir, exe, dispose() { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); } };
 }

@@ -231,7 +231,7 @@ Default Profile=default.cfg
 
 [ExtraFiles]
 globals.h=
-${extraDataFiles}
+${this.hasLreHelpers ? "lre_helpers.h=\n" : ""}${extraDataFiles}
 [Modified Actions]
 vuser_init=0
 Action=1
@@ -816,7 +816,7 @@ RunLogicObjectKind="Action"
     <FileEntry Name="Action.c" Filter="2" />
     <FileEntry Name="vuser_end.c" Filter="2" />
     <FileEntry Name="globals.h" Filter="2" />
-  </ActionFiles>
+${this.hasLreHelpers ? '    <FileEntry Name="lre_helpers.h" Filter="2" />\n' : ""}  </ActionFiles>
   <GeneralFiles>
     <FileEntry Name="${this.xmlEscape(scriptName)}.usr" Filter="4" />
     <FileEntry Name="default.cfg" Filter="4" />

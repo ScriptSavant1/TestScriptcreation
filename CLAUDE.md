@@ -242,6 +242,7 @@ DevWebSdk.d.ts — ONE copy, `src/web/public/DevWebSdk.d.ts`: the converters cop
 DevWeb 26.3 (DevWeb.exe run directly) refuses an rts.yml without `network.ipVersion` — BUG-129.
 
 ### Generated script layout — same rules in Script Studio and both converters
+- globals.h stays small (compiled once per Vuser with the actions): the `lre_` helpers the script calls are in `lre_helpers.h` (`lreUsed` / `lreHelpersFor` in `shared/vugen-codegen.js`; listed in `.usr` and the upload metadata; written only when a helper is called), included once from globals.h; `gen_uuid` / `gen_csrf_token` / `gen_hex64` only when called (`tests/unit/lreHelperParts.test.js`).
 - vuser_init: `set_server(name, value)` for the servers the script USES (Runtime Settings attribute with that name wins),
   `web_set_sockets_option("SSL_VERSION","AUTO")`, `web_add_auto_header` for headers on EVERY request with ONE value.
   Never global: authorization, proxy-authorization, cookie, dpop(-pf), origin, access-control-request-*, *csrf*/*xsrf*.

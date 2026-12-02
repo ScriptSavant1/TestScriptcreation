@@ -45,6 +45,7 @@ async function dlZip(fmt, opts) {
     zip.file("vuser_init.c", S.scripts.vi || "");
     zip.file("vuser_end.c", S.scripts.ve || "");
     zip.file("globals.h", S.scripts.gh || "");
+    if (S.scripts.lreh) zip.file("lre_helpers.h", S.scripts.lreh);   // the lre_ helpers the script calls (included from globals.h)
     zip.file("default.cfg", genDefaultCfg(S.auth));
     zip.file("default.usp", WEB_DEFAULT_USP);
     zip.file(nm + ".usr", genUsrFile(nm));
@@ -676,6 +677,7 @@ async function _generateAndRenderScripts() {
     S.scripts.ac = genActionC(S.entries1, _activeCorrs);
     S.scripts.vi = genVuserInit();
     S.scripts.ve = genVuserEnd();
+    S.scripts.lreh = genLreHelpersH((S.scripts.ac || "") + (S.scripts.vi || "") + (S.scripts.ve || ""));
     S.scripts.gh = genGlobalsH();
     S.scripts.prm = genParamFilePrm();
     S.scripts.dat = genCollectionDataCsv();
@@ -815,6 +817,7 @@ function regenerateFromAdvisor(opts) {
       S.scripts.ac = genActionC(S.entries1, _activeCorrs);
       S.scripts.vi = genVuserInit();
       S.scripts.ve = genVuserEnd();
+      S.scripts.lreh = genLreHelpersH((S.scripts.ac || "") + (S.scripts.vi || "") + (S.scripts.ve || ""));
       S.scripts.gh = genGlobalsH();
       S.scripts.prm = genParamFilePrm();
       S.scripts.dat = genCollectionDataCsv();

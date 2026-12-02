@@ -135,12 +135,21 @@ describe('VuGen JWT generation routes to lre_jwt_claims() (createJWTFromMap / re
     expect(action).not.toMatch(/lre_claim|lre_jwt_claims|refreshJWT|web_js_run/);
   });
 
-  test('the helpers are in globals.h when the script has a JWT, and not when it has none', () => {
-    expect(makeGenerator(OLD_SCENARIO_CM).generateGlobalsH()).toContain('static int lre_jwt(');
+  test('the helpers are in lre_helpers.h (one include in globals.h) when the code calls them, only those, and nothing when it calls none', () => {
+    const g1 = makeGenerator(OLD_SCENARIO_CM);
+    const code = g1.generateVuserInitC() + g1.generateActionC();
+    expect(g1.generateGlobalsH(code)).toContain('#include "lre_helpers.h"');
+    expect(g1.generateGlobalsH(code)).not.toContain('static int lre_');
+    const h = g1.generateLreHelpersH(code);
+    expect(h).toContain('static int lre_jwt(');
+    expect(h).not.toMatch(/lre_dpop|lre_pkce|lre_claim|lre_jwt_claims|lre_jwt_every_call/);
+    // the old call with no code: every random-value helper as before, and the include when the script has a JWT
+    expect(makeGenerator(OLD_SCENARIO_CM).generateGlobalsH()).toContain('#include "lre_helpers.h"');
     const g = makeGenerator(OLD_SCENARIO_CM);
     g.hasJwt = false;
     g.hasDpop = false;
-    expect(g.generateGlobalsH()).not.toContain('lre_');
+    expect(g.generateGlobalsH('lr_start_transaction("x");')).not.toContain('lre_');
+    expect(g.generateLreHelpersH('lr_start_transaction("x");')).toBe('');
   });
 });
 
