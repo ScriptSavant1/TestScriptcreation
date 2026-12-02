@@ -140,6 +140,10 @@ int main(void)
 const hex = (s) => (s === '' ? '-' : Buffer.from(String(s), 'utf8').toString('hex'));
 const unhex = (h) => (h === '-' ? '' : Buffer.from(h, 'hex').toString('utf8'));
 
+/** Text that is bytes, one character for each byte (what VuGen's engine gives JavaScript), and back. */
+const unhexBytes = (h) => (h === '-' ? '' : Buffer.from(h, 'hex').toString('latin1'));
+const hexBytes = (s) => (s === '' ? '-' : Buffer.from(String(s), 'latin1').toString('hex'));
+
 /** Compile the harness with the helper text (V.LRE_HELPERS_C unless given); returns the program and a way to remove it. */
 function buildHarness(helpersC) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lre-helpers-'));
@@ -203,10 +207,11 @@ class Vuser {
       else if (t === 'CALL') {
         const src = r[0] === '1', code = unhex(r[1]), result = unhex(r[2]), n = Number(r[3]);
         const params = [];
-        for (let i = 0; i < n; i++) params.push([unhex(r[4 + 2 * i]), unhex(r[5 + 2 * i])]);
+        // VuGen's engine gives a parameter's text as ONE CHARACTER FOR EACH BYTE (checked on the real engine, script encoding ANSI): so do we
+        for (let i = 0; i < n; i++) params.push([unhexBytes(r[4 + 2 * i]), unhexBytes(r[5 + 2 * i])]);
         const ans = this.runCall(src, code, result, params);
         out.calls.push({ src, code, result, error: ans.error });
-        this.child.stdin.write(['ANS', ans.ok, hex(ans.value), ans.changes.length].concat(ans.changes.flatMap(([k, v]) => [hex(k), hex(v)])).join(' ') + '\n');
+        this.child.stdin.write(['ANS', ans.ok, hexBytes(ans.value), ans.changes.length].concat(ans.changes.flatMap(([k, v]) => [hexBytes(k), hexBytes(v)])).join(' ') + '\n');
       }
     }
     this.calls.push(...out.calls);

@@ -23,6 +23,11 @@ All notable changes, newest first. "Not released yet" lists changes in the curre
 
 ### Script generation
 
+#### VuGen JWT: non-ASCII claim text is written once, as UTF-8 (BUG-193)
+
+- An accent, Chinese text or an emoji in a JWT claim (or in the header `kid`) was written wrongly into every VuGen token: VuGen gives JavaScript the text of a parameter or a C string as one character for each byte, so UTF-8 text was encoded a second time ("ü" became "Ã¼"). `lre-utils.js` now keeps a string that is only bytes and well-formed UTF-8 as it is, and encodes any other string as UTF-8 (a surrogate pair as one 4-byte character, a lone surrogate as U+FFFD). ASCII tokens are unchanged. On the real VuGen engine the claim `"ü 😀 é"` and the `kid` `"kü"` now come out right (before: garbled). `lre-utils.js` is 67,523 bytes (the size guard is 70,000).
+- Tests: `lreUtilsUtf8.test.js` (30 tests: against Node's UTF-8 for decoded text, byte text kept, malformed UTF-8 not kept, real tokens and `ath`); the C harness now gives parameter text one character for each byte, as the real engine does, and a helper test with accented and Chinese text fails with the old library; the real-engine check `lrehelpers.js` has a non-ASCII claim.
+
 #### PKCE: the code verifier has 43 characters (BUG-192)
 
 - The verifier was 32 characters, below the 43 to 128 that RFC 7636 asks for, in the VuGen library (`generatePkce()` in `lre-utils.js`) and in the DevWeb script Script Studio writes (`new Uint8Array(32)`). Both now make 43 characters from the unreserved set (`A-Z a-z 0-9 - . _ ~`); the challenge is still the base64url SHA-256 of the verifier. A server that checks the length no longer rejects the flow. Tests: the characterization test (43 characters, alphabet, challenge, 30 runs), a Script Studio test that runs the generated DevWeb block, and the real-engine check `lrehelpers.js` (the verifier sent has 43 characters and its challenge matches). Both mistakes put back (32) are caught.

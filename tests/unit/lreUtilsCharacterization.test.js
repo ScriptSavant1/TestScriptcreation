@@ -256,10 +256,11 @@ describe('createJWT (PS256): positive', () => {
     expect(verifyPs256(t, rsa2048.publicKey)).toBe(true);
   });
 
-  test('KNOWN LIMITATION: a character outside the Basic Multilingual Plane (an emoji) is written as invalid UTF-8', () => {
-    const t = eng.ctx.createJWT('a\u{1F600}b', 'a', 's', 'k', rsa2048.privateKey);
-    expect(dec(t.split('.')[1]).iss).not.toBe('a\u{1F600}b');
-    expect(verifyPs256(t, rsa2048.publicKey)).toBe(true); // signed correctly, but the text is already damaged
+  test('BUG-193: a character outside the Basic Multilingual Plane (an emoji) is written as one 4-byte UTF-8 character (more in lreUtilsUtf8.test.js)', () => {
+    const t = eng.ctx.createJWT('a😀b', 'a', 's', 'k', rsa2048.privateKey);
+    expect(dec(t.split('.')[1]).iss).toBe('a😀b');
+    expect(Buffer.from(t.split('.')[1], 'base64url').includes(Buffer.from('f09f9880', 'hex'))).toBe(true);
+    expect(verifyPs256(t, rsa2048.publicKey)).toBe(true);
   });
 });
 

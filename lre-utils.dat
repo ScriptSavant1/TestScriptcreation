@@ -1401,16 +1401,77 @@ function _bytesToHex(bytes) {
   return h;
 }
 
+/* true when the characters of s (each 0 to 255, one for each byte) are well-formed UTF-8 */
+function _isUtf8Bytes(s) {
+  var i = 0,
+    n = s.length,
+    c,
+    c1,
+    extra,
+    k;
+  while (i < n) {
+    c = s.charCodeAt(i++);
+    if (c < 0x80) continue;
+    if (c >= 0xc2 && c <= 0xdf) extra = 1;
+    else if (c >= 0xe0 && c <= 0xef) extra = 2;
+    else if (c >= 0xf0 && c <= 0xf4) extra = 3;
+    else return false;
+    if (i + extra > n) return false;
+    c1 = s.charCodeAt(i);
+    if (c === 0xe0 && c1 < 0xa0) return false; /* too long a form */
+    if (c === 0xed && c1 > 0x9f) return false; /* a surrogate */
+    if (c === 0xf0 && c1 < 0x90) return false; /* too long a form */
+    if (c === 0xf4 && c1 > 0x8f) return false; /* above U+10FFFF */
+    for (k = 0; k < extra; k++) {
+      c1 = s.charCodeAt(i + k);
+      if (c1 < 0x80 || c1 > 0xbf) return false;
+    }
+    i += extra;
+  }
+  return true;
+}
+
+/* Text to UTF-8 bytes. VuGen's engine hands the script's text over as one character for each byte (the script's encoding is
+   ANSI), so UTF-8 text from a parameter or from the C source is ALREADY bytes: a string of characters 0 to 255 that is
+   well-formed UTF-8 is kept as it is (it was encoded twice before: "u-umlaut" came out as C3 83 C2 BC). Any other string is
+   encoded here: a surrogate pair is one 4-byte character, a surrogate with no partner is U+FFFD. */
 function _strToBytes(s) {
-  var b = [];
-  for (var i = 0; i < s.length; i++) {
-    var c = s.charCodeAt(i);
+  var b = [],
+    wide = false,
+    high = false,
+    i,
+    c,
+    d;
+  for (i = 0; i < s.length; i++) {
+    c = s.charCodeAt(i);
+    if (c > 255) {
+      wide = true;
+      break;
+    }
+    if (c > 127) high = true;
+  }
+  if (high && !wide && _isUtf8Bytes(s)) {
+    for (i = 0; i < s.length; i++) b.push(s.charCodeAt(i));
+    return b;
+  }
+  for (i = 0; i < s.length; i++) {
+    c = s.charCodeAt(i);
+    if (c >= 0xd800 && c <= 0xdbff && i + 1 < s.length) {
+      d = s.charCodeAt(i + 1);
+      if (d >= 0xdc00 && d <= 0xdfff) {
+        c = 0x10000 + ((c - 0xd800) << 10) + (d - 0xdc00);
+        i++;
+      }
+    }
+    if (c >= 0xd800 && c <= 0xdfff) c = 0xfffd;
     if (c < 128) {
       b.push(c);
     } else if (c < 2048) {
       b.push(0xc0 | (c >> 6), 0x80 | (c & 0x3f));
-    } else {
+    } else if (c < 65536) {
       b.push(0xe0 | (c >> 12), 0x80 | ((c >> 6) & 0x3f), 0x80 | (c & 0x3f));
+    } else {
+      b.push(0xf0 | (c >> 18), 0x80 | ((c >> 12) & 0x3f), 0x80 | ((c >> 6) & 0x3f), 0x80 | (c & 0x3f));
     }
   }
   return b;

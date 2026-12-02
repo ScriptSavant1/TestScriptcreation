@@ -54,7 +54,7 @@ const ACTION = `Action()
     web_custom_request("assertion-new", "URL={token_url}", "Method=POST", "Body=client_assertion={_jwt_speed}", "Mode=HTTP", LAST);
 
     /* any claims, a JWT for each request */
-${V.lreClaimsCalls([{ name: 'iss', param: 'client_id' }, { name: 'aud', text: 'https://{iam-host}/as/token.oauth2' }, { name: 'custom-intent-id', text: 'consent "1"' }, { name: '_typ', text: 'JWS' }, { name: '_expOffset', number: 600 }], '_jwt_req', '{signing_kid}', '{private_key}', true)}    rc_every = (strncmp(lr_eval_string("{_jwt_req}"), "eyJ", 3) == 0) ? 0 : -1;
+${V.lreClaimsCalls([{ name: 'iss', param: 'client_id' }, { name: 'aud', text: 'https://{iam-host}/as/token.oauth2' }, { name: 'custom-intent-id', text: 'consent "1"' }, { name: 'greet', literal: 'café 😀' }, { name: '_typ', text: 'JWS' }, { name: '_expOffset', number: 600 }], '_jwt_req', '{signing_kid}', '{private_key}', true)}    rc_every = (strncmp(lr_eval_string("{_jwt_req}"), "eyJ", 3) == 0) ? 0 : -1;
     web_custom_request("claims", "URL={token_url}", "Method=POST", "Body=client_assertion={_jwt_req}", "Mode=HTTP", LAST);
 
     /* PKCE */
@@ -147,8 +147,8 @@ const result = { lib: path.basename(LIB), libSha256: crypto.createHash('sha256')
   check('JWT: with 0 in _jwt_expires_at a new one is signed every time', fresh.length === n && new Set(fresh).size === n, { distinct: new Set(fresh).size });
   check('JWT: the standard claims', primary[0] && seg(primary[0].split('.')[1]).iss === 'my-client' && seg(primary[0].split('.')[1]).aud === 'https://auth.example.com/token' && seg(primary[0].split('.')[1]).scope === 'accounts' && seg(primary[0].split('.')[0]).kid === 'kid-1', primary[0] && seg(primary[0].split('.')[1]));
   const claims = each.map((t) => seg(t.split('.')[1]));
-  check('JWT: any claims, a JWT for each request: text, parameter, concatenated aud, quote in a value, _typ in the header, _expOffset', each.length === n && new Set(each).size === n
-    && claims.every((p) => p.iss === 'my-client' && p.aud === 'https://auth.example.com/as/token.oauth2' && p['custom-intent-id'] === 'consent "1"' && p.exp - p.iat === 600 && p._typ === undefined)
+  check('JWT: any claims, a JWT for each request: text, parameter, concatenated aud, quote and non-ASCII text (an accent and an emoji, written once as UTF-8: BUG-193) in a value, _typ in the header, _expOffset', each.length === n && new Set(each).size === n
+    && claims.every((p) => p.iss === 'my-client' && p.aud === 'https://auth.example.com/as/token.oauth2' && p['custom-intent-id'] === 'consent "1"' && p.greet === 'café 😀' && p.exp - p.iat === 600 && p._typ === undefined)
     && seg(each[0].split('.')[0]).typ === 'JWS', claims[0]);
   const auth = r.wire.filter((q) => /\/authorize\?/.test(q.url));
   check('PKCE: the verifier has 43 characters (RFC 7636: 43 to 128) and the challenge is its SHA-256', auth.length === n && auth.every((q) => { const u = new URL(q.url); const v = u.searchParams.get('code_verifier'); return v.length === 43 && /^[A-Za-z0-9-._~]+$/.test(v) && u.searchParams.get('code_challenge') === crypto.createHash('sha256').update(v).digest('base64url'); }), { sent: auth.length });
