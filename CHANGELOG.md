@@ -23,6 +23,11 @@ All notable changes, newest first. "Not released yet" lists changes in the curre
 
 ### Script generation
 
+#### VuGen: a DPoP key and proof are made 7 to 10 times faster (fixed-base table)
+
+- `lre-utils.js` / `lre-utils.dat`: every DPoP key and every ECDSA signature now multiplies the base point with a 63-point comb table (6 rows of 43 columns, projective points) instead of a generic multiplication that did a modular inversion at every step. In VuGen's own engine one proof or key took 650 to 940 ms before and 80 to 130 ms after (same-conditions comparison; the machine's speed varied between runs). The table is embedded as constants (about 8 KB), read entry by entry only when needed, so loading the library is not slower (11 to 12 ms per iteration against 12 to 19 ms). Any failure in the table path, or a scalar of more than 258 bits, uses the old multiplication. Keys, proofs, their headers and claims, and every generated script are unchanged.
+- `scripts/lre-comb-table.js` makes the table with Node's own crypto and, with `--check`, proves that `lre-utils.js` holds exactly that table. `tests/unit/lreUtilsEcdsaTable.test.js` (38 tests): every one of the 63 points against Node's P-256, on the curve, the multiplication against Node for edge scalars (1, n - 1, powers of two, more than n, more than 258 bits) and 60 random ones, keys match their private key, proofs verify, the RFC 6979 known answer is unchanged, the fallback when the table cannot be read. Four deliberate mistakes in the code were caught.
+
 #### VuGen: a PS256 JWT is signed about 3.6 times faster (CRT)
 
 - `lre-utils.js` / `lre-utils.dat`: the RSA signature uses the private key's prime factors (the Chinese remainder theorem) when the key carries them and they agree with `n` and `d`, which a PKCS#1 or PKCS#8 key from any tool does. In VuGen's own engine a signature took 2.6 to 2.7 s before and 0.74 to 0.83 s after (same-conditions comparison: 6.2 to 6.8 s and 1.6 to 1.8 s on a busier machine). The result is checked (`s^e mod n` must give the message back); a key without usable factors, or any result that fails the check, signs the old way, so no wrong value is ever signed. The token, its header and claims, and every generated script are unchanged; the signature bytes are identical to the plain way for the same salt.

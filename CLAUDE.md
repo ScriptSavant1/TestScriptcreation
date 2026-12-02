@@ -362,6 +362,8 @@ found only after a real user hit a VuGen runtime error running a DPoP script).
 (`cp lre-utils.js lre-utils.dat`) and re-run the test to confirm both still parse. `git diff
 lre-utils.js lre-utils.dat` should always be empty.
 
+The library also holds a 63-point comb table for the ECDSA base point (`_COMB_HEX`): `node scripts/lre-comb-table.js --check` proves it is the right one; never edit it by hand. RSA signing uses the key's prime factors (CRT) when present, with a check and a fallback. Both are covered by `tests/unit/lreUtilsEcdsaTable.test.js`, `lreUtilsRsaCrt.test.js` and `lreUtilsCharacterization.test.js` (`LRE_UTILS_PATH=<file>` runs them on another copy), and on the real VuGen engine by `regression-tests/tools/engines/lrebaseline.js`.
+
 ## Body Generation: DevWeb vs VuGen
 
 ### DevWeb (JavaScript)
