@@ -7,7 +7,7 @@
  *   node scripts/lre-comb-table.js --check    checks that the table inside lre-utils.js is this one (exit 1 if not)
  *
  * The table is a comb with 6 rows of 43 columns: entry m (1 to 63) is the sum of 2^(43*j) * G for every bit j set in m,
- * written as the 64-digit x and the 64-digit y in hex, with x first. The points come from Node's own crypto (ECDH on
+ * written as the 32 bytes of x and the 32 bytes of y (x first) in base64 without padding, 86 characters a point. The points come from Node's own crypto (ECDH on
  * P-256), not from the library, so the table is computed by something other than the code that uses it.
  * Change COLUMNS / ROWS only together with the code in lre-utils.js (_COMB_ROWS, _COMB_COLS) and its tests.
  */
@@ -18,6 +18,7 @@ const path = require('path');
 const ROWS = 6;
 const COLUMNS = 43;
 
+/** The entries as base64 text, 86 characters each. */
 function table() {
   const out = [];
   for (let m = 1; m < 1 << ROWS; m++) {
@@ -26,7 +27,7 @@ function table() {
     const ecdh = crypto.createECDH('prime256v1');
     ecdh.setPrivateKey(Buffer.from(k.toString(16).padStart(64, '0'), 'hex'));
     const pub = ecdh.getPublicKey();                       // 04 || x || y
-    out.push(pub.subarray(1).toString('hex'));
+    out.push(pub.subarray(1).toString('base64').replace(/=+$/, ''));
   }
   return out;
 }

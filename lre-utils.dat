@@ -24,27 +24,7 @@ function BigInteger(e, d, f) {
 function nbi() {
   return new BigInteger(null);
 }
-function am1(f, a, b, e, h, g) {
-  while (--g >= 0) {
-    var d = a * this[f++] + b[e] + h;
-    h = Math.floor(d / 67108864);
-    b[e++] = d & 67108863;
-  }
-  return h;
-}
-function am2(f, q, r, e, o, a) {
-  var k = q & 32767,
-    p = q >> 15;
-  while (--a >= 0) {
-    var d = this[f] & 32767;
-    var g = this[f++] >> 15;
-    var b = p * d + g * k;
-    d = k * d + ((b & 32767) << 15) + r[e] + (o & 1073741823);
-    o = (d >>> 30) + (b >>> 15) + p * g + (o >>> 30);
-    r[e++] = d & 1073741823;
-  }
-  return o;
-}
+
 function am3(f, q, r, e, o, a) {
   var k = q & 16383,
     p = q >> 14;
@@ -67,7 +47,7 @@ var BI_FP = 52;
 BigInteger.prototype.FV = Math.pow(2, BI_FP);
 BigInteger.prototype.F1 = BI_FP - dbits;
 BigInteger.prototype.F2 = 2 * dbits - BI_FP;
-var BI_RM = "0123456789abcdefghijklmnopqrstuvwxyz";
+
 var BI_RC = new Array();
 var rr, vv;
 rr = "0".charCodeAt(0);
@@ -82,9 +62,7 @@ rr = "A".charCodeAt(0);
 for (vv = 10; vv < 36; ++vv) {
   BI_RC[rr++] = vv;
 }
-function int2char(a) {
-  return BI_RM.charAt(a);
-}
+
 function intAt(b, a) {
   var d = BI_RC[b.charCodeAt(a)];
   return d == null ? -1 : d;
@@ -188,64 +166,7 @@ function bnpClamp() {
     --this.t;
   }
 }
-function bnToString(c) {
-  if (this.s < 0) {
-    return "-" + this.negate().toString(c);
-  }
-  var e;
-  if (c == 16) {
-    e = 4;
-  } else {
-    if (c == 8) {
-      e = 3;
-    } else {
-      if (c == 2) {
-        e = 1;
-      } else {
-        if (c == 32) {
-          e = 5;
-        } else {
-          if (c == 4) {
-            e = 2;
-          } else {
-            return this.toRadix(c);
-          }
-        }
-      }
-    }
-  }
-  var g = (1 << e) - 1,
-    l,
-    a = false,
-    h = "",
-    f = this.t;
-  var j = this.DB - ((f * this.DB) % e);
-  if (f-- > 0) {
-    if (j < this.DB && (l = this[f] >> j) > 0) {
-      a = true;
-      h = int2char(l);
-    }
-    while (f >= 0) {
-      if (j < e) {
-        l = (this[f] & ((1 << j) - 1)) << (e - j);
-        l |= this[--f] >> (j += this.DB - e);
-      } else {
-        l = (this[f] >> (j -= e)) & g;
-        if (j <= 0) {
-          j += this.DB;
-          --f;
-        }
-      }
-      if (l > 0) {
-        a = true;
-      }
-      if (a) {
-        h += int2char(l);
-      }
-    }
-  }
-  return a ? h : "0";
-}
+
 function bnNegate() {
   var a = nbi();
   BigInteger.ZERO.subTo(this, a);
@@ -626,36 +547,7 @@ Montgomery.prototype.sqrTo = montSqrTo;
 function bnpIsEven() {
   return (this.t > 0 ? this[0] & 1 : this.s) == 0;
 }
-function bnpExp(h, j) {
-  if (h > 4294967295 || h < 1) {
-    return BigInteger.ONE;
-  }
-  var f = nbi(),
-    a = nbi(),
-    d = j.convert(this),
-    c = nbits(h) - 1;
-  d.copyTo(f);
-  while (--c >= 0) {
-    j.sqrTo(f, a);
-    if ((h & (1 << c)) > 0) {
-      j.mulTo(a, d, f);
-    } else {
-      var b = f;
-      f = a;
-      a = b;
-    }
-  }
-  return j.revert(f);
-}
-function bnModPowInt(b, a) {
-  var c;
-  if (b < 256 || a.isEven()) {
-    c = new Classic(a);
-  } else {
-    c = new Montgomery(a);
-  }
-  return this.exp(b, c);
-}
+
 BigInteger.prototype.copyTo = bnpCopyTo;
 BigInteger.prototype.fromInt = bnpFromInt;
 BigInteger.prototype.fromString = bnpFromString;
@@ -670,14 +562,13 @@ BigInteger.prototype.squareTo = bnpSquareTo;
 BigInteger.prototype.divRemTo = bnpDivRemTo;
 BigInteger.prototype.invDigit = bnpInvDigit;
 BigInteger.prototype.isEven = bnpIsEven;
-BigInteger.prototype.exp = bnpExp;
-BigInteger.prototype.toString = bnToString;
+
 BigInteger.prototype.negate = bnNegate;
 BigInteger.prototype.abs = bnAbs;
 BigInteger.prototype.compareTo = bnCompareTo;
 BigInteger.prototype.bitLength = bnBitLength;
 BigInteger.prototype.mod = bnMod;
-BigInteger.prototype.modPowInt = bnModPowInt;
+
 BigInteger.ZERO = nbv(0);
 BigInteger.ONE = nbv(1);
 
@@ -687,32 +578,7 @@ function bnClone() {
   this.copyTo(a);
   return a;
 }
-function bnIntValue() {
-  if (this.s < 0) {
-    if (this.t == 1) {
-      return this[0] - this.DV;
-    } else {
-      if (this.t == 0) {
-        return -1;
-      }
-    }
-  } else {
-    if (this.t == 1) {
-      return this[0];
-    } else {
-      if (this.t == 0) {
-        return 0;
-      }
-    }
-  }
-  return ((this[1] & ((1 << (32 - this.DB)) - 1)) << this.DB) | this[0];
-}
-function bnByteValue() {
-  return this.t == 0 ? this.s : (this[0] << 24) >> 24;
-}
-function bnShortValue() {
-  return this.t == 0 ? this.s : (this[0] << 16) >> 16;
-}
+
 function bnpChunkSize(a) {
   return Math.floor((Math.LN2 * this.DB) / Math.log(a));
 }
@@ -727,26 +593,7 @@ function bnSigNum() {
     }
   }
 }
-function bnpToRadix(c) {
-  if (c == null) {
-    c = 10;
-  }
-  if (this.signum() == 0 || c < 2 || c > 36) {
-    return "0";
-  }
-  var f = this.chunkSize(c);
-  var e = Math.pow(c, f);
-  var i = nbv(e),
-    j = nbi(),
-    h = nbi(),
-    g = "";
-  this.divRemTo(i, j, h);
-  while (j.signum() > 0) {
-    g = (e + h.intValue()).toString(c).substr(1) + g;
-    j.divRemTo(i, j, h);
-  }
-  return h.intValue().toString(c) + g;
-}
+
 function bnpFromRadix(m, h) {
   this.fromInt(0);
   if (h == null) {
@@ -781,38 +628,7 @@ function bnpFromRadix(m, h) {
     BigInteger.ZERO.subTo(this, this);
   }
 }
-function bnpFromNumber(f, e, h) {
-  if ("number" == typeof e) {
-    if (f < 2) {
-      this.fromInt(1);
-    } else {
-      this.fromNumber(f, h);
-      if (!this.testBit(f - 1)) {
-        this.bitwiseTo(BigInteger.ONE.shiftLeft(f - 1), op_or, this);
-      }
-      if (this.isEven()) {
-        this.dAddOffset(1, 0);
-      }
-      while (!this.isProbablePrime(e)) {
-        this.dAddOffset(2, 0);
-        if (this.bitLength() > f) {
-          this.subTo(BigInteger.ONE.shiftLeft(f - 1), this);
-        }
-      }
-    }
-  } else {
-    var d = new Array(),
-      g = f & 7;
-    d.length = (f >> 3) + 1;
-    e.nextBytes(d);
-    if (g > 0) {
-      d[0] &= (1 << g) - 1;
-    } else {
-      d[0] = 0;
-    }
-    this.fromString(d, 256);
-  }
-}
+
 function bnToByteArray() {
   var b = this.t,
     c = new Array();
@@ -851,76 +667,7 @@ function bnToByteArray() {
 function bnEquals(b) {
   return this.compareTo(b) == 0;
 }
-function bnMin(b) {
-  return this.compareTo(b) < 0 ? this : b;
-}
-function bnMax(b) {
-  return this.compareTo(b) > 0 ? this : b;
-}
-function bnpBitwiseTo(c, h, e) {
-  var d,
-    g,
-    b = Math.min(c.t, this.t);
-  for (d = 0; d < b; ++d) {
-    e[d] = h(this[d], c[d]);
-  }
-  if (c.t < this.t) {
-    g = c.s & this.DM;
-    for (d = b; d < this.t; ++d) {
-      e[d] = h(this[d], g);
-    }
-    e.t = this.t;
-  } else {
-    g = this.s & this.DM;
-    for (d = b; d < c.t; ++d) {
-      e[d] = h(g, c[d]);
-    }
-    e.t = c.t;
-  }
-  e.s = h(this.s, c.s);
-  e.clamp();
-}
-function op_and(a, b) {
-  return a & b;
-}
-function bnAnd(b) {
-  var c = nbi();
-  this.bitwiseTo(b, op_and, c);
-  return c;
-}
-function op_or(a, b) {
-  return a | b;
-}
-function bnOr(b) {
-  var c = nbi();
-  this.bitwiseTo(b, op_or, c);
-  return c;
-}
-function op_xor(a, b) {
-  return a ^ b;
-}
-function bnXor(b) {
-  var c = nbi();
-  this.bitwiseTo(b, op_xor, c);
-  return c;
-}
-function op_andnot(a, b) {
-  return a & ~b;
-}
-function bnAndNot(b) {
-  var c = nbi();
-  this.bitwiseTo(b, op_andnot, c);
-  return c;
-}
-function bnNot() {
-  var b = nbi();
-  for (var a = 0; a < this.t; ++a) {
-    b[a] = this.DM & ~this[a];
-  }
-  b.t = this.t;
-  b.s = ~this.s;
-  return b;
-}
+
 function bnShiftLeft(b) {
   var a = nbi();
   if (b < 0) {
@@ -939,59 +686,7 @@ function bnShiftRight(b) {
   }
   return a;
 }
-function lbit(a) {
-  if (a == 0) {
-    return -1;
-  }
-  var b = 0;
-  if ((a & 65535) == 0) {
-    a >>= 16;
-    b += 16;
-  }
-  if ((a & 255) == 0) {
-    a >>= 8;
-    b += 8;
-  }
-  if ((a & 15) == 0) {
-    a >>= 4;
-    b += 4;
-  }
-  if ((a & 3) == 0) {
-    a >>= 2;
-    b += 2;
-  }
-  if ((a & 1) == 0) {
-    ++b;
-  }
-  return b;
-}
-function bnGetLowestSetBit() {
-  for (var a = 0; a < this.t; ++a) {
-    if (this[a] != 0) {
-      return a * this.DB + lbit(this[a]);
-    }
-  }
-  if (this.s < 0) {
-    return this.t * this.DB;
-  }
-  return -1;
-}
-function cbit(a) {
-  var b = 0;
-  while (a != 0) {
-    a &= a - 1;
-    ++b;
-  }
-  return b;
-}
-function bnBitCount() {
-  var c = 0,
-    a = this.s & this.DM;
-  for (var b = 0; b < this.t; ++b) {
-    c += cbit(this[b] ^ a);
-  }
-  return c;
-}
+
 function bnTestBit(b) {
   var a = Math.floor(b / this.DB);
   if (a >= this.t) {
@@ -999,20 +694,7 @@ function bnTestBit(b) {
   }
   return (this[a] & (1 << (b % this.DB))) != 0;
 }
-function bnpChangeBit(c, b) {
-  var a = BigInteger.ONE.shiftLeft(c);
-  this.bitwiseTo(a, b, a);
-  return a;
-}
-function bnSetBit(a) {
-  return this.changeBit(a, op_or);
-}
-function bnClearBit(a) {
-  return this.changeBit(a, op_andnot);
-}
-function bnFlipBit(a) {
-  return this.changeBit(a, op_xor);
-}
+
 function bnpAddTo(d, f) {
   var e = 0,
     g = 0,
@@ -1070,22 +752,7 @@ function bnSquare() {
   this.squareTo(a);
   return a;
 }
-function bnDivide(b) {
-  var c = nbi();
-  this.divRemTo(b, c, null);
-  return c;
-}
-function bnRemainder(b) {
-  var c = nbi();
-  this.divRemTo(b, null, c);
-  return c;
-}
-function bnDivideAndRemainder(b) {
-  var d = nbi(),
-    c = nbi();
-  this.divRemTo(b, d, c);
-  return new Array(d, c);
-}
+
 function bnpDMultiply(a) {
   this[this.t] = this.am(0, a - 1, this, 0, 0, this.t);
   ++this.t;
@@ -1107,105 +774,7 @@ function bnpDAddOffset(b, a) {
     ++this[a];
   }
 }
-function NullExp() {}
-function nNop(a) {
-  return a;
-}
-function nMulTo(a, c, b) {
-  a.multiplyTo(c, b);
-}
-function nSqrTo(a, b) {
-  a.squareTo(b);
-}
-NullExp.prototype.convert = nNop;
-NullExp.prototype.revert = nNop;
-NullExp.prototype.mulTo = nMulTo;
-NullExp.prototype.sqrTo = nSqrTo;
-function bnPow(a) {
-  return this.exp(a, new NullExp());
-}
-function bnpMultiplyLowerTo(b, f, e) {
-  var d = Math.min(this.t + b.t, f);
-  e.s = 0;
-  e.t = d;
-  while (d > 0) {
-    e[--d] = 0;
-  }
-  var c;
-  for (c = e.t - this.t; d < c; ++d) {
-    e[d + this.t] = this.am(0, b[d], e, d, 0, this.t);
-  }
-  for (c = Math.min(b.t, f); d < c; ++d) {
-    this.am(0, b[d], e, d, 0, f - d);
-  }
-  e.clamp();
-}
-function bnpMultiplyUpperTo(b, e, d) {
-  --e;
-  var c = (d.t = this.t + b.t - e);
-  d.s = 0;
-  while (--c >= 0) {
-    d[c] = 0;
-  }
-  for (c = Math.max(e - this.t, 0); c < b.t; ++c) {
-    d[this.t + c - e] = this.am(e - c, b[c], d, 0, 0, this.t + c - e);
-  }
-  d.clamp();
-  d.drShiftTo(1, d);
-}
-function Barrett(a) {
-  this.r2 = nbi();
-  this.q3 = nbi();
-  BigInteger.ONE.dlShiftTo(2 * a.t, this.r2);
-  this.mu = this.r2.divide(a);
-  this.m = a;
-}
-function barrettConvert(a) {
-  if (a.s < 0 || a.t > 2 * this.m.t) {
-    return a.mod(this.m);
-  } else {
-    if (a.compareTo(this.m) < 0) {
-      return a;
-    } else {
-      var b = nbi();
-      a.copyTo(b);
-      this.reduce(b);
-      return b;
-    }
-  }
-}
-function barrettRevert(a) {
-  return a;
-}
-function barrettReduce(a) {
-  a.drShiftTo(this.m.t - 1, this.r2);
-  if (a.t > this.m.t + 1) {
-    a.t = this.m.t + 1;
-    a.clamp();
-  }
-  this.mu.multiplyUpperTo(this.r2, this.m.t + 1, this.q3);
-  this.m.multiplyLowerTo(this.q3, this.m.t + 1, this.r2);
-  while (a.compareTo(this.r2) < 0) {
-    a.dAddOffset(1, this.m.t + 1);
-  }
-  a.subTo(this.r2, a);
-  while (a.compareTo(this.m) >= 0) {
-    a.subTo(this.m, a);
-  }
-}
-function barrettSqrTo(a, b) {
-  a.squareTo(b);
-  this.reduce(b);
-}
-function barrettMulTo(a, c, b) {
-  a.multiplyTo(c, b);
-  this.reduce(b);
-}
-Barrett.prototype.convert = barrettConvert;
-Barrett.prototype.revert = barrettRevert;
-Barrett.prototype.reduce = barrettReduce;
-Barrett.prototype.mulTo = barrettMulTo;
-Barrett.prototype.sqrTo = barrettSqrTo;
+
 function bnModPow(q, f) {
   var o = q.bitLength(),
     h,
@@ -1236,7 +805,7 @@ function bnModPow(q, f) {
     v = new Classic(f);
   } else {
     if (f.isEven()) {
-      v = new Barrett(f);
+      throw new Error("modPow: the modulus is even, so this is not a key");
     } else {
       v = new Montgomery(f);
     }
@@ -1310,63 +879,7 @@ function bnModPow(q, f) {
   }
   return v.revert(b);
 }
-function bnGCD(c) {
-  var b = this.s < 0 ? this.negate() : this.clone();
-  var h = c.s < 0 ? c.negate() : c.clone();
-  if (b.compareTo(h) < 0) {
-    var e = b;
-    b = h;
-    h = e;
-  }
-  var d = b.getLowestSetBit(),
-    f = h.getLowestSetBit();
-  if (f < 0) {
-    return b;
-  }
-  if (d < f) {
-    f = d;
-  }
-  if (f > 0) {
-    b.rShiftTo(f, b);
-    h.rShiftTo(f, h);
-  }
-  while (b.signum() > 0) {
-    if ((d = b.getLowestSetBit()) > 0) {
-      b.rShiftTo(d, b);
-    }
-    if ((d = h.getLowestSetBit()) > 0) {
-      h.rShiftTo(d, h);
-    }
-    if (b.compareTo(h) >= 0) {
-      b.subTo(h, b);
-      b.rShiftTo(1, b);
-    } else {
-      h.subTo(b, h);
-      h.rShiftTo(1, h);
-    }
-  }
-  if (f > 0) {
-    h.lShiftTo(f, h);
-  }
-  return h;
-}
-function bnpModInt(e) {
-  if (e <= 0) {
-    return 0;
-  }
-  var c = this.DV % e,
-    b = this.s < 0 ? e - 1 : 0;
-  if (this.t > 0) {
-    if (c == 0) {
-      b = this[0] % e;
-    } else {
-      for (var a = this.t - 1; a >= 0; --a) {
-        b = (c * b + this[a]) % e;
-      }
-    }
-  }
-  return b;
-}
+
 function bnModInverse(f) {
   var j = f.isEven();
   if ((this.isEven() && j) || f.signum() == 0) {
@@ -1440,126 +953,33 @@ function bnModInverse(f) {
     return k;
   }
 }
-var lowprimes = [
-  2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59, 61, 67, 71,
-  73, 79, 83, 89, 97, 101, 103, 107, 109, 113, 127, 131, 137, 139, 149, 151,
-  157, 163, 167, 173, 179, 181, 191, 193, 197, 199, 211, 223, 227, 229, 233,
-  239, 241, 251, 257, 263, 269, 271, 277, 281, 283, 293, 307, 311, 313, 317,
-  331, 337, 347, 349, 353, 359, 367, 373, 379, 383, 389, 397, 401, 409, 419,
-  421, 431, 433, 439, 443, 449, 457, 461, 463, 467, 479, 487, 491, 499, 503,
-  509, 521, 523, 541, 547, 557, 563, 569, 571, 577, 587, 593, 599, 601, 607,
-  613, 617, 619, 631, 641, 643, 647, 653, 659, 661, 673, 677, 683, 691, 701,
-  709, 719, 727, 733, 739, 743, 751, 757, 761, 769, 773, 787, 797, 809, 811,
-  821, 823, 827, 829, 839, 853, 857, 859, 863, 877, 881, 883, 887, 907, 911,
-  919, 929, 937, 941, 947, 953, 967, 971, 977, 983, 991, 997
-];
-var lplim = (1 << 26) / lowprimes[lowprimes.length - 1];
-function bnIsProbablePrime(e) {
-  var d,
-    b = this.abs();
-  if (b.t == 1 && b[0] <= lowprimes[lowprimes.length - 1]) {
-    for (d = 0; d < lowprimes.length; ++d) {
-      if (b[0] == lowprimes[d]) {
-        return true;
-      }
-    }
-    return false;
-  }
-  if (b.isEven()) {
-    return false;
-  }
-  d = 1;
-  while (d < lowprimes.length) {
-    var a = lowprimes[d],
-      c = d + 1;
-    while (c < lowprimes.length && a < lplim) {
-      a *= lowprimes[c++];
-    }
-    a = b.modInt(a);
-    while (d < c) {
-      if (a % lowprimes[d++] == 0) {
-        return false;
-      }
-    }
-  }
-  return b.millerRabin(e);
-}
-function bnpMillerRabin(f) {
-  var g = this.subtract(BigInteger.ONE);
-  var c = g.getLowestSetBit();
-  if (c <= 0) {
-    return false;
-  }
-  var h = g.shiftRight(c);
-  f = (f + 1) >> 1;
-  if (f > lowprimes.length) {
-    f = lowprimes.length;
-  }
-  var b = nbi();
-  for (var e = 0; e < f; ++e) {
-    b.fromInt(lowprimes[Math.floor(Math.random() * lowprimes.length)]);
-    var l = b.modPow(h, this);
-    if (l.compareTo(BigInteger.ONE) != 0 && l.compareTo(g) != 0) {
-      var d = 1;
-      while (d++ < c && l.compareTo(g) != 0) {
-        l = l.modPowInt(2, this);
-        if (l.compareTo(BigInteger.ONE) == 0) {
-          return false;
-        }
-      }
-      if (l.compareTo(g) != 0) {
-        return false;
-      }
-    }
-  }
-  return true;
-}
+
 BigInteger.prototype.chunkSize = bnpChunkSize;
-BigInteger.prototype.toRadix = bnpToRadix;
+
 BigInteger.prototype.fromRadix = bnpFromRadix;
-BigInteger.prototype.fromNumber = bnpFromNumber;
-BigInteger.prototype.bitwiseTo = bnpBitwiseTo;
-BigInteger.prototype.changeBit = bnpChangeBit;
+
 BigInteger.prototype.addTo = bnpAddTo;
 BigInteger.prototype.dMultiply = bnpDMultiply;
 BigInteger.prototype.dAddOffset = bnpDAddOffset;
-BigInteger.prototype.multiplyLowerTo = bnpMultiplyLowerTo;
-BigInteger.prototype.multiplyUpperTo = bnpMultiplyUpperTo;
-BigInteger.prototype.modInt = bnpModInt;
-BigInteger.prototype.millerRabin = bnpMillerRabin;
+
 BigInteger.prototype.clone = bnClone;
-BigInteger.prototype.intValue = bnIntValue;
-BigInteger.prototype.byteValue = bnByteValue;
-BigInteger.prototype.shortValue = bnShortValue;
+
 BigInteger.prototype.signum = bnSigNum;
 BigInteger.prototype.toByteArray = bnToByteArray;
 BigInteger.prototype.equals = bnEquals;
-BigInteger.prototype.min = bnMin;
-BigInteger.prototype.max = bnMax;
-BigInteger.prototype.and = bnAnd;
-BigInteger.prototype.or = bnOr;
-BigInteger.prototype.xor = bnXor;
-BigInteger.prototype.andNot = bnAndNot;
-BigInteger.prototype.not = bnNot;
+
 BigInteger.prototype.shiftLeft = bnShiftLeft;
 BigInteger.prototype.shiftRight = bnShiftRight;
-BigInteger.prototype.getLowestSetBit = bnGetLowestSetBit;
-BigInteger.prototype.bitCount = bnBitCount;
+
 BigInteger.prototype.testBit = bnTestBit;
-BigInteger.prototype.setBit = bnSetBit;
-BigInteger.prototype.clearBit = bnClearBit;
-BigInteger.prototype.flipBit = bnFlipBit;
+
 BigInteger.prototype.add = bnAdd;
 BigInteger.prototype.subtract = bnSubtract;
 BigInteger.prototype.multiply = bnMultiply;
-BigInteger.prototype.divide = bnDivide;
-BigInteger.prototype.remainder = bnRemainder;
-BigInteger.prototype.divideAndRemainder = bnDivideAndRemainder;
+
 BigInteger.prototype.modPow = bnModPow;
 BigInteger.prototype.modInverse = bnModInverse;
-BigInteger.prototype.pow = bnPow;
-BigInteger.prototype.gcd = bnGCD;
-BigInteger.prototype.isProbablePrime = bnIsProbablePrime;
+
 BigInteger.prototype.square = bnSquare;
 
 /* EC field / point / curve */
@@ -1611,9 +1031,7 @@ ECFieldElementFp.prototype.subtract = feFpSubtract;
 ECFieldElementFp.prototype.multiply = feFpMultiply;
 ECFieldElementFp.prototype.square = feFpSquare;
 ECFieldElementFp.prototype.divide = feFpDivide;
-ECFieldElementFp.prototype.sqrt = function () {
-  return new ECFieldElementFp(this.q, this.x.sqrt().mod(this.q));
-};
+
 function ECPointFp(c, a, d, b) {
   this.curve = c;
   this.x = a;
@@ -1641,32 +1059,7 @@ function pointFpGetY() {
     this.y.toBigInteger().multiply(this.zinv).mod(this.curve.q)
   );
 }
-function pointFpEquals(a) {
-  if (a == this) {
-    return true;
-  }
-  if (this.isInfinity()) {
-    return a.isInfinity();
-  }
-  if (a.isInfinity()) {
-    return this.isInfinity();
-  }
-  var c, b;
-  c = a.y
-    .toBigInteger()
-    .multiply(this.z)
-    .subtract(this.y.toBigInteger().multiply(a.z))
-    .mod(this.curve.q);
-  if (!c.equals(BigInteger.ZERO)) {
-    return false;
-  }
-  b = a.x
-    .toBigInteger()
-    .multiply(this.z)
-    .subtract(this.x.toBigInteger().multiply(a.z))
-    .mod(this.curve.q);
-  return b.equals(BigInteger.ZERO);
-}
+
 function pointFpIsInfinity() {
   if (this.x == null && this.y == null) {
     return true;
@@ -1773,193 +1166,32 @@ function pointFpTwice() {
     d
   );
 }
-function pointFpMultiply(d) {
-  if (this.isInfinity()) {
-    return this;
-  }
-  if (d.signum() == 0) {
-    return this.curve.getInfinity();
-  }
-  var m = d;
-  var l = m.multiply(new BigInteger("3"));
-  var b = this.negate();
-  var j = this;
-  var q = this.curve.q.subtract(d);
-  var o = q.multiply(new BigInteger("3"));
-  var c = new ECPointFp(this.curve, this.x, this.y);
-  var a = c.negate();
-  var g;
-  for (g = l.bitLength() - 2; g > 0; --g) {
-    j = j.twice();
-    var n = l.testBit(g);
-    var f = m.testBit(g);
-    if (n != f) {
-      j = j.add(n ? this : b);
-    }
-  }
-  for (g = o.bitLength() - 2; g > 0; --g) {
-    c = c.twice();
-    var p = o.testBit(g);
-    var r = q.testBit(g);
-    if (p != r) {
-      c = c.add(p ? c : a);
-    }
-  }
-  return j;
-}
-function pointFpMultiplyTwo(c, a, b) {
-  var d;
-  if (c.bitLength() > b.bitLength()) {
-    d = c.bitLength() - 1;
-  } else {
-    d = b.bitLength() - 1;
-  }
-  var f = this.curve.getInfinity();
-  var e = this.add(a);
-  while (d >= 0) {
-    f = f.twice();
-    if (c.testBit(d)) {
-      if (b.testBit(d)) {
-        f = f.add(e);
-      } else {
-        f = f.add(this);
-      }
-    } else {
-      if (b.testBit(d)) {
-        f = f.add(a);
-      }
-    }
-    --d;
-  }
-  return f;
-}
+
 ECPointFp.prototype.getX = pointFpGetX;
 ECPointFp.prototype.getY = pointFpGetY;
-ECPointFp.prototype.equals = pointFpEquals;
+
 ECPointFp.prototype.isInfinity = pointFpIsInfinity;
 ECPointFp.prototype.negate = pointFpNegate;
 ECPointFp.prototype.add = pointFpAdd;
 ECPointFp.prototype.twice = pointFpTwice;
-ECPointFp.prototype.multiply = pointFpMultiply;
-ECPointFp.prototype.multiplyTwo = pointFpMultiplyTwo;
+
 function ECCurveFp(e, d, c) {
   this.q = e;
   this.a = this.fromBigInteger(d);
   this.b = this.fromBigInteger(c);
   this.infinity = new ECPointFp(this, null, null);
 }
-function curveFpGetQ() {
-  return this.q;
-}
-function curveFpGetA() {
-  return this.a;
-}
-function curveFpGetB() {
-  return this.b;
-}
-function curveFpEquals(a) {
-  if (a == this) {
-    return true;
-  }
-  return this.q.equals(a.q) && this.a.equals(a.a) && this.b.equals(a.b);
-}
+
 function curveFpGetInfinity() {
   return this.infinity;
 }
 function curveFpFromBigInteger(a) {
   return new ECFieldElementFp(this.q, a);
 }
-function curveFpDecodePointHex(m) {
-  switch (parseInt(m.substr(0, 2), 16)) {
-    case 0:
-      return this.infinity;
-    case 2:
-    case 3:
-      var c = m.substr(0, 2);
-      var l = m.substr(2);
-      var j = this.fromBigInteger(new BigInteger(k, 16));
-      var i = this.getA();
-      var h = this.getB();
-      var e = j.square().add(i).multiply(j).add(h);
-      var g = e.sqrt();
-      if (c == "03") {
-        g = g.negate();
-      }
-      return new ECPointFp(this, j, g);
-    case 4:
-    case 6:
-    case 7:
-      var d = (m.length - 2) / 2;
-      var k = m.substr(2, d);
-      var f = m.substr(d + 2, d);
-      return new ECPointFp(
-        this,
-        this.fromBigInteger(new BigInteger(k, 16)),
-        this.fromBigInteger(new BigInteger(f, 16))
-      );
-    default:
-      return null;
-  }
-}
-ECCurveFp.prototype.getQ = curveFpGetQ;
-ECCurveFp.prototype.getA = curveFpGetA;
-ECCurveFp.prototype.getB = curveFpGetB;
-ECCurveFp.prototype.equals = curveFpEquals;
+
 ECCurveFp.prototype.getInfinity = curveFpGetInfinity;
 ECCurveFp.prototype.fromBigInteger = curveFpFromBigInteger;
-ECCurveFp.prototype.decodePointHex = curveFpDecodePointHex;
 
-/* EC affine extensions (bitcoinjs) */
-ECFieldElementFp.prototype.getByteLength = function () {
-  return Math.floor((this.toBigInteger().bitLength() + 7) / 8);
-};
-ECPointFp.prototype.getEncoded = function (c) {
-  var d = function (h, f) {
-    var g = h.toByteArrayUnsigned();
-    if (f < g.length) {
-      g = g.slice(g.length - f);
-    } else {
-      while (f > g.length) {
-        g.unshift(0);
-      }
-    }
-    return g;
-  };
-  var a = this.getX().toBigInteger();
-  var e = this.getY().toBigInteger();
-  var b = d(a, 32);
-  if (c) {
-    if (e.isEven()) {
-      b.unshift(2);
-    } else {
-      b.unshift(3);
-    }
-  } else {
-    b.unshift(4);
-    b = b.concat(d(e, 32));
-  }
-  return b;
-};
-ECPointFp.decodeFrom = function (g, c) {
-  var f = c[0];
-  var e = c.length - 1;
-  var d = c.slice(1, 1 + e / 2);
-  var b = c.slice(1 + e / 2, 1 + e);
-  d.unshift(0);
-  b.unshift(0);
-  var a = new BigInteger(d);
-  var h = new BigInteger(b);
-  return new ECPointFp(g, g.fromBigInteger(a), g.fromBigInteger(h));
-};
-ECPointFp.decodeFromHex = function (g, c) {
-  var f = c.substr(0, 2);
-  var e = c.length - 2;
-  var d = c.substr(2, e / 2);
-  var b = c.substr(2 + e / 2, e / 2);
-  var a = new BigInteger(d, 16);
-  var h = new BigInteger(b, 16);
-  return new ECPointFp(g, g.fromBigInteger(a), g.fromBigInteger(h));
-};
 ECPointFp.prototype.add2D = function (c) {
   if (this.isInfinity()) {
     return c;
@@ -1997,74 +1229,6 @@ ECPointFp.prototype.twice2D = function () {
   var c = a.square().subtract(this.x.multiply(b));
   var d = a.multiply(this.x.subtract(c)).subtract(this.y);
   return new ECPointFp(this.curve, c, d);
-};
-ECPointFp.prototype.multiply2D = function (b) {
-  if (this.isInfinity()) {
-    return this;
-  }
-  if (b.signum() == 0) {
-    return this.curve.getInfinity();
-  }
-  var g = b;
-  var f = g.multiply(new BigInteger("3"));
-  var l = this.negate();
-  var d = this;
-  var c;
-  for (c = f.bitLength() - 2; c > 0; --c) {
-    d = d.twice();
-    var a = f.testBit(c);
-    var j = g.testBit(c);
-    if (a != j) {
-      d = d.add2D(a ? this : l);
-    }
-  }
-  return d;
-};
-ECPointFp.prototype.isOnCurve = function () {
-  var d = this.getX().toBigInteger();
-  var i = this.getY().toBigInteger();
-  var f = this.curve.getA().toBigInteger();
-  var c = this.curve.getB().toBigInteger();
-  var h = this.curve.getQ();
-  var e = i.multiply(i).mod(h);
-  var g = d.multiply(d).multiply(d).add(f.multiply(d)).add(c).mod(h);
-  return e.equals(g);
-};
-ECPointFp.prototype.toString = function () {
-  return (
-    "(" +
-    this.getX().toBigInteger().toString() +
-    "," +
-    this.getY().toBigInteger().toString() +
-    ")"
-  );
-};
-ECPointFp.prototype.validate = function () {
-  var c = this.curve.getQ();
-  if (this.isInfinity()) {
-    throw new Error("Point is at infinity.");
-  }
-  var a = this.getX().toBigInteger();
-  var b = this.getY().toBigInteger();
-  if (
-    a.compareTo(BigInteger.ONE) < 0 ||
-    a.compareTo(c.subtract(BigInteger.ONE)) > 0
-  ) {
-    throw new Error("x coordinate out of bounds");
-  }
-  if (
-    b.compareTo(BigInteger.ONE) < 0 ||
-    b.compareTo(c.subtract(BigInteger.ONE)) > 0
-  ) {
-    throw new Error("y coordinate out of bounds");
-  }
-  if (!this.isOnCurve()) {
-    throw new Error("Point is not on the curve.");
-  }
-  if (this.multiply(c).isInfinity()) {
-    throw new Error("Point is not a scalar multiple of G.");
-  }
-  return true;
 };
 
 /* =========================================================
@@ -2236,12 +1400,7 @@ function _bytesToHex(bytes) {
     h += ("0" + (bytes[i] & 0xff).toString(16)).slice(-2);
   return h;
 }
-function _hexToBytes(hex) {
-  var b = [];
-  for (var i = 0; i < hex.length; i += 2)
-    b.push(parseInt(hex.substr(i, 2), 16));
-  return b;
-}
+
 function _strToBytes(s) {
   var b = [];
   for (var i = 0; i < s.length; i++) {
@@ -2312,11 +1471,6 @@ BigInteger.prototype.toByteArrayUnsigned = function () {
   while (a.length > 1 && a[0] === 0) a.shift();
   return a;
 };
-BigInteger.prototype.sqrt = function () {
-  var p = this;
-  /* Tonelli-Shanks for prime p = 3 mod 4: sqrt = x^((p+1)/4) mod p */
-  return p.modPow(p.add(BigInteger.ONE).shiftRight(2), p);
-};
 
 /* =========================================================
    Fix multiply2D: original calls projective twice() then affine add2D  (bug).
@@ -2383,7 +1537,7 @@ function _getP256() {
 /* =========================================================
    Fixed-base table for k*G (every DPoP key and every ECDSA signature)
    A comb of 6 rows and 43 columns: entry m (1 to 63) is the sum of 2^(43*j) * G over the bits j set in m, as the
-   64-digit x then the 64-digit y in hex. k*G then takes 43 doublings and at most 43 additions instead of about 256
+   32 bytes of x then the 32 bytes of y in base64 without padding (86 characters). k*G then takes 43 doublings and at most 43 additions instead of about 256
    doublings with a modular inversion at every step: 70 to 85 ms instead of 650 to 720 ms in VuGen's engine.
    The table comes from scripts/lre-comb-table.js (made with Node's own crypto); `node scripts/lre-comb-table.js --check`
    and tests/unit/lreUtilsEcdsaTable.test.js prove it. An entry is turned into a point only when it is first needed.
@@ -2391,87 +1545,104 @@ function _getP256() {
    ========================================================= */
 var _COMB_ROWS = 6;
 var _COMB_COLS = 43;
-var _COMB_HEX = [
-  "6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c2964fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5",
-  "987f256d58cff9373be71969fc3a9301e8f9257ae57fdc00cd013f88b049e7cd8e92695694ec505ce860ebd60007e39e47b4605207aaffdbb7254bbc6efa35d6",
-  "efcc2c436ed1b2af2df1c41ed2bc2fa698b3ce2abf318eb259db167c5a1c3fb1f3684f9c8d9f3863a5384a77ed34f543468245333734a58917fe07f197b25513",
-  "6eec95670d54650cc14b66dd02436893ffdc67942d666817fdc73e83bf780c2c14bb5350997732c2fc281de065ea010579ab66153a07ff89089ec1a1edbfcd32",
-  "13ccca3455fa625cbf664d2f099c202b410bec28ca167099aec902647318188e4b5ba5a5af46893de90446b1fb216a5e6b6475216cdb0d71aa84c23105421c0c",
-  "f86a9078980330f5ab839a14e4e09fd2ddffc222a1717f8aaca2fa084862c5db20347d0c2568653cba2612b8ff9a093bf75dccfaea6efd986890f24cc1dd7dcc",
-  "0f74342a40e7e7e7b6e28740bfe80f8b5591c8eb30f6cda4d3b22809cbdb1c78531c0b00f5c1ec076f58f02a9d994e2e65c5c581f5e17b5ed2968e87351c51f2",
-  "a263919b4945a1d447501f2a3c0804c3802f779ea7f6803aeb0421211a6b665e873200bd2aed20fc2e9d3c9de60d60c5ac3f83df4c00efe29ee4040030bcdcfb",
-  "27d6451ec402e050baa9281488b451270f5036295a7e870d2b52c47d8b21aa512a58fa5e1be9e5835d91740ccdeef566cdeb98290f4150c75c96ec145567432d",
-  "785b7e9109904e3f5c971ddb14e2280f89bf5229247fde25d8142dff5788c0f66b44059dfa3ea32d96b84f57c797be308789440e4ce293dd445e45192e7e6f0b",
-  "dc90d975a2bd0ed8c0b9ecd2e104e9ac2d7ed474b8dd581373b7c5502195a979c87ce232815374c44cfd3277f0977a3050d554bbc01dfde89fb552034dd6eb2e",
-  "bddc23ac5c301277b95f91b3f552641e1c65058708b49b2fe4b541b6cf9a3ca97d0ca9425b04f76173a1c8f54e48efdec003dcc38450cfa2519d070004daba43",
-  "afb18d2fad6b225f112321eb29f028784fd3afc975dac54ccb4dc35b1703406d5ed81c10fcca487731a8d66322208ffb96889755f6b96c2fddf58273f1776a67",
-  "ed6e13e03892ddc510eb194a015a211b0d59b6ae1c4ab236ff0e1f34e834a3c402f322e580d9a8cccde8cd7a619cecba6f0fbf44544026a9ac88df04fb3f678d",
-  "460fa9cf2341f4992fb320236511b370897e87bd4251f5b72dc61e1b336aaf4018d6f63a41775e629d59226e809e4a1a937e123f4415743403e63b79cbaf01a7",
-  "45a511c97f608bf76dbc4189d991ece618c452b1b42a627f3cd5f4e4a9aa52df73be0ec773ea9b6d3fe3337fcb625ad25a919b27d22955ce7b52bd12125ec16c",
-  "df6b472fb52acd251975b71ecbe490d271b9a7e5d4ec2510c6e4b6d0016476eab42639e1a88fd5933c9a13371bb51119ccc7b0b3b87d399ef1738716784055eb",
-  "d949caa224ce0e94f4cf879772096638afcdd2cab50a473386a38d54c219c20b673ed50057db924d622abc7f8d54956700ef5ba9c984de46678664ae96f9ae13",
-  "ffcb7ddca5621c63f11eb0a776022c38a10fd0d929fa0df941e9420620b4d697d39851295a9c778e862de75e907f3f858d9fc102bd2c199e24e37b1b0927965a",
-  "4fb6e56241f42bf6da24eb0b664ec19c0544de81a939440a48d63748b56bc451a92327764d6d91d86f95f5f2bce2d418a4123924d25bd41b21b2c80e66bb5d6b",
-  "57a46257a86a91160a896132459f70b403b7d5238afc696a546a08e7f119b8cc7c4b127d6621ec111a3c5652437850d6f4e61f4074795c6dfaa56fefbb314c65",
-  "7c48f60dfcd798cab7b67b02121733fa61e44da01ff3bddc6dd25e26e83cfa35a8a947a8a801e86e158bf2f6426d151693b7f2fb8cae33bb244d234a090f5154",
-  "158262fb35b7f6067791eb36fefafbf5baf647e37d37a2f1f41e030756c8815e4c281aa3c98e624ae5be5e703f85288f6c7cd4ce361b4780f6c3225532dce9e5",
-  "6fd3f54d5f2d643bb5c051274f5ab5b7c78ba26337ea57a29d7f749e7fd58ae50a5fd09864f4979887f70be98299421fc52d1d2471b289873428e3112116b8ce",
-  "bfc499344bbf5cf4ee748a6fe36e7d644bedd07cb96008f15b2911dd4d6a3def2743ae8aed51aa40fa01aa94958a248f22639f874891990255c6f62d8e74750f",
-  "8e4c7b10be6d6dbaa720d4c6af2bff4cc9736051a762deb775ea69cbe76ccbc0b5b09cf6717a5340d321c5a62685f018834cbf1fa1fe85ecaf5c0efe2f128433",
-  "0f3f29ff488f730c8bce1fab91b577f58c003612ce4132659cdda82186eb781508f00ea5813829966b1564a44ce5761b1a9699e2aecbf467ebb08063e6960d55",
-  "9125caedfa1f864bba9226c346442d00e28c488ae8cd868f6c10cdd296bf8ea5f4925bde07bc6b60d9b85123e535304412dc553768dbe58cf33bd66e2e21b4af",
-  "b9e156d01d57c1de941e33c38126c8c4d2a7b5badadd80ee0d17ff3970514a21506ab6aa452142c3450056ab3dc963566a2aa4620202f3ae220d500dea8105ad",
-  "93bab59079c826397d5fb32b040077137b1ed83d10a5fba0e0cb10291b20d59936aba935e3026e2c8f277388a9f7a3eba35923333551254a977fa5a649b97d9d",
-  "aa144c82132c2614dbf2b189f7f55b1f0565076822beb567f197735bc05131cdc1d89fe3923739b801a14d18844743fab1ce72b2ffd0afbef41cbe14b3822251",
-  "2800043ada0982e22ddb6c3ddc7f43d53719a8b66bb19be6f0f679f10b79847d0f99174667e82909b6c0796584a4dc3ba87058dbb8513ae9fe5b0083908d9eda",
-  "b2035cf87a152c2b18cc80f14291867e58e903dbda52242212416a5c5f3f5b80f12f359c749680de603e1dc58a14e493bfe02568af97c5b07112569195c80ede",
-  "998cd5f9db6bdf966a5ea5a857ea120f6a75a7686f7fc5021caab0ba6aa2b49d3256a8a07b7d9fb36bfc1707bc389ef3be178e5425c03723d2d7ba4c467184a9",
-  "90ea776784bf612d8900aab1e712693a4651a4dc595e9a3140429d1bfea77b0cd1a321d3101e86f4757544625ba7b6a1f5583bccfb4d594fbdd104250d02f2b6",
-  "a03e1d520a3f2ca8b4b2939be6b0b01ae6deffa0f0b989287a2f10b25ac0b3dbea1ad22febb82e0a6f29d6f4f23b00bbe8362908d30fa3f9fc7795312cbead24",
-  "a66503f5a07d9893e64e19bf865672aba57023197c5862656890b26ce62da069adba60ec320afc601769fca7e17b1d293bae847d7d7100bee4deb7c021fe4743",
-  "943de3b76740a2840ee660a609afd25b9135fc8df9ec85de74814e1c89806e19afa3b65fe4254a7e217fb7797134581aa524c6d6d4c486e8dba0327f622227d9",
-  "be9cf596db271fcd44ef8be038b68e18b26b4a98ae8fc508a3c9d614c4e48158a1f335e566c67e8a4b772a8ca4139f5973dbe6ff9b9e4d0a737b653e8e6f95ad",
-  "7588df7f23c095674199b65900669e85f3f65dc1c8297b470abfa3ee2d00715bbb0357a46d5bf03b3361b9c03babbc72a0844d348099a8fcabdf62fa868d3227",
-  "5a61a286c34999aeb1b4a2d0050e20df243c4fed8ce30043c0b161fbf77cf152e8cfaaada1380d3803c6df311ed91ae8975bca7df2c261fe8c7baf6870214eb7",
-  "00456c5c84642dd4ad80f035f8be76b4ae5ce038c2ec4e56a6bcc84d016f613cfd39b0f291d65c88a85c96b856c684e37bf0b3ab68d0a1700ef7079fde3648c8",
-  "2d2b4273e0847f7daf1f9c6d4acf8d4267ba868689f8a2c1c79e3178966d28dd37eaeb101ee4ea4973438a2644cc71ae95cb10fd9383e7b51d9e1a9069130cec",
-  "f11a113ed8a1b5f83cf6a1cd48a35e9bf1235f085ae6598e2a675b54620c767b64a1a66d1f12fbb63c7307a0827360673f83bd07b6a73d9ba401985d1742a887",
-  "17be9c2de40faf48852be4202ce31e9a56d66db4c7b1ea1a1c12b5cbd84a37de6914bf943fdbe697d8cc6e86e75b81c01f8d9d8034b1093e735b3ccb38cc8797",
-  "8266e2fed5bab133ca4ab7508e0a6a287f5f96108dab3936422618c90ccf3981089cfd68287178ce0a5b194b67fb462da91edaeb5d994d86faa7545bab5500f6",
-  "aef841697f710de4256fe1ebd0494f9459988ef3002d570754b44d3300b16f3575b8b0fa160e8fff1551365e642cf6ddaec9daaebfa0b15cca38fb1f8bd49604",
-  "7de7454a1cc47dab8d71eaba786aacebea17f580317c61f1b246602701feea3522340fece8c85f859a57e43f42b2d441e22cc59bb9ab079c10b69d62ff1b1266",
-  "5893f6f93f98a50893436236e4d65a031df87ba3e69d45ee6033d113edab9cb926e471bcd4e9384de8301118200c4fb83277ff0d6bc7365eb3832e15aad54fab",
-  "ee7400bae7873a2577b40abd51abb743fa494334f35669ca1c1dd91a68c28f39196c1ba4cae9ed817e4fb96c1be8b67d8a90d13f3da8785af15d9bf5ed2309d9",
-  "43e33927c6e9e63f04166798f36e0d9266958243f5a34b643276c5a4c52427d8e210daa428413043805ea21e5951e13b43b89cde0af50dd8899aed76f0ca8d2b",
-  "5ea59a093188ba78c95fe23d54c5f9255ebce1ff4dfa285ee17f627b98a174fcb994ca42d142931dc51b56924fc4776237be4a1e5db03d956615bb542d2d8163",
-  "1cba6257f0f16ed0bf01fb38686934c9b33df1ade070a0c9ce46a1650758035b4ade1f8e891d76581488770da5c215b1d82429a14a6b38dae538a9b6ee93409c",
-  "fe1a6375bced726e0aa4c4c3fa1c97a1b14f4a607be433edbf93cda851a03105e6b2e8723fb7cc37677003ecf6abdff408fb9622ebf37af44db682870409c304",
-  "a7bb42f5855bb2090d33cb80a362b9ce5df11a33a105673afe702b4b27ade63f2caa2dae89f7a2aba3323ff5bb6a5b28ff0e08d72351dec6fdcc6096c95fe575",
-  "187818ec3121dbd5fbcd5a09d83f2cc2453c333edb973ddc252566b651ff89bbee05650d0ae0c8d7d59ab00bb09991fa4231462355f753e0aea1b45f3b46b949",
-  "e6db6ccade0c90f6c3349c3daf24f76c6e04768efb775e412096d6762da7eb49eb90fe3c654bf73537680f04021034b284c3270b781ec42798aa01f5a416fd87",
-  "3265ead8b11325e978158ecd645cec2a92528b1ae29bd0b4eaf7623ce4976dd87c4d96bc5d8730e9b45c18872feefe3814ef08452465867d1ca27af8c04780b7",
-  "3157cf6f70b35a982b7b57e07e9b6c7fe2eb0c63346864e78e35bf16b3571976b4c9655d4077475feaef7b4e345fa335c20c56906b1a32aefec24c145ac49ea5",
-  "81a25a61d12cbb2cfe68ab07e29e542a80818302754433e33c3d8c9b6c38b3daf49d838f0892ce931a6066327a77db0fe14ebcf683a56574559948a78f685647",
-  "41d7e92bdadd006f2ec4c7061b9b2e7b152a0807e18b0ad5f3f4e3fefcf866b94ce6bb77c1bc85f41726d704357a068102344dffb2aa2f47ff0a8a791d4b6ef7",
-  "c3ff8d7510ac6edf5f2b68e61684fcb0ba4d2da9001e908d651ebb868916a00d2accb4f49d10f761bea7ce04c95c2db28f4ff372b1a4dc686997e3eaf5c49a61",
-  "2518373433c7546de6c0e12dbb580c9a4f1fb2d63ada2b53b9e437f4afcc2bef531f307fb48f21f22a0c7a7e9ce6f49f2cb9b9b3a185ae46ab12d90fbfd92fb9"
+var _COMB_B64 = [
+  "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"
 ];
 var _combCache = {};
+/* base64 text to bytes (the table entries: 86 characters, 64 bytes) */
+function _combBytes(s) {
+  var out = [],
+    acc = 0,
+    bits = 0,
+    i;
+  for (i = 0; i < s.length; i++) {
+    acc = (acc << 6) | _B64CHARS.indexOf(s.charAt(i));
+    bits += 6;
+    if (bits >= 8) {
+      bits -= 8;
+      out.push((acc >> bits) & 255);
+      acc &= (1 << bits) - 1;
+    }
+  }
+  return out;
+}
 function _combPoint(m) {
   var pt = _combCache[m];
   if (pt) return pt;
-  var h = _COMB_HEX[m - 1];
+  var b = _combBytes(_COMB_B64[m - 1]);
   var c = _getP256().curve;
   pt = new ECPointFp(
     c,
-    c.fromBigInteger(new BigInteger(h.substr(0, 64), 16)),
-    c.fromBigInteger(new BigInteger(h.substr(64, 64), 16))
+    c.fromBigInteger(_ubiFromBytes(b.slice(0, 32))),
+    c.fromBigInteger(_ubiFromBytes(b.slice(32)))
   );
   _combCache[m] = pt;
   return pt;
 }
 function _mulG(k) {
-  if (_COMB_HEX && k.signum() >= 0 && k.bitLength() <= _COMB_ROWS * _COMB_COLS) {
+  if (_COMB_B64 && k.signum() >= 0 && k.bitLength() <= _COMB_ROWS * _COMB_COLS) {
     try {
       var R = null;
       for (var i = _COMB_COLS - 1; i >= 0; i--) {
@@ -2556,32 +1727,6 @@ function _ecdsaSign(privBytes, msgBytes) {
 /* =========================================================
    DER encoding helpers
    ========================================================= */
-function _derLen(n) {
-  if (n < 128) return [n];
-  var b = [];
-  var v = n;
-  while (v > 0) {
-    b.unshift(v & 0xff);
-    v >>= 8;
-  }
-  b.unshift(0x80 | b.length);
-  return b;
-}
-function _derTLV(tag, content) {
-  return [tag].concat(_derLen(content.length)).concat(content);
-}
-function _derInt(bi) {
-  var a = bi.toByteArray();
-  if (a[0] === 0 && a.length > 1)
-    a = a.slice(1); /* remove sign byte if positive */
-  if (a[0] & 0x80) a.unshift(0); /* prepend 0x00 if high bit set */
-  return _derTLV(0x02, a);
-}
-function _derSeq(items) {
-  var c = [];
-  for (var i = 0; i < items.length; i++) c = c.concat(items[i]);
-  return _derTLV(0x30, c);
-}
 
 /* =========================================================
    RSA key parser  (DER, PKCS#8 and PKCS#1)
@@ -2684,11 +1829,15 @@ function _parseRsaKey(der) {
    ========================================================= */
 function _rsaPrivate(m, n, d, crt, e) {
   if (crt && e) {
-    var s1 = m.mod(crt.p).modPow(crt.dp, crt.p);
-    var s2 = m.mod(crt.q).modPow(crt.dq, crt.q);
-    var h = crt.qi.multiply(s1.subtract(s2)).mod(crt.p);
-    var s = s2.add(h.multiply(crt.q));
-    if (s.modPow(e, n).equals(m)) return s;
+    try {
+      var s1 = m.mod(crt.p).modPow(crt.dp, crt.p);
+      var s2 = m.mod(crt.q).modPow(crt.dq, crt.q);
+      var h = crt.qi.multiply(s1.subtract(s2)).mod(crt.p);
+      var s = s2.add(h.multiply(crt.q));
+      if (s.modPow(e, n).equals(m)) return s;
+    } catch (ignored) {
+      /* any trouble in the CRT way: sign the plain way */
+    }
   }
   return m.modPow(d, n);
 }

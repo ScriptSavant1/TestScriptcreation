@@ -102,6 +102,10 @@ describe('public surface the generators rely on', () => {
     expect(eng.params.calls.set).toEqual([]);
   });
 
+  test('the file stays light: it was 76,728 bytes before the speed-ups and the clean-up, and must not grow back past 70,000', () => {
+    expect(fs.statSync(path.resolve(__dirname, '../../lre-utils.js')).size).toBeLessThan(70000);
+  });
+
   test('the readable file and the shipped .dat copy are the same bytes', () => {
     expect(fs.readFileSync(path.resolve(__dirname, '../../lre-utils.dat')).equals(fs.readFileSync(path.resolve(__dirname, '../../lre-utils.js')))).toBe(true);
   });

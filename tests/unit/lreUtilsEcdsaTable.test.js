@@ -40,22 +40,23 @@ function nodePoint(k) {
 /** The same for the library: _mulG(k), then the affine x and y as 64-digit hex. */
 function libPoint(e, k) {
   return e.run(`(function(){ var P = _mulG(new BigInteger('${k.toString(16)}', 16));
-    function pad(b){ var s = b.toString(16); while (s.length < 64) s = '0' + s; return s; }
+    function pad(b){ var a = b.toByteArray(), s = '', i, h; while (a.length && a[0] === 0) a.shift(); while (a.length < 32) a.unshift(0);
+      for (i = 0; i < a.length; i++) { h = (a[i] & 255).toString(16); s += h.length < 2 ? '0' + h : h; } return s; }
     return pad(P.getX().toBigInteger()) + pad(P.getY().toBigInteger()); })();`);
 }
 
 describe('the embedded table', () => {
   const e = engine();
 
-  test('has 63 entries of 128 lower-case hex digits', () => {
-    const t = JSON.parse(e.run('JSON.stringify(_COMB_HEX)'));
+  test('has 63 entries of 86 base64 characters (64 bytes: x then y), without padding', () => {
+    const t = JSON.parse(e.run('JSON.stringify(_COMB_B64)'));
     expect(t.length).toBe(63);
-    for (const h of t) expect(h).toMatch(/^[0-9a-f]{128}$/);
+    for (const h of t) { expect(h).toMatch(/^[A-Za-z0-9+/]{86}$/); expect(Buffer.from(h, 'base64').length).toBe(64); }
     expect(new Set(t).size).toBe(63);
   });
 
   test('every entry is the sum of 2^(43 j) * G over the bits j of its index, as Node computes it', () => {
-    const t = JSON.parse(e.run('JSON.stringify(_COMB_HEX)'));
+    const t = JSON.parse(e.run('JSON.stringify(_COMB_B64)')).map((b) => Buffer.from(b, 'base64').toString('hex'));
     for (let m = 1; m < 64; m++) {
       let k = 0n;
       for (let j = 0; j < ROWS; j++) if ((m >> j) & 1) k += 1n << BigInt(j * COLUMNS);
@@ -71,7 +72,7 @@ describe('the embedded table', () => {
   test('every entry is a point on the curve (y^2 = x^3 - 3x + b)', () => {
     const p = BigInt('0xffffffff00000001000000000000000000000000ffffffffffffffffffffffff');
     const b = BigInt('0x5ac635d8aa3a93e7b3ebbd55769886bc651d06b0cc53b0f63bce3c3e27d2604b');
-    const t = JSON.parse(e.run('JSON.stringify(_COMB_HEX)'));
+    const t = JSON.parse(e.run('JSON.stringify(_COMB_B64)')).map((b) => Buffer.from(b, 'base64').toString('hex'));
     for (const h of t) {
       const x = BigInt('0x' + h.slice(0, 64)), y = BigInt('0x' + h.slice(64));
       expect((y * y - (x * x * x - 3n * x + b)) % p).toBe(0n);
@@ -172,7 +173,7 @@ describe('the old multiplication stays as the fallback', () => {
 
   test('if the table cannot be read, the key and the proof are still made, by multiply2D, and verify', () => {
     const e = engine();
-    e.run('var __m2d = 0; (function(){ var o = ECPointFp.prototype.multiply2D; ECPointFp.prototype.multiply2D = function(b){ __m2d++; return o.call(this, b); }; })(); _COMB_HEX = null;');
+    e.run('var __m2d = 0; (function(){ var o = ECPointFp.prototype.multiply2D; ECPointFp.prototype.multiply2D = function(b){ __m2d++; return o.call(this, b); }; })(); _COMB_B64 = null;');
     e.ctx.initDpopKey('');
     const proof = e.ctx.generateDpopProof('https://a.example/x', 'GET', 't');
     expect(e.run('__m2d')).toBe(2);   // one for the key, one for the signature

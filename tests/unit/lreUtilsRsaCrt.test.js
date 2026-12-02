@@ -100,8 +100,8 @@ describe('the CRT values are read from the key', () => {
 
   test('the public exponent is read (65537, and 17 for the other key)', () => {
     const e = engine();
-    expect(e.ctx._getRsaKey(k2048.privateKey).e.toString(10)).toBe('65537');
-    expect(e.ctx._getRsaKey(kE17.privateKey).e.toString(10)).toBe('17');
+    expect(Array.from(e.ctx._getRsaKey(k2048.privateKey).e.toByteArray())).toEqual([1, 0, 1]);
+    expect(Array.from(e.ctx._getRsaKey(kE17.privateKey).e.toByteArray())).toEqual([17]);
   });
 
   test('the old fields are still there with the same meaning: n, d, modLen', () => {
