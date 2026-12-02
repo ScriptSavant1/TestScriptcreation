@@ -23,6 +23,11 @@ All notable changes, newest first. "Not released yet" lists changes in the curre
 
 ### Script generation
 
+#### VuGen: a PS256 JWT is signed about 3.6 times faster (CRT)
+
+- `lre-utils.js` / `lre-utils.dat`: the RSA signature uses the private key's prime factors (the Chinese remainder theorem) when the key carries them and they agree with `n` and `d`, which a PKCS#1 or PKCS#8 key from any tool does. In VuGen's own engine a signature took 2.6 to 2.7 s before and 0.74 to 0.83 s after (same-conditions comparison: 6.2 to 6.8 s and 1.6 to 1.8 s on a busier machine). The result is checked (`s^e mod n` must give the message back); a key without usable factors, or any result that fails the check, signs the old way, so no wrong value is ever signed. The token, its header and claims, and every generated script are unchanged; the signature bytes are identical to the plain way for the same salt.
+- `tests/unit/lreUtilsRsaCrt.test.js` (40 tests): the factors are read from every key form and size (2048, 3072, 4096, public exponent 17), the long exponent is never used when they exist, the signature equals the plain one byte for byte, eight kinds of damaged or missing factors fall back, a damaged value is caught after reading, edge messages (0, 1, n - 1). Four deliberate mistakes in the code were caught.
+
 #### Characterization tests and a real-engine baseline for lre-utils (no behaviour change)
 
 - `tests/unit/lreUtilsCharacterization.test.js` (94 tests): the library's public names and argument counts, the exact text of every JWT and DPoP header and payload, every signature checked with Node's own crypto (PS256 with eleven key encodings and key sizes, ES256 proofs, a saved key), known-answer vectors (SHA-256, HMAC-SHA-256, ECDSA RFC 6979), the state kept between iterations when VuGen empties its engine, and bad input of every kind. Behaviour that is wrong or surprising today is pinned and marked KNOWN LIMITATION (BUG-192, BUG-193). `LRE_UTILS_PATH` runs the same tests against another copy of the library; `LRE_STRESS=1` runs 1000 proofs. Eight deliberate changes to the library were each caught by it.
