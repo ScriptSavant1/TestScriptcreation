@@ -2451,6 +2451,7 @@ ${jwtRefreshBlock}${dpopProofBlock}${paramsHeaderBlock}${this._digestUsers()}
 
     // Generate WebRequest options (increments requestIdCounter)
     const options = this.generateRequestOptions(request);
+    const sendsJwt = this.requestSendsPrimaryJwt(request);
 
     // Sequential response variable: webResponse_01, webResponse_02, ...
     const seqNum = String(this.requestIdCounter).padStart(2, "0");
@@ -2480,6 +2481,19 @@ ${jwtRefreshBlock}${dpopProofBlock}${paramsHeaderBlock}${this._digestUsers()}
       });
     }
 
+    // The token response may say how long it lives: then the primary JWT is renewed at that time, never later than nine minutes
+    // (the JWT's own life); without a usable expires_in jwt_expires_at stays as it was (nine minutes after signing).
+    if (sendsJwt) {
+      const expVar = `_jwtExpiresIn_${seqNum}`;
+      // the body text is read here (jsonBody logs an engine error when the answer is not JSON)
+      code += `
+${this.indent(`let ${expVar} = NaN;`, indentLevel)}`;
+      code += `
+${this.indent(`try { ${expVar} = parseInt(JSON.parse(String(${responseVar}.body)).expires_in, 10); } catch (e) { /* not JSON: no lifetime */ }`, indentLevel)}`;
+      code += `
+${this.indent(`if (${expVar} > 0) load.global.jwt_expires_at = Date.now() + Math.min(${expVar}, 540) * 1000;`, indentLevel)}`;
+    }
+
     // Emit converted JSR223 post-processor scripts (JMX only).
     if (request.postScripts && request.postScripts.length) {
       const ind = this.indent("", indentLevel);
@@ -2493,6 +2507,14 @@ ${jwtRefreshBlock}${dpopProofBlock}${paramsHeaderBlock}${this._digestUsers()}
     this.lastResponseVar = responseVar;
 
     return code;
+  }
+
+  /** True for a request that sends the primary JWT (the one kept in load.global and renewed by jwt_expires_at), not a request's own JWT. */
+  requestSendsPrimaryJwt(request) {
+    if (!this.hasJwt || !this.jwtVarNames || !this.jwtVarNames.length) return false;
+    if (this.perRequestJwt && this.perRequestJwt.has(request.name)) return false;
+    const text = JSON.stringify([request.body, request.headers, request.url, request.auth]);
+    return this.jwtVarNames.some((v) => v && text.includes("{{" + v + "}}"));
   }
 
   /**
@@ -2744,6 +2766,9 @@ ${jwtRefreshBlock}${dpopProofBlock}${paramsHeaderBlock}${this._digestUsers()}
     if (extractors.length > 0) {
       options.extractors = extractors;
     }
+
+    // the request that sends the primary JWT keeps its response body, to read expires_in (no extractor: a response without it is no error)
+    if (this.requestSendsPrimaryJwt(request)) options.returnBody = true;
 
     // Add AWS signing if needed
     const authConfig = this.findAuthConfig(request);

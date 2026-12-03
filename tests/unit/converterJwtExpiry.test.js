@@ -14,6 +14,7 @@ const { spawnSync } = require('child_process');
 const ROOT = path.resolve(__dirname, '../..');
 let tmp;
 let files;
+let dw;
 
 beforeAll(() => {
   tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'jwt-expiry-'));
@@ -23,6 +24,11 @@ beforeAll(() => {
   if (r.status !== 0) throw new Error('convert failed: ' + r.stderr);
   files = {};
   for (const f of fs.readdirSync(out)) if (fs.statSync(path.join(out, f)).isFile()) files[f] = fs.readFileSync(path.join(out, f), 'utf8');
+  const out2 = path.join(tmp, 'out-devweb');
+  const r2 = spawnSync(process.execPath, [path.join(ROOT, 'src/cli.js'), 'convert', '-i', path.join(ROOT, 'collection-examples/jwt_ps256_20api_collection.json'),
+    '-e', path.join(ROOT, 'collection-examples/jwt_ps256_environment.json'), '-o', out2, '--protocol', 'devweb', '--log-level', 'error'], { encoding: 'utf8' });
+  if (r2.status !== 0) throw new Error('convert failed: ' + r2.stderr);
+  dw = fs.readFileSync(path.join(out2, 'main.js'), 'utf8');
 });
 afterAll(() => { if (tmp) fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); });
 
@@ -49,5 +55,25 @@ describe('converter VuGen script: the JWT lifetime from the token response', () 
     expect(files['lre_helpers.h']).toContain('static int lre_jwt_expiry(void)');
     expect(files['globals.h']).toContain('#include "lre_helpers.h"');
     expect(files['globals.h']).not.toContain('lre_jwt_expiry');
+  });
+});
+
+describe('converter DevWeb script: the JWT lifetime from the token response', () => {
+  test('the request that sends the JWT keeps its body and sets jwt_expires_at from expires_in, at most nine minutes, after the response', () => {
+    const at = dw.indexOf('"client_assertion": load.global.jwt_token');
+    expect(at).toBeGreaterThan(0);
+    const send = dw.indexOf('}).sendSync();', at);
+    expect(dw.slice(at, send)).toContain('"returnBody": true');
+    const after = dw.slice(send, dw.indexOf('TS01.stop', send));
+    expect(after).toContain('let _jwtExpiresIn_01 = NaN;');
+    expect(after).toContain('try { _jwtExpiresIn_01 = parseInt(JSON.parse(String(webResponse_01.body)).expires_in, 10); } catch (e)');
+    expect(after).toContain('if (_jwtExpiresIn_01 > 0) load.global.jwt_expires_at = Date.now() + Math.min(_jwtExpiresIn_01, 540) * 1000;');
+  });
+
+  test('no other request does, and no extractor is added for it (a response without expires_in is no error)', () => {
+    expect((dw.match(/_jwtExpiresIn_/g) || []).length).toBe(4);   // let, try, if, Math.min
+    expect((dw.match(/"returnBody": true/g) || []).length).toBe(1);
+    expect(dw).not.toMatch(/JsonPathExtractor\("[^"]*expires/);
+    expect(dw).toContain('load.global.jwt_expires_at = Date.now() + (9 * 60 * 1000);');   // the default is still there
   });
 });
