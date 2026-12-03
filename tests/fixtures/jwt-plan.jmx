@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<jmeterTestPlan version="1.2" properties="5.0" jmeter="5.6.3"><hashTree>
+    <TestPlan guiclass="TestPlanGui" testclass="TestPlan" testname="Jwt Plan" enabled="true"/>
+    <hashTree><Arguments guiclass="ArgumentsPanel" testclass="Arguments" testname="Vars" enabled="true"><collectionProp name="Arguments.arguments"><elementProp name="HOST" elementType="Argument"><stringProp name="Argument.name">HOST</stringProp><stringProp name="Argument.value">auth.example.com</stringProp></elementProp><elementProp name="CLIENT_ID" elementType="Argument"><stringProp name="Argument.name">CLIENT_ID</stringProp><stringProp name="Argument.value">my-client</stringProp></elementProp></collectionProp></Arguments><hashTree/>
+      <ThreadGroup guiclass="ThreadGroupGui" testclass="ThreadGroup" testname="Users" enabled="true">
+        <stringProp name="ThreadGroup.num_threads">5</stringProp><stringProp name="ThreadGroup.ramp_time">5</stringProp>
+      </ThreadGroup>
+      <hashTree>
+        <HTTPSamplerProxy guiclass="HttpTestSampleGui" testclass="HTTPSamplerProxy" testname="T01_Token" enabled="true">
+          <stringProp name="HTTPSampler.domain">${HOST}</stringProp>
+          <stringProp name="HTTPSampler.protocol">https</stringProp>
+          <stringProp name="HTTPSampler.path">/oauth/token</stringProp>
+          <stringProp name="HTTPSampler.method">POST</stringProp>
+          <boolProp name="HTTPSampler.postBodyRaw">true</boolProp>
+          <elementProp name="HTTPsampler.Arguments" elementType="Arguments"><collectionProp name="Arguments.arguments">
+            <elementProp name="" elementType="HTTPArgument"><stringProp name="Argument.value">grant_type=client_credentials&amp;client_assertion=${jwt_token}</stringProp></elementProp>
+          </collectionProp></elementProp>
+        </HTTPSamplerProxy>
+        <hashTree>
+          <JSR223PreProcessor guiclass="TestBeanGUI" testclass="JSR223PreProcessor" testname="JWT" enabled="true">
+            <stringProp name="scriptLanguage">groovy</stringProp>
+            <stringProp name="script">import com.nimbusds.jose.*
+import com.nimbusds.jose.crypto.RSASSASigner
+import com.nimbusds.jwt.*
+def claims = new JWTClaimsSet.Builder().issuer(vars.get("CLIENT_ID")).subject(vars.get("CLIENT_ID")).audience("https://auth.example.com/oauth/token").expirationTime(new Date(System.currentTimeMillis() + 600000)).build()
+def signed = new SignedJWT(new JWSHeader(JWSAlgorithm.PS256), claims)
+signed.sign(new RSASSASigner(privateKey))
+vars.put("jwt_token", signed.serialize())</stringProp>
+          </JSR223PreProcessor><hashTree/>
+          <JSONPostProcessor guiclass="JSONPostProcessorGui" testclass="JSONPostProcessor" testname="token" enabled="true"><stringProp name="JSONPostProcessor.referenceNames">access_token</stringProp><stringProp name="JSONPostProcessor.jsonPathExprs">$.access_token</stringProp></JSONPostProcessor><hashTree/>
+        </hashTree>
+        <HTTPSamplerProxy guiclass="HttpTestSampleGui" testclass="HTTPSamplerProxy" testname="T02_Api" enabled="true">
+          <stringProp name="HTTPSampler.domain">${HOST}</stringProp>
+          <stringProp name="HTTPSampler.protocol">https</stringProp>
+          <stringProp name="HTTPSampler.path">/api/items</stringProp>
+          <stringProp name="HTTPSampler.method">GET</stringProp>
+        </HTTPSamplerProxy>
+        <hashTree/>
+      </hashTree>
+    </hashTree>
+</hashTree></jmeterTestPlan>

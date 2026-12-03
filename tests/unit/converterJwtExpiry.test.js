@@ -77,3 +77,26 @@ describe('converter DevWeb script: the JWT lifetime from the token response', ()
     expect(dw).toContain('load.global.jwt_expires_at = Date.now() + (9 * 60 * 1000);');   // the default is still there
   });
 });
+
+describe('a JMeter plan with a JWT pre-processor: the same, in both protocols', () => {
+  const jmx = (protocol) => {
+    const out = path.join(tmp, 'jmx-' + protocol);
+    const r = spawnSync(process.execPath, [path.join(ROOT, 'src/cli.js'), 'convert-jmx', '-i', path.join(ROOT, 'tests/fixtures/jwt-plan.jmx'), '-o', out, '--protocol', protocol, '--no-excel'], { encoding: 'utf8' });
+    if (r.status !== 0) throw new Error('convert-jmx failed: ' + r.stderr);
+    return fs.readFileSync(path.join(out, protocol === 'devweb' ? 'main.js' : 'Action.c'), 'utf8');
+  };
+
+  test('VuGen: only the token request (the JWT is in its body) saves expires_in and sets the lifetime', () => {
+    const a = jmx('web-http');
+    expect((a.match(/lre_jwt_expiry\(\);/g) || []).length).toBe(1);
+    expect((a.match(/ParamName=_jwt_expires_in/g) || []).length).toBe(1);
+    expect(a.indexOf('lre_jwt_expiry();')).toBeLessThan(a.indexOf('T02_Api'));
+  });
+
+  test('DevWeb: only the token request keeps its body and sets jwt_expires_at from it', () => {
+    const d = jmx('devweb');
+    expect((d.match(/let _jwtExpiresIn_/g) || []).length).toBe(1);
+    expect((d.match(/"returnBody": true/g) || []).length).toBe(1);
+    expect(d.indexOf('_jwtExpiresIn_01')).toBeLessThan(d.indexOf('webResponse_02'));
+  });
+});

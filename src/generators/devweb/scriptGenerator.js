@@ -2513,7 +2513,9 @@ ${this.indent(`if (${expVar} > 0) load.global.jwt_expires_at = Date.now() + Math
   requestSendsPrimaryJwt(request) {
     if (!this.hasJwt || !this.jwtVarNames || !this.jwtVarNames.length) return false;
     if (this.perRequestJwt && this.perRequestJwt.has(request.name)) return false;
-    const text = JSON.stringify([request.body, request.headers, request.url, request.auth]);
+    // the JWT in the body (an assertion or client_assertion field) is what a token request sends; in a header or the address it is a request
+    // to an API, whose answer says nothing about the JWT's life
+    const text = JSON.stringify(request.body || null);
     return this.jwtVarNames.some((v) => v && text.includes("{{" + v + "}}"));
   }
 
