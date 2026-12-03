@@ -253,6 +253,10 @@ All notable changes, newest first. "Not released yet" lists changes in the curre
 
 ### Recorder and Script Studio
 
+#### Script Studio: Windows sign-in is found from evidence, not from the host name
+
+- A recording of a site on an internal domain name that signs in with a login page is no longer set up as Windows sign-in (no integrated authentication, no `web_set_user`, no username / password / domain parameters). Windows sign-in is set by a Negotiate / NTLM challenge, an Authorization header, or a 401 the browser answered at the same address. A 401 nobody answered adds a note on what to do if the site does use Windows sign-in (BUG-194).
+
 #### Script Studio, round 3: today's design kept, the top rows aligned
 
 - The title row: the script on the left; on the right the note, Undo / Redo, one **script settings** button (it shows the format and the think time, e.g. "DevWeb · 3 s", and opens both), Open another, Open in HAR Explorer, Plan the load and Download ZIP. The step row: the four steps, and Back / Next at its right end.

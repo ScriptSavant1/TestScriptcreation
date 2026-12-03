@@ -4032,13 +4032,27 @@ function detectAuth(entries) {
     if (!best || (PRIO[type] || 0) > (PRIO[best.type] || 0))
       best = { type, ...parts, ...(extra || {}) };
   }
+  // Windows sign-in is decided by evidence only, never by what a host is called (an internal domain name
+  // says nothing about how the site signs in).
+  // Evidence 1: a Negotiate / NTLM challenge in a response (anywhere in the header, e.g. "Basic realm=x, Negotiate")
+  //   or in the request's Authorization header (below).
+  // Evidence 2: the browser's own answer — a page asked for sign-in (401, no scheme visible: DevTools can leave
+  //   the header out of a saved HAR) and the same address then worked (< 400); the first request sent no Authorization.
+  const challenged = {}; // host + path of a 401 that named no scheme and was sent without Authorization → its parts
   for (const e of entries) {
     if (e.isMarker) continue;
     const parts = urlParts(e.url);
     // Check WWW-Authenticate in response headers
     const wwwAuth = (e.respHdrsMap || {})["www-authenticate"] || "";
-    if (/^negotiate\b/i.test(wwwAuth)) set("negotiate", parts);
-    else if (/^ntlm\b/i.test(wwwAuth)) set("ntlm", parts);
+    const sentAuth = (e.hdrsMap || {})["authorization"] || "";
+    const addr = parts.hostKey + (e.url.split("?")[0].replace(/^[a-z]+:\/\/[^/]+/i, "") || "/");
+    if (e.status === 401 && !wwwAuth && !sentAuth) challenged[addr] = parts;
+    else if (e.status > 0 && e.status < 400 && challenged[addr]) {
+      set("negotiate", challenged[addr], { evidence: "401 answered" });
+      delete challenged[addr];
+    }
+    if (/\bnegotiate\b/i.test(wwwAuth)) set("negotiate", parts);
+    else if (/\bntlm\b/i.test(wwwAuth)) set("ntlm", parts);
     else if (/^digest\b/i.test(wwwAuth)) {
       const realm =
         (wwwAuth.match(/realm="([^"]+)"/i) || [])[1] || parts.hostport;
@@ -4122,45 +4136,19 @@ function genDefaultCfg(auth) {
     .join("\n");
 }
 
-// Fallback: if Chrome omitted Negotiate headers from the HAR, infer Windows auth from
-// corporate-internal TLD hostnames (e.g. .mde .local .corp .internal).
-function detectCorporateAuth(entries, currentAuth) {
-  if (
-    currentAuth &&
-    ["kerberos", "ntlm", "negotiate"].includes(currentAuth.type)
-  )
-    return currentAuth;
-  const PUB =
-    /\.(com|org|net|io|co|app|dev|cloud|gov|edu|biz|info|tech|site|online|store|tv|me|us|uk|au|ca|de|fr|jp|sg|in|eu|nz|nl|se|no|fi|dk|be|at|ch|es|it|pl|cz|ru|br|mx|ar|cl|za|ae|sa|kw|qa)(\.[a-z]{2})?$/i;
-  const AZURE =
-    /^(login\.microsoftonline\.com|sts\.windows\.net|login\.windows\.net)$/i;
+// A sign-in request (401) that named no scheme and that nothing answered: it might be Windows sign-in whose header
+// the browser left out of the HAR. Only a note for the user — never switches Windows sign-in on, never reads host names.
+function authHint(entries, currentAuth) {
+  if (currentAuth && ["kerberos", "ntlm", "negotiate"].includes(currentAuth.type)) return null;
   for (const e of entries || []) {
-    if (e.isMarker || e.filtered) continue;
-    let h = "";
+    if (e.isMarker || e.filtered || e.status !== 401) continue;
+    if ((e.respHdrsMap || {})["www-authenticate"] || (e.hdrsMap || {})["authorization"]) continue;
     try {
-      h = new URL(e.url).hostname;
-    } catch {
-      continue;
-    }
-    if (!h || /^\d{1,3}(\.\d{1,3}){3}$/.test(h) || h === "localhost")
-      continue;
-    if (!PUB.test(h) || AZURE.test(h)) {
-      try {
-        const u = new URL(e.url),
-          port = u.port || (u.protocol === "https:" ? "443" : "80"),
-          hp = u.hostname + ":" + port;
-        return {
-          type: "negotiate",
-          host: u.hostname,
-          port,
-          hostport: hp,
-          realm: hp,
-          hostKey: HostParams.hostKey(e.url),
-        };
-      } catch {}
-    }
+      const u = new URL(e.url);
+      return { host: u.hostname, url: u.origin + u.pathname };
+    } catch {}
   }
-  return currentAuth;
+  return null;
 }
 
 function genRtsYml(auth) {

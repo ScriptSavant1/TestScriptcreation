@@ -289,8 +289,8 @@ async function analyze() {
     await tick();
     S.params = detectParams(S.entries1, S.correlations);
 
-    // Auth detection — also applies corporate-TLD fallback for sites where Chrome omits Negotiate headers
-    S.auth = detectCorporateAuth(S.entries1, detectAuth(S.entries1));
+    // Auth detection — evidence only (headers, or a 401 the browser answered); host names are never a reason
+    S.auth = detectAuth(S.entries1);
     // Add username / password / domain params when credential-based auth is present
     if (
       S.auth &&
@@ -462,107 +462,10 @@ async function analyze() {
       }
       const ssoHosts = [...ssoHostSet].join(", ");
 
-      // ── Windows auth detection specific to SSO servers ─────────────────────────
-      // Chrome/Edge DevTools HAR sometimes omits the Authorization: Negotiate header
-      // for SSO flows because the browser handles NTLM/Kerberos challenge-response
-      // transparently. detectAuth() above ran first — if it found nothing, check again
-      // explicitly on all entries (including filtered) that touch the SSO hostnames.
-      // Performance testing from LRE load generators (Linux/Windows service accounts)
-      // REQUIRES web_set_user() + Runtime Settings → Enable Integrated Authentication
-      // because load generator machines do NOT have the user's Windows session.
-      // Well-known public TLDs — SSO servers on these are cloud/SaaS (form-based OAuth/OIDC).
-      // SSO servers on ANY OTHER TLD are corporate internal networks → Windows auth required.
-      // Examples of corporate internal TLDs: .local .internal .corp .intranet .mde .nwgrp .net1 etc.
-      const PUBLIC_TLD =
-        /\.(com|org|net|io|co|app|dev|cloud|gov|edu|biz|info|tech|site|online|store|tv|me|us|uk|au|ca|de|fr|jp|sg|in|eu|nz|nl|se|no|fi|dk|be|at|ch|es|it|pl|cz|ru|br|mx|ar|cl|za|ae|sa|kw|qa)(\.[a-z]{2})?$/i;
-      // Known public Windows auth IdP hostnames (Azure AD / ADFS on Azure)
-      const AZURE_WIN_AUTH =
-        /^(login\.microsoftonline\.com|sts\.windows\.net|login\.windows\.net|login\.live\.com)$/i;
-
-      let ssoWindowsAuth = false;
-      if (!S.auth) {
-        // Check 1: Negotiate or NTLM header on any entry whose host is in the SSO chain
-        // (Chrome DevTools sometimes omits these — checks below handle that gap)
-        const negotiateOnSso = S.entries1.some((e) => {
-          let h = "";
-          try {
-            h = new URL(e.url).hostname;
-          } catch {
-            return false;
-          }
-          if (!ssoHostSet.has(h)) return false;
-          const reqAuth = (e.hdrsMap || {})["authorization"] || "";
-          const wwwAuth = (e.respHdrsMap || {})["www-authenticate"] || "";
-          return (
-            /^(Negotiate|NTLM)\s/i.test(reqAuth) ||
-            /\b(Negotiate|NTLM)\b/i.test(wwwAuth)
-          );
-        });
-        // Check 2: ADFS URL pattern → always Windows auth
-        const adfsInChain = ssoRedirects.some(
-          (e) =>
-            /\/adfs\/|\/wsfed/i.test(e.url) ||
-            /\/adfs\/|\/wsfed/i.test((e.respHdrsMap || {})["location"] || ""),
-        );
-        // Check 3: Any SSO hostname uses a non-public (corporate internal) TLD.
-        // Corporate internal networks (e.g. .mde .local .corp .internal .nwgrp) are never used
-        // by cloud SaaS SSO providers — this is a reliable indicator of Windows-authenticated SSO.
-        const corporateInternalSso = [...ssoHostSet].some(
-          (h) => !PUBLIC_TLD.test(h),
-        );
-        // Check 4: Known public Windows auth IdP (Azure AD)
-        const azureAdSso = [...ssoHostSet].some((h) => AZURE_WIN_AUTH.test(h));
-
-        if (
-          negotiateOnSso ||
-          adfsInChain ||
-          corporateInternalSso ||
-          azureAdSso
-        ) {
-          // Set auth so web_set_user() + Runtime Settings are generated automatically
-          const ssoRealm = (() => {
-            try {
-              return new URL(ssoRedirects[0].url).hostname;
-            } catch {
-              return "sso-server";
-            }
-          })();
-          S.auth = {
-            type: "negotiate",
-            host: ssoRealm,
-            realm: ssoRealm,
-            hostport: ssoRealm,
-            hostKey: (() => { try { return HostParams.hostKey(ssoRedirects[0].url) || ssoRealm; } catch { return ssoRealm; } })(),
-          };
-          ssoWindowsAuth = true;
-          // username/password/domain params: the main block above ran before SSO detection,
-          // so add them here if not already present.
-          if (!S.params.some((p) => p.csvKey === "username")) {
-            S.params.unshift(
-              {
-                name: "domain",
-                csvKey: "domain",
-                value: "<enter_domain>",
-                usages: [],
-              },
-              {
-                name: "password",
-                csvKey: "password",
-                value: "<enter_password>",
-                usages: [],
-              },
-              {
-                name: "username",
-                csvKey: "username",
-                value: "<enter_username>",
-                usages: [],
-              },
-            );
-          }
-        }
-      } else if (["kerberos", "ntlm", "negotiate"].includes(S.auth.type)) {
-        ssoWindowsAuth = true; // detectAuth() already found it in the main scan
-      }
+      // ── Windows sign-in: decided by evidence only (detectAuth above: Negotiate / NTLM headers, or a 401 the browser
+      // answered). A host name, an ADFS / Azure AD address or an internal domain is NOT evidence — a site on any
+      // domain can use a sign-in form. When nothing proves it, the note below says what to do if replay gets a 401.
+      const ssoWindowsAuth = !!(S.auth && ["kerberos", "ntlm", "negotiate"].includes(S.auth.type));
 
       // Build auth note for warning
       const authNote = ssoWindowsAuth
@@ -577,6 +480,16 @@ async function analyze() {
         `${authNote} ` +
         `Check that the login form POST and the sign-in callback (id_token / code) are in the script.`;
       S.harWarning = S.harWarning ? S.harWarning + " | " + ssoMsg : ssoMsg;
+    }
+
+    // A sign-in request (401) nobody answered, no scheme visible: say so, but never switch Windows sign-in on for it
+    const _ah = authHint(S.entries1, S.auth);
+    if (_ah) {
+      const ahMsg =
+        `${_ah.url} answered 401 and the recording does not show how it was answered. If it uses Windows sign-in (NTLM / Kerberos), ` +
+        `add web_set_user("{username}","{password}","${_ah.host}") at the top of Action.c and turn on Enable Integrated Authentication; ` +
+        `otherwise ignore this note.`;
+      S.harWarning = S.harWarning ? S.harWarning + " | " + ahMsg : ahMsg;
     }
 
     // the user's own Test data choices (Script Studio page: renamed, removed, added parameters, how values are taken),

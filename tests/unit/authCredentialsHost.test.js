@@ -146,7 +146,7 @@ function loadStudio() {
   // eslint-disable-next-line no-new-func
   return new Function('PageResources', 'HostParams', 'VugenCodegen', 'VUGEN_TEMPLATES',
     read('VuGen-Script-Studio-constants.js') + '\n' + read('VuGen-Script-Studio-correlation.js') + '\n' + read('studio-codegen.js')
-    + '\nreturn { S, genActionC, genMainJS, genDefaultCfg, detectAuth, detectCorporateAuth };')(PageResources, HostParams, VugenCodegen, {});
+    + '\nreturn { S, genActionC, genMainJS, genDefaultCfg, detectAuth, authHint };')(PageResources, HostParams, VugenCodegen, {});
 }
 
 describe('Script Studio: the credentials host (BUG-130)', () => {
@@ -156,7 +156,7 @@ describe('Script Studio: the credentials host (BUG-130)', () => {
     r.S.entries1 = entries;
     r.S.correlations = [];
     r.S.params = [];
-    r.S.auth = r.detectCorporateAuth(entries, r.detectAuth(entries));
+    r.S.auth = r.detectAuth(entries);
     return { ac: r.genActionC(entries, []), mj: r.genMainJS(entries, []), auth: r.S.auth };
   }
 
