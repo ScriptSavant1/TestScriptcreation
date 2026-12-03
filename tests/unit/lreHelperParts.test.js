@@ -14,12 +14,12 @@ const crypto = require('crypto');
 jest.setTimeout(240000);
 
 const has = (text, fn) => new RegExp('static [a-z ]+\\*? ?' + fn + '\\(').test(text);
-const ALL = ['lre_dpop', 'lre_jwt', 'lre_jwt_every_call', 'lre_jwt_claims', 'lre_jwt_claims_every_call', 'lre_claim_text', 'lre_claim_literal', 'lre_claim_param', 'lre_claim_number', 'lre_pkce', 'lre_ensure'];
+const ALL = ['lre_dpop', 'lre_jwt', 'lre_jwt_every_call', 'lre_jwt_claims', 'lre_jwt_claims_every_call', 'lre_claim_text', 'lre_claim_literal', 'lre_claim_param', 'lre_claim_number', 'lre_pkce', 'lre_ensure', 'lre_jwt_expiry'];
 const CALLS = {
   lre_dpop: 'lre_dpop("_p", "{u}", "GET", "");', lre_jwt: 'lre_jwt("_t", "{c}", "{a}", "{s}", "{k}", "{key}");', lre_jwt_every_call: 'lre_jwt_every_call("_t", "{c}", "{a}", "{s}", "{k}", "{key}");',
   lre_jwt_claims: 'lre_jwt_claims("_t", "{k}", "{key}");', lre_jwt_claims_every_call: 'lre_jwt_claims_every_call("_t", "{k}", "{key}");',
   lre_claim_text: 'lre_claim_text("a", "b");', lre_claim_literal: 'lre_claim_literal("a", "b");', lre_claim_param: 'lre_claim_param("a", "b");', lre_claim_number: 'lre_claim_number("a", 1);',
-  lre_pkce: 'lre_pkce();', lre_ensure: 'lre_ensure(1);',
+  lre_pkce: 'lre_pkce();', lre_ensure: 'lre_ensure(1);', lre_jwt_expiry: 'lre_jwt_expiry();',
 };
 
 describe('which helpers a text calls', () => {
@@ -66,6 +66,12 @@ describe('what each helper file holds', () => {
       expect(has(h, n) && has(h, 'lre_claims_take') && has(h, 'lre_ref') && has(h, 'lre_ensure')).toBe(true);
     }
     expect(has(file('lre_jwt_claims'), 'lre_jwt_claims_every_call')).toBe(false);
+  });
+  test('the JWT lifetime helper needs nothing else: no loading, no library', () => {
+    const h = file('lre_jwt_expiry');
+    expect(has(h, 'lre_jwt_expiry')).toBe(true);
+    for (const fn of ['lre_ensure', 'lre_state', 'lre_jwt', 'lre_dpop', 'lre_pkce']) expect(has(h, fn)).toBe(false);
+    expect(h.length).toBeLessThan(1800);
   });
   test('PKCE and lre_ensure alone need only the core', () => {
     expect(has(file('lre_pkce'), 'lre_pkce') && !has(file('lre_pkce'), 'lre_ref')).toBe(true);
@@ -114,6 +120,33 @@ describe('what each helper file holds', () => {
       const v = crypto.createVerify('RSA-SHA256'); v.update(hd + '.' + p); v.end();
       expect(v.verify({ key: rsa.publicKey, padding: crypto.constants.RSA_PKCS1_PSS_PADDING, saltLength: 32 }, Buffer.from(s, 'base64url'))).toBe(true);
     } finally { vu.close(); await vu.exited; h.dispose(); }
+  });
+
+  test('the lifetime from the response sets _jwt_expires_at (seconds from now, never over nine minutes); none or not a number leaves it alone', async () => {
+    const h = buildHarness(V.lreHelpersFor(CALLS.lre_jwt_expiry));
+    const run = async (value) => {
+      const vu = new Vuser(h.exe);
+      try {
+        await vu.set('_jwt_expires_at', 'KEEP');
+        if (value !== null) await vu.set('_jwt_expires_in', value);
+        const before = Date.now();
+        const done = await runLreLines(vu, 'lre_jwt_expiry();');
+        const at = await vu.get('_jwt_expires_at');
+        return { ret: done[0].ret, at, before, after: Date.now() };
+      } finally { vu.close(); await vu.exited; }
+    };
+    try {
+      const a = await run('120');
+      expect(a.ret).toBe(0);
+      expect(+a.at).toBeGreaterThanOrEqual(a.before + 120000);
+      expect(+a.at).toBeLessThanOrEqual(a.after + 120000);
+      const b = await run('3600');   // a lifetime longer than the JWT's own: nine minutes
+      expect(+b.at).toBeGreaterThanOrEqual(b.before + 540000);
+      expect(+b.at).toBeLessThanOrEqual(b.after + 540000);
+      const c = await run('600.5');
+      expect(+c.at).toBeLessThanOrEqual(c.after + 540000);
+      for (const v of [null, '', '0', 'abc', '-5']) { const r = await run(v); expect([v, r.ret, r.at]).toEqual([v, 0, 'KEEP']); }
+    } finally { h.dispose(); }
   });
 
   test('a DPoP-only header makes a proof that verifies', async () => {

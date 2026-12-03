@@ -23,6 +23,10 @@ All notable changes, newest first. "Not released yet" lists changes in the curre
 
 ### Script generation
 
+#### VuGen: the JWT is renewed by the token response's expires_in, else after nine minutes
+
+- In the request that sends the primary JWT, the converter saves `$.expires_in` from the response (`NotFound=Warning`: a response without it is only a warning) and calls the new helper `lre_jwt_expiry()` after it. With a number in `_jwt_expires_in` the helper sets `_jwt_expires_at` to now plus that many seconds, never more than nine minutes (the JWT's own life, so a 3600-second token cannot keep an expired JWT); without one `_jwt_expires_at` stays as `lre-utils.js` set it (nine minutes after signing). `lre-utils.js` is unchanged; only that one request is touched. On the real VuGen engine (think time on, 3 iterations): `expires_in` 1 gives 3 different JWTs, 3600 and no `expires_in` give 1. Tests: `converterJwtExpiry.test.js`, `lreHelperParts.test.js` (the helper compiled and run: seconds, cap, none / empty / 0 / text / negative leave it alone); `mockproxy.js` answers a token request from `MOCK_TOKEN`. DevWeb still uses the fixed nine minutes.
+
 #### VuGen: vuser_init no longer signs the JWT (unless a setup request needs it)
 
 - The first JWT is now made by the first `lre_jwt` call in Action (signed once, then only after `_jwt_expires_at`, nine minutes after signing). `vuser_init.c` keeps the certificate setting and writes the helper call (and its log line) only for a script with setup requests (JMeter setUp), which run in `vuser_init` and may send the token. On the real VuGen engine, 3 iterations: one token signed, the same one sent three times, every signature verifies. Tests: a new test in `vugenJwtJwsRouting.test.js`; the tests that read the call in `vuser_init` now use a script with a setup request. Also: the random-string UTF-8 test no longer picks Latin-1 text that looks like UTF-8 bytes (which the library takes as bytes on purpose).

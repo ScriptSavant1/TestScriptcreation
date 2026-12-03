@@ -62,6 +62,13 @@ function handle(scheme) {
       const rec = { seq: ++seq, method: req.method, url, headers: req.rawHeaders.reduce((a, v, i, arr) => (i % 2 ? a : a.concat([[v, arr[i + 1]]])), []), body };
       // sign-in that is really checked (user "u ser", password 'p:"ä\\1'): /auth/basic — the header must come by itself, no 401 is
       // answered; /auth/ask-basic and /auth/digest ask first. rec.auth says what came.
+      // MOCK_TOKEN='{"access_token":"x","expires_in":120}': the answer to a token request that sends a client assertion
+      if (process.env.MOCK_TOKEN && /client_assertion=/.test(body)) {
+        log.write(JSON.stringify(rec) + '\n');
+        res.writeHead(200, { 'content-type': 'application/json' });
+        res.end(process.env.MOCK_TOKEN);
+        return;
+      }
       const at = /^\/auth\/(basic|ask-basic|digest)(\/|\?|$)/.exec(p);
       if (at) {
         const U = 'u ser', P = 'p:"ä\\1', h = req.headers.authorization || '', md5 = (s) => crypto.createHash('md5').update(s).digest('hex');

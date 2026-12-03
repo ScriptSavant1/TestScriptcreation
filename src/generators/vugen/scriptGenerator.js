@@ -1839,11 +1839,29 @@ ${missingNote ? missingNote + "\n" : ""}${ntlmSetup}${digestSetup}${this._indent
     // 2. Correlation registrations (must come BEFORE the producing request)
     code += this.generateCorrelationRegistrations(request, indent);
 
+    // 2.5. The request that sends the primary JWT gets the access token back: when the response says how long it lives
+    // (expires_in), the JWT is renewed at that time (lre_jwt_expiry, never later than nine minutes); without it nothing changes.
+    const jwtExpiry = this.requestSendsPrimaryJwt(request);
+    if (jwtExpiry) {
+      code += `${indent}lr_save_string("", "_jwt_expires_in");
+`;
+      code += `${indent}web_reg_save_param_json("ParamName=_jwt_expires_in",
+`;
+      code += `${indent}    "QueryString=$.expires_in",
+`;
+      code += `${indent}    "NotFound=Warning",
+`;
+      code += `${indent}    LAST);
+`;
+    }
+
     // 3. Headers
     code += this.generateAddHeaders(request, indent);
 
     // 4. Web function
     code += this.generateWebFunction(request, indent);
+    if (jwtExpiry) code += `${indent}lre_jwt_expiry();
+`;
 
     // 5. JSR223 Post-processor (JMX only) — runs after the request.
     // Same as pre-processor: variables are in globals.h, no inline declarations needed.
@@ -1855,6 +1873,14 @@ ${missingNote ? missingNote + "\n" : ""}${ntlmSetup}${digestSetup}${this._indent
     }
 
     return code;
+  }
+
+  /** True for a request that sends the primary JWT (the one lre_jwt keeps), not a request's own per-request JWT. */
+  requestSendsPrimaryJwt(request) {
+    if (!this.hasJwt || !this.jwtVarNames || !this.jwtVarNames.length) return false;
+    if (this.perRequestJwt && this.perRequestJwt.has(request.name)) return false;
+    const text = JSON.stringify([request.body, request.headers, request.url, request.auth]);
+    return this.jwtVarNames.some((v) => v && text.includes("{{" + v + "}}"));
   }
 
   /**

@@ -559,6 +559,22 @@ static int lre_pkce(void)
     }
     return 0;
 }
+
+/* ---- JWT lifetime from the response ---- */
+/* The token response may say how long it lives (expires_in, in seconds), saved by the script in _jwt_expires_in. Then the primary JWT
+   is renewed at that time (_jwt_expires_at), never later than nine minutes (the JWT's own life). No value: _jwt_expires_at is left as it is. */
+static int lre_jwt_expiry(void)
+{
+    char *v;
+    v = lr_eval_string("{_jwt_expires_in}");
+    if (v[0] < '1' || v[0] > '9') return 0;
+    lr_save_string(v, "_lre_exp_s");
+    web_js_run(
+        "Code=String(Date.now() + Math.min(parseInt(LR.getParam('_lre_exp_s'), 10), 540) * 1000);",
+        "ResultParam=_jwt_expires_at",
+        LAST);
+    return 0;
+}
 `;
 
   // The helpers a script uses, and only those. The C text above is cut into parts at its own comments; each part names the parts it
@@ -574,12 +590,13 @@ static int lre_pkce(void)
     ['claims', ['core'], lreCut('static char lre_claims[8192];', '/* "0" nothing loaded') + lreCut('/* ---- JWT with any claims', '/* signs the claims; a JWT already made')],
     ['jwt_claims', ['core', 'ref', 'claims'], lreCut('/* signs the claims; a JWT already made', '/* signs the claims on every call')],
     ['jwt_claims_every', ['core', 'ref', 'claims'], lreCut('/* signs the claims on every call', '/* ---- PKCE')],
-    ['pkce', ['core'], lreCut('/* ---- PKCE', null)],
+    ['pkce', ['core'], lreCut('/* ---- PKCE', '/* ---- JWT lifetime from the response')],
+    ['jwt_expiry', [], lreCut('/* ---- JWT lifetime from the response', null)],
   ];
   // the public name of each helper and the part that holds it
   var LRE_NAMES = {
     lre_ensure: 'core', lre_dpop: 'dpop', lre_jwt: 'jwt', lre_jwt_every_call: 'jwt_every', lre_claim_text: 'claims', lre_claim_literal: 'claims',
-    lre_claim_param: 'claims', lre_claim_number: 'claims', lre_jwt_claims: 'jwt_claims', lre_jwt_claims_every_call: 'jwt_claims_every', lre_pkce: 'pkce'
+    lre_claim_param: 'claims', lre_claim_number: 'claims', lre_jwt_claims: 'jwt_claims', lre_jwt_claims_every_call: 'jwt_claims_every', lre_pkce: 'pkce', lre_jwt_expiry: 'jwt_expiry'
   };
   var LRE_HEAD = '/* lre_ helpers: JWT (PS256), DPoP and PKCE through lre-utils.js (guide: LRE-HELPERS-GUIDE).\n' +
     '   They load lre-utils.js when this iteration\'s JavaScript engine lacks it, start the DPoP key, and return 0 or -1\n' +

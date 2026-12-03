@@ -137,6 +137,9 @@ int main(void)
 #ifdef HAS_lre_pkce
         else if (strcmp(cmd, "PKCE") == 0) printf("RET %d\n", lre_pkce());
 #endif
+#ifdef HAS_lre_jwt_expiry
+        else if (strcmp(cmd, "EXPIRY") == 0) printf("RET %d\n", lre_jwt_expiry());
+#endif
 #ifdef HAS_lre_claims_reset
         else if (strcmp(cmd, "CR") == 0) lre_claims_reset();
 #endif
@@ -279,7 +282,7 @@ function cArgs(s) {
 }
 const LINE_COMMANDS = {
   lre_dpop: 'DPOP', lre_jwt: 'JWT', lre_jwt_every_call: 'JWTE', lre_claim_text: 'CT', lre_claim_literal: 'CL', lre_claim_param: 'CP',
-  lre_claim_number: 'CN', lre_jwt_claims: 'CJ', lre_jwt_claims_every_call: 'CJE', lre_pkce: 'PKCE', lre_ensure: 'ENS',
+  lre_claim_number: 'CN', lre_jwt_claims: 'CJ', lre_jwt_claims_every_call: 'CJE', lre_pkce: 'PKCE', lre_ensure: 'ENS', lre_jwt_expiry: 'EXPIRY',
 };
 /**
  * Carry out the lre_ calls found in a generated C text, one after the other, in the Vuser (the other lines are not run). Returns

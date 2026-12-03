@@ -199,9 +199,9 @@ const readCommandArgs = (cfg) => { const out = {}; for (const line of (cfg.split
     expect(has('claims-jwt', 'lre_jwt_claims')).toBe(true);
     expect(has('claims-jwt', 'lre_dpop')).toBe(false);
     // the sizes: all the helpers together are about 10 KB; a JWT-only script needs about 4 KB, DPoP about 3 KB, claims with DPoP about 7.5 KB
-    expect(files['per-request']['lre_helpers.h'].length).toBeLessThan(4500);
+    expect(files['per-request']['lre_helpers.h'].length).toBeLessThan(5500);   // with lre_jwt_expiry, about 1 KB
     expect(files['dpop']['lre_helpers.h'].length).toBeLessThan(3500);
-    for (const name of Object.keys(COLLECTIONS)) expect(files[name]['lre_helpers.h'].length).toBeLessThan(8000);
+    for (const name of Object.keys(COLLECTIONS)) expect(files[name]['lre_helpers.h'].length).toBeLessThan(9000);
   });
 
   test('a JWT for one request is signed again on every call, the primary JWT keeps its nine-minute rule', async () => {
