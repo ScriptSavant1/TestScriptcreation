@@ -245,7 +245,7 @@ DevWeb 26.3 (DevWeb.exe run directly) refuses an rts.yml without `network.ipVers
 ### Generated script layout — same rules in Script Studio and both converters
 - The request whose body sends the primary JWT also reads `expires_in` from its response: VuGen `web_reg_save_param_json("_jwt_expires_in", NotFound=Warning)` + `lre_jwt_expiry()`, DevWeb `returnBody` + a try / JSON.parse; `_jwt_expires_at` = now + expires_in, at most 9 minutes, else the 9 minutes of lre-utils.js / the script (`requestSendsPrimaryJwt` in both generators; `tests/unit/converterJwtExpiry.test.js`). Script Studio has no JWT signing.
 - globals.h stays small (compiled once per Vuser with the actions): the `lre_` helpers the script calls are in `lre_helpers.h` (`lreUsed` / `lreHelpersFor` in `shared/vugen-codegen.js`; listed in `.usr` and the upload metadata; written only when a helper is called), included once from globals.h; `gen_uuid` / `gen_csrf_token` / `gen_hex64` only when called (`tests/unit/lreHelperParts.test.js`).
-- vuser_init: `set_server(name, value)` for the servers the script USES (Runtime Settings attribute with that name wins),
+- vuser_init: `read_setting("name")` (converter: a default.cfg setting becomes the parameter of that name), `set_server(name, value)` for the servers the script USES (Runtime Settings attribute with that name wins),
   `web_set_sockets_option("SSL_VERSION","AUTO")`, `web_add_auto_header` for headers on EVERY request with ONE value.
   Never global: authorization, proxy-authorization, cookie, dpop(-pf), origin, access-control-request-*, *csrf*/*xsrf*.
   `web_set_user` is in Action in all tools (converter NTLM / Kerberos too; collection-level auth is inherited).

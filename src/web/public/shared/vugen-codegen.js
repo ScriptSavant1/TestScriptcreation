@@ -568,9 +568,8 @@ static int lre_jwt_expiry(void)
     char *v;
     v = lr_eval_string("{_jwt_expires_in}");
     if (v[0] < '1' || v[0] > '9') return 0;
-    lr_save_string(v, "_lre_exp_s");
     web_js_run(
-        "Code=String(Date.now() + Math.min(parseInt(LR.getParam('_lre_exp_s'), 10), 540) * 1000);",
+        "Code=String(Date.now() + Math.min(parseInt(LR.getParam('_jwt_expires_in'), 10), 540) * 1000);",
         "ResultParam=_jwt_expires_at",
         LAST);
     return 0;

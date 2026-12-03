@@ -55,7 +55,7 @@ describe('the C text and the lines the writers make', () => {
 
   test('no setting and no parameter for the owner to learn: only _lre_ scratch parameters, and the ones lre-utils.js already uses', () => {
     const used = new Set([...C.matchAll(/LR\.getParam\('([^']+)'\)/g)].map((m) => m[1]));
-    for (const p of used) expect(['_lre_a1', '_lre_a2', '_lre_a3', '_lre_a4', '_lre_key', '_lre_outname', '_lre_claims', '_lre_exp_s', 'dpop_jwk']).toContain(p);
+    for (const p of used) expect(['_lre_a1', '_lre_a2', '_lre_a3', '_lre_a4', '_lre_key', '_lre_outname', '_lre_claims', '_jwt_expires_in', 'dpop_jwk']).toContain(p);
     expect(C).not.toMatch(/jwt_reuse|per_iteration|lr_get_attrib/);
   });
 
@@ -67,7 +67,7 @@ describe('the C text and the lines the writers make', () => {
     expect(lifetime).toBeGreaterThan(0);
     expect(C.slice(0, lifetime)).not.toContain('_jwt_expires_at"');
     expect(C.slice(lifetime)).toContain('"ResultParam=_jwt_expires_at"');
-    expect(C.slice(lifetime)).toContain("Math.min(parseInt(LR.getParam('_lre_exp_s'), 10), 540) * 1000");
+    expect(C.slice(lifetime)).toContain("Math.min(parseInt(LR.getParam('_jwt_expires_in'), 10), 540) * 1000");
   });
 
   test('the call writers', () => {

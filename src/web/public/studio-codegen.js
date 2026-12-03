@@ -2924,7 +2924,7 @@ function genActionC(entries, correlations) {
   {
     const _hpNames = Object.values(acHostVarMap);
     const _initHdrCount = Object.keys(autoHdrs).filter((k) => k !== "user-agent").length;
-    o += `\t// Set in vuser_init: ${_hpNames.length ? "the servers (" + _hpNames.slice(0, 2).map((n) => "{" + n + "}").join(", ") + (_hpNames.length > 2 ? ", …" : "") + "), " : ""}the SSL setting${_initHdrCount ? " and the headers every request sends" : ""}\n\n`;
+    if (_hpNames.length || _initHdrCount) o += `\t// Set in vuser_init: ${_hpNames.length ? "the servers (" + _hpNames.slice(0, 2).map((n) => "{" + n + "}").join(", ") + (_hpNames.length > 2 ? ", …" : "") + "), " : ""}the SSL setting${_initHdrCount ? " and the headers every request sends" : ""}\n\n`;
   }
   // Authentication
   const AUTH_LABELS_C = {
@@ -3724,23 +3724,9 @@ function genActionC(entries, correlations) {
 }
 
 var _LRE_SETUP_COMMENT =
-  "/*\n" +
-  " * " + "═".repeat(62) + "\n" +
-  " *  SETUP REQUIRED — 2 steps before running this script in VuGen\n" +
-  " * " + "═".repeat(62) + "\n" +
-  " *\n" +
-  " *  lre-utils.dat contains the JWT/DPoP crypto library. It is\n" +
-  " *  shipped as .dat to bypass antivirus scanners on IIS servers.\n" +
-  " *  VuGen requires the .js extension to execute it. Do this once:\n" +
-  " *\n" +
-  " *  Step 1 — Rename the file (Windows Explorer or command prompt):\n" +
-  " *            lre-utils.dat  →  lre-utils.js\n" +
-  " *\n" +
-  " *  Step 2 — In VuGen: Script > Script Properties > Extra Files\n" +
-  " *            Remove lre-utils.dat  then Add Files → select lre-utils.js\n" +
-  " *\n" +
-  " * " + "═".repeat(62) + "\n" +
-  " */\n\n";
+  "/* SETUP REQUIRED (once): lre-utils.dat is the JWT/DPoP crypto library, shipped as .dat so antivirus scanners let it through.\n" +
+  "   1. Rename it to lre-utils.js.\n" +
+  "   2. In VuGen: Script > Script Properties > Extra Files - remove lre-utils.dat, add lre-utils.js. */\n\n";
 
 function genVuserInit() {
   // Build setup block for once-only background-detected requests

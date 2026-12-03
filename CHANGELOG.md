@@ -23,6 +23,14 @@ All notable changes, newest first. "Not released yet" lists changes in the curre
 
 ### Script generation
 
+#### VuGen scripts: shorter vuser_init and helper file, nothing changed in what they do
+
+- `vuser_init.c` reads each setting with one call of a small function (`read_setting("name");`) instead of a variable and two lines for each setting; the nine `char *attrib_...` globals are gone.
+- The setup note about `lre-utils` is three lines (rename to .js, add it as an extra file) instead of fifteen, in the converter and in Script Studio.
+- `Action` no longer starts with "Set in vuser_init: the SSL setting" when there is nothing else to point at (no server parameters and no headers every request sends); with them the note stays.
+- `lre_jwt_expiry()` reads `_jwt_expires_in` itself in JavaScript: one scratch parameter (`_lre_exp_s`) and one line less.
+- Proof: the converter's 20-request sample on the real VuGen engine, old against new — the same 40 requests, the settings read, a token with `expires_in` 1 re-signed in the next iteration and with 3600 reused, the 16 helper checks pass; `tests/unit/vugenCleanLayout.test.js`.
+
 #### JMeter plans: the claims of a Groovy / Java JWT script are read
 
 - The converter used to read claims only from a Postman / Bruno (JavaScript) script, plus one rigid Groovy style (typed local variables and `attributes.put`). A JSR223 script written with a builder chain got no claims at all: the JWT was written with made-up parameters (`{client_id}`, `{token_url}`, `{scope}`, `{signing_kid}`, `{private_key}`) and a scope claim nobody asked for. `src/analyzers/javaJwtClaims.js` now reads Nimbus (`JWTClaimsSet.Builder`, `JWSHeader.Builder`), Auth0 (`JWT.create().with…`), JJWT (old and new methods) and claims put into a map. A value is `vars.get / getObject`, `props.get / getProperty`, `ctx.getVariables().get`, a local variable set from one, a string or a Groovy string with `${…}`, or those joined with `+`; the audience may be text or text with parameters (any list of one); `.claim("name", x)` gives an extra claim (a parameter) or a fixed claim (text), a fixed `iss`, `sub` or `scope` is kept as a fixed claim; the key id, the header type, the lifetime (`new Date(System.currentTimeMillis() + …)`, `plusSeconds`, `plusMinutes`), the private key parameter and the variable the token goes into are read too. What cannot be read (a method of your own, several audiences, text with parameters in a claim other than `aud`) is reported in the conversion log and never guessed. The map is marked `exactClaims`, so a claim the script does not set is not added (no default scope, `sub` may differ from `iss`); the signature scheme is not read, the scripts sign with PS256.

@@ -1386,25 +1386,20 @@ static void perfx_basic(const char *param_name, const char *credentials) {
       }
     }
 
-    // File-scope variable declarations — MUST appear before vuser_init() in C file scope
-    let fileScopeDecls = "";
-    for (const name of globalParamEntries) {
-      const safe = name.replace(/[^a-zA-Z0-9_]/g, "_");
-      fileScopeDecls += `char *attrib_${safe};\n`;
-    }
+    // One small function reads a setting and promotes it to the parameter of the same name (no variable for each setting)
+    const fileScopeBlock = globalParamEntries.length
+      ? "// A setting (default.cfg, or Runtime Settings > Additional attributes) becomes the parameter of the same name\n" +
+        "void read_setting(char *name)\n{\n" +
+        "    char *value = lr_get_attrib_string(name);\n" +
+        "    if (value) lr_save_string(value, name);\n}\n\n"
+      : "";
 
-    // Body: read each attribute and promote to LR parameter
+    // Body: one call for each setting
     let attribBlock = "";
     if (globalParamEntries.length > 0) {
       attribBlock += "\n";
-      for (const name of globalParamEntries) {
-        const safe = name.replace(/[^a-zA-Z0-9_]/g, "_");
-        attribBlock += `  attrib_${safe} = lr_get_attrib_string("${name}");\n`;
-        attribBlock += `  if (attrib_${safe}) lr_save_string(attrib_${safe}, "${name}");\n`;
-      }
+      for (const name of globalParamEntries) attribBlock += `  read_setting("${name}");\n`;
     }
-
-    const fileScopeBlock = fileScopeDecls ? fileScopeDecls + "\n" : "";
 
     // JWT init block — mirrors DevWeb's load.initialize() pattern:
     //   vuser_init() generates the token once and records the expiry timestamp.
@@ -1442,23 +1437,9 @@ ${h ? `\n${h.pre}${h.calls}\n  lr_output_message("JWT initialized (expires in 9 
     // code edit required.
     const lreSetupComment =
       this.hasJwt || this.hasDpop
-        ? `/*\n` +
-          ` * ${"=".repeat(62)}\n` +
-          ` *  SETUP REQUIRED - 2 steps before running this script in VuGen\n` +
-          ` * ${"=".repeat(62)}\n` +
-          ` *\n` +
-          ` *  lre-utils.dat contains the JWT/DPoP crypto library. It is\n` +
-          ` *  shipped as .dat to bypass antivirus scanners on IIS servers.\n` +
-          ` *  VuGen requires the .js extension to execute it. Do this once:\n` +
-          ` *\n` +
-          ` *  Step 1 - Rename the file (Windows Explorer or command prompt):\n` +
-          ` *            lre-utils.dat  ->  lre-utils.js\n` +
-          ` *\n` +
-          ` *  Step 2 - In VuGen: Script > Script Properties > Extra Files\n` +
-          ` *            Remove lre-utils.dat  then Add Files -> select lre-utils.js\n` +
-          ` *\n` +
-          ` * ${"=".repeat(62)}\n` +
-          ` */\n\n`
+        ? `/* SETUP REQUIRED (once): lre-utils.dat is the JWT/DPoP crypto library, shipped as .dat so antivirus scanners let it through.\n` +
+          `   1. Rename it to lre-utils.js.\n` +
+          `   2. In VuGen: Script > Script Properties > Extra Files - remove lre-utils.dat, add lre-utils.js. */\n\n`
         : "";
 
     // Servers — set once per Vuser; overridable in Runtime Settings > Additional attributes (same as the Recorder)
@@ -1700,9 +1681,7 @@ ${h.pre}${h.calls}
 
     let code = `Action()
 {
-${declBlock}    // Set in vuser_init: ${this._actionServerNote()}
-
-${missingNote ? missingNote + "\n" : ""}${ntlmSetup}${digestSetup}${this._indent4(dpopSetup)}${this._indent4(jwtSetup)}`;
+${declBlock}${this._actionServerNote() ? "    // Set in vuser_init: " + this._actionServerNote() + "\n\n" : ""}${missingNote ? missingNote + "\n" : ""}${ntlmSetup}${digestSetup}${this._indent4(dpopSetup)}${this._indent4(jwtSetup)}`;
 
     code += this.generateSequentialRequests();
 
@@ -1724,7 +1703,7 @@ ${missingNote ? missingNote + "\n" : ""}${ntlmSetup}${digestSetup}${this._indent
     return [...this.hostVarMap].filter(([, v]) => text.includes(`{${v}}`));
   }
 
-  /** "Set in vuser_init: …" note at the top of Action. */
+  /** "Set in vuser_init: …" note at the top of Action; empty when it would only say "the SSL setting" (nothing to point at). */
   _actionServerNote() {
     const parts = [];
     const names = this.hostVarMap ? [...this.hostVarMap.values()] : [];
@@ -1733,6 +1712,7 @@ ${missingNote ? missingNote + "\n" : ""}${ntlmSetup}${digestSetup}${this._indent
       return names.some((n) => u.includes(`{${n}}`));
     });
     if (usesServer) parts.push("the servers");
+    if (!usesServer && !this._autoHeaderBlock) return "";
     parts.push("the SSL setting");
     if (this._autoHeaderBlock) parts.push("the headers every request sends");
     // "the servers, the SSL setting and the headers every request sends" — the order of vuser_init
