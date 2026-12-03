@@ -1420,7 +1420,10 @@ static void perfx_basic(const char *param_name, const char *credentials) {
 
           // the first token, made here so a setup request can send it: lre_jwt makes it, keeps it in resultParam and sets
           // _jwt_expires_at (nine minutes), the same state the two blocks that were written here left
-          const h = this._jwtHelperCalls(cm, resultParam, "  ", false, "_jwt_aud");
+          // Only a script with setup requests (they run here, in vuser_init) needs the token this early; otherwise the first
+          // lre_jwt in Action makes it, and renews it only when _jwt_expires_at has passed.
+          const needsToken = (this.options.setupRequests || []).length > 0;
+          const h = needsToken ? this._jwtHelperCalls(cm, resultParam, "  ", false, "_jwt_aud") : null;
           return `
   web_set_certificate_ex(
     "CertFilePath=transport.pem",
@@ -1428,10 +1431,7 @@ static void perfx_basic(const char *param_name, const char *credentials) {
     "KeyFilePath=transport.pem",
     "KeyFormat=PEM",
     LAST);
-
-${h.pre}${h.calls}
-  lr_output_message("JWT initialized (expires in 9 min).");
-`;
+${h ? `\n${h.pre}${h.calls}\n  lr_output_message("JWT initialized (expires in 9 min).");\n` : ""}`;
         })()
       : "";
 
@@ -1608,8 +1608,8 @@ ${teardownBlock}
     // web_js_run() executes JavaScript using VuGen's built-in JS engine.
     // createJWT() is a function inside lre-utils.dat.
     // JWT refresh block — mirrors DevWeb's load.action() expiry-check pattern.
-    // vuser_init() already generated the token and set _jwt_expires_at.
-    // Here we only regenerate when the token has expired (every ~9 minutes).
+    // The first call here makes the token and sets _jwt_expires_at (nine minutes from signing).
+    // Later calls only sign again when that time has passed.
     // No SOURCES block: lre-utils.dat was loaded in vuser_init.c and the JS
     // context persists for the entire vuser lifetime (same mechanism as DPoP).
     // web_set_certificate_ex also lives in vuser_init.c — not repeated here.

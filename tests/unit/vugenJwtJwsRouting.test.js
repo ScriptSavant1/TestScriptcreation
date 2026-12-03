@@ -40,7 +40,7 @@ function cJsOf(cSource, startsWith) {
   return eachCodeArg(cSource).find((js) => js.startsWith(startsWith));
 }
 
-function makeGenerator(jwtClaimMap) {
+function makeGenerator(jwtClaimMap, withSetup) {
   const g = new WebHttpScriptGenerator([], { info: { name: 'VugenJwtJwsRoutingTest' } }, {});
   g.hasJwt = true;
   g.jwtClaimMap = jwtClaimMap;
@@ -50,6 +50,11 @@ function makeGenerator(jwtClaimMap) {
   g.jsr223ModuleVars = new Set();
   g.requests = [];
   g.perRequestVars = new Map();
+  if (withSetup) {
+    // a script with a setup request: it runs in vuser_init and may send the token, so the first token is made there (otherwise the first call is in Action)
+    g.options = { setupRequests: [{}] };
+    g.generateWebFunction = () => '';
+  }
   return g;
 }
 
@@ -100,11 +105,20 @@ describe('VuGen JWT generation routes to lre_jwt_claims() (createJWTFromMap / re
   ].join('\n') + '\n';
 
   test('generateVuserInitC() makes the first token with lre_jwt_claims: hyphenated claim names kept, the aud text with its {param}, the literal claims written as they are', () => {
-    const g = makeGenerator(NEW_SCENARIO_CM);
+    const g = makeGenerator(NEW_SCENARIO_CM, true);
     const code = g.generateVuserInitC();
     expect(code).toContain(NEW_CALLS);
     expect(code).not.toMatch(/createJWT|web_js_run|SOURCES|_jwt_expires_at|_jwt_aud/);       // lre-utils.js keeps the state; the helper loads it
     expect(code).toContain('lr_output_message("JWT initialized (expires in 9 min).");');
+  });
+
+  test('without a setup request vuser_init makes no token (the certificate stays): the first lre_jwt is the one in Action, which signs once and then only after _jwt_expires_at', () => {
+    for (const cm of [NEW_SCENARIO_CM, OLD_SCENARIO_CM]) {
+      const init = makeGenerator(cm).generateVuserInitC();
+      expect(init).not.toMatch(/lre_jwt|lre_claim|JWT initialized/);
+      expect(init).toContain('web_set_certificate_ex(');
+      expect(makeGenerator(cm).generateActionC()).toMatch(/lre_jwt(_claims)?\("_jwt_token"/);
+    }
   });
 
   test('generateActionC() renews the token by the same rule: the same calls, no JavaScript block', () => {
@@ -123,7 +137,7 @@ describe('VuGen JWT generation routes to lre_jwt_claims() (createJWTFromMap / re
   });
 
   test('REGRESSION: a plain old-style claim map writes lre_jwt() with the standard claims, in both files', () => {
-    const g1 = makeGenerator(OLD_SCENARIO_CM);
+    const g1 = makeGenerator(OLD_SCENARIO_CM, true);
     const init = g1.generateVuserInitC();
     const call = '    lre_jwt("_jwt_token", "{client_id}", "{token_url}", "{scope}", "{signing_kid}", "{private_key}");\n';
     expect(init).toContain(call);

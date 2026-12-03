@@ -106,6 +106,9 @@ const nodeCrypto = require('crypto');
     g.hasDpop = false;
     g.parameters = new Map();
     g.jsr223ModuleVars = new Set();
+    // a script with a setup request: it runs in vuser_init and may send the token, so the first token is made there (otherwise the first call is in Action)
+    g.options = { setupRequests: [{}] };
+    g.generateWebFunction = () => '';
     return g;
   }
   const rsa = nodeCrypto.generateKeyPairSync('rsa', { modulusLength: 2048, privateKeyEncoding: { type: 'pkcs8', format: 'pem' }, publicKeyEncoding: { type: 'spki', format: 'pem' } });

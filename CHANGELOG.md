@@ -23,6 +23,10 @@ All notable changes, newest first. "Not released yet" lists changes in the curre
 
 ### Script generation
 
+#### VuGen: vuser_init no longer signs the JWT (unless a setup request needs it)
+
+- The first JWT is now made by the first `lre_jwt` call in Action (signed once, then only after `_jwt_expires_at`, nine minutes after signing). `vuser_init.c` keeps the certificate setting and writes the helper call (and its log line) only for a script with setup requests (JMeter setUp), which run in `vuser_init` and may send the token. On the real VuGen engine, 3 iterations: one token signed, the same one sent three times, every signature verifies. Tests: a new test in `vugenJwtJwsRouting.test.js`; the tests that read the call in `vuser_init` now use a script with a setup request. Also: the random-string UTF-8 test no longer picks Latin-1 text that looks like UTF-8 bytes (which the library takes as bytes on purpose).
+
 #### VuGen: globals.h stays small, the lre_ helpers are in their own file and only the ones a script calls
 
 - globals.h (compiled once for each Vuser, in the same file as the actions) used to carry every lre_ helper and every random-value helper, about 12 KB, whether the script used them or not. Now the converters and Script Studio write `lre_helpers.h` only when the script calls an lre_ helper, holding just the helpers it calls and what they need (a JWT script: about 3.7 KB; no DPoP, PKCE or claims code), and globals.h only includes it once (include guard). The random-value helpers (`gen_uuid`, `gen_csrf_token`, `gen_hex64` and the generator under them) are written only when the script calls them. A script with no helper gets a 115-byte globals.h and no helper file. `lre_helpers.h` is listed in the `.usr` (`[ExtraFiles]`) and in `ScriptUploadMetadata.xml`, and is in Script Studio's ZIP.

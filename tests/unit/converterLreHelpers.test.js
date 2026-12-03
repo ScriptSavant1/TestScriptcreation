@@ -141,7 +141,8 @@ const readCommandArgs = (cfg) => { const out = {}; for (const line of (cfg.split
 
   test('JWT with any claims (a JWS, literal claims, a concatenated aud): valid, the claims as the script had them, the same token in every iteration', async () => {
     const { init, iters } = await run('claims-jwt', 2);
-    const first = init.find((d) => d.name === 'lre_jwt_claims');
+    expect(init.find((d) => d.name === 'lre_jwt_claims')).toBeUndefined();   // vuser_init makes no token (no setup request); the first call is in the first iteration
+    const first = iters[0].find((d) => d.name === 'lre_jwt_claims');
     expect(first.ret).toBe(0);
     expect(verifyPs(first.out)).toBe(true);
     expect(seg(first.out.split('.')[0])).toEqual({ alg: 'PS256', typ: 'JWS', kid: 'kid-1' });
@@ -205,7 +206,8 @@ const readCommandArgs = (cfg) => { const out = {}; for (const line of (cfg.split
 
   test('a JWT for one request is signed again on every call, the primary JWT keeps its nine-minute rule', async () => {
     const { init, iters } = await run('per-request', 2);
-    const primary = [init, ...iters].map((l) => l.find((d) => d.name === 'lre_jwt'));
+    expect(init.find((d) => d.name === 'lre_jwt')).toBeUndefined();
+    const primary = iters.map((l) => l.find((d) => d.name === 'lre_jwt'));
     expect(primary.every((d) => d.ret === 0 && verifyPs(d.out))).toBe(true);
     expect(new Set(primary.map((d) => d.out)).size).toBe(1);
     const each = iters.map((l) => l.find((d) => d.name === 'lre_jwt_every_call'));

@@ -95,6 +95,9 @@ describe('VuGen vuser_init JWT — full chain from default.cfg to a verified tok
     // 2. vuser_init.c as the converter generates it: helper calls, no JavaScript in a Code= string.
     const g = new WebHttpScriptGenerator([], { info: { name: 'E2E' } }, {});
     Object.assign(g, { hasJwt: true, jwtClaimMap: cm, mtlsCertFiles: [], hasDpop: false, parameters: new Map(), jsr223ModuleVars: new Set() });
+    // a script with a setup request: it runs in vuser_init and may send the token, so the first token is made there (otherwise the first call is in Action)
+    g.options = { setupRequests: [{}] };
+    g.generateWebFunction = () => '';
     const code = g.generateVuserInitC();
     expect(code).not.toMatch(/web_js_run|Code=|SOURCES/);   // so no "//" for VuGen to warn about (MWAR-26311), and no JavaScript to get wrong
     expect(code).toContain('lre_claim_text("aud", "https://{iam-host}/as/token.oauth2");');
