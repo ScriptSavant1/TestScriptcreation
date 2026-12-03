@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <jmeterTestPlan version="1.2" properties="5.0" jmeter="5.6.3"><hashTree>
     <TestPlan guiclass="TestPlanGui" testclass="TestPlan" testname="Jwt Plan" enabled="true"/>
-    <hashTree><Arguments guiclass="ArgumentsPanel" testclass="Arguments" testname="Vars" enabled="true"><collectionProp name="Arguments.arguments"><elementProp name="HOST" elementType="Argument"><stringProp name="Argument.name">HOST</stringProp><stringProp name="Argument.value">auth.example.com</stringProp></elementProp><elementProp name="CLIENT_ID" elementType="Argument"><stringProp name="Argument.name">CLIENT_ID</stringProp><stringProp name="Argument.value">my-client</stringProp></elementProp></collectionProp></Arguments><hashTree/>
+    <hashTree><Arguments guiclass="ArgumentsPanel" testclass="Arguments" testname="Vars" enabled="true"><collectionProp name="Arguments.arguments"><elementProp name="HOST" elementType="Argument"><stringProp name="Argument.name">HOST</stringProp><stringProp name="Argument.value">auth.example.com</stringProp></elementProp><elementProp name="CLIENT_ID" elementType="Argument"><stringProp name="Argument.name">CLIENT_ID</stringProp><stringProp name="Argument.value">my-client</stringProp></elementProp><elementProp name="KID" elementType="Argument"><stringProp name="Argument.name">KID</stringProp><stringProp name="Argument.value">k1</stringProp></elementProp><elementProp name="SCOPE" elementType="Argument"><stringProp name="Argument.name">SCOPE</stringProp><stringProp name="Argument.value">sc</stringProp></elementProp><elementProp name="PRIVATE_KEY" elementType="Argument"><stringProp name="Argument.name">PRIVATE_KEY</stringProp><stringProp name="Argument.value">-----BEGIN PRIVATE KEY-----
+YOUR_PRIVATE_KEY
+-----END PRIVATE KEY-----</stringProp></elementProp></collectionProp></Arguments><hashTree/>
       <ThreadGroup guiclass="ThreadGroupGui" testclass="ThreadGroup" testname="Users" enabled="true">
         <stringProp name="ThreadGroup.num_threads">5</stringProp><stringProp name="ThreadGroup.ramp_time">5</stringProp>
       </ThreadGroup>
@@ -22,9 +24,13 @@
             <stringProp name="script">import com.nimbusds.jose.*
 import com.nimbusds.jose.crypto.RSASSASigner
 import com.nimbusds.jwt.*
-def claims = new JWTClaimsSet.Builder().issuer(vars.get("CLIENT_ID")).subject(vars.get("CLIENT_ID")).audience("https://auth.example.com/oauth/token").expirationTime(new Date(System.currentTimeMillis() + 600000)).build()
-def signed = new SignedJWT(new JWSHeader(JWSAlgorithm.PS256), claims)
-signed.sign(new RSASSASigner(privateKey))
+def clientId = vars.get("CLIENT_ID")
+def aud = "https://" + vars.get("HOST") + "/oauth/token"
+def pem = vars.get("PRIVATE_KEY")
+def claims = new JWTClaimsSet.Builder().issuer(clientId).subject(clientId).audience(aud).claim("scope", vars.get("SCOPE")).claim("tenant", "acme").expirationTime(new Date(System.currentTimeMillis() + 600000)).build()
+def header = new JWSHeader.Builder(JWSAlgorithm.PS256).keyID(vars.get("KID")).type(JOSEObjectType.JWT).build()
+def signed = new SignedJWT(header, claims)
+signed.sign(new RSASSASigner(readKey(pem)))
 vars.put("jwt_token", signed.serialize())</stringProp>
           </JSR223PreProcessor><hashTree/>
           <JSONPostProcessor guiclass="JSONPostProcessorGui" testclass="JSONPostProcessor" testname="token" enabled="true"><stringProp name="JSONPostProcessor.referenceNames">access_token</stringProp><stringProp name="JSONPostProcessor.jsonPathExprs">$.access_token</stringProp></JSONPostProcessor><hashTree/>

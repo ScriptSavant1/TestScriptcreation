@@ -1266,6 +1266,7 @@ static void perfx_basic(const char *param_name, const char *credentials) {
    */
   _jwtClaimMapNeedsTokenFromMap(cm) {
     return !!(
+      cm.exactClaims ||
       (cm.extraClaims && Object.keys(cm.extraClaims).length > 0) ||
       (cm.literalClaims && Object.keys(cm.literalClaims).length > 0) ||
       (cm.typ && cm.typ !== "JWT")

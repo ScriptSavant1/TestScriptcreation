@@ -95,13 +95,23 @@ describe('a JMeter plan with a JWT pre-processor: the same, in both protocols', 
 
   test('the JWT is stored under the name the script sets (jwt_token) and the request sends that same one, in both protocols', () => {
     const a = jmx('web-http');
-    expect(a).toContain('lre_jwt("_jwt_token", ');
+    expect(a).toContain('lre_jwt_claims("_jwt_token", ');
     expect(a).toContain('client_assertion={_jwt_token}');
     const d = jmx('devweb');
-    expect(d).toContain('load.global.jwt_token = getJwtToken(');
+    expect(d).toContain('load.global.jwt_token = getJwtTokenFromMap(');
     expect(d).toContain('client_assertion=${load.global.jwt_token}');
     expect(d).not.toContain('args["jwt_token"]');   // it was read as a user argument that nobody sets
     expect(d).not.toContain('CONFIGURATION REQUIRED');
+  });
+
+  test('the claims are read from the Groovy script: each claim from the parameter or text the script gave it, in both protocols', () => {
+    const a = jmx('web-http');
+    for (const line of ['lre_claim_text("aud", "https://{HOST}/oauth/token");', 'lre_claim_param("iss", "CLIENT_ID");', 'lre_claim_param("sub", "CLIENT_ID");',
+      'lre_claim_param("scope", "SCOPE");', 'lre_claim_literal("tenant", "acme");', 'lre_claim_number("_expOffset", 600);', 'lre_jwt_claims("_jwt_token", "{KID}", "{PRIVATE_KEY}");']) expect(a).toContain(line);
+    expect(a).not.toMatch(/"\{client_id\}"|"\{token_url\}"|"\{signing_kid\}"/);   // the placeholders the old reading made up
+    const d = jmx('devweb');
+    const map = JSON.parse(/getJwtTokenFromMap\((\{.*?\}), _jwtParams\)/.exec(d)[1]);
+    expect(map).toEqual({ output: 'jwt_token', iss: 'CLIENT_ID', sub: 'CLIENT_ID', _audTemplate: 'https://{HOST}/oauth/token', aud: '_jwt_aud', scope: 'SCOPE', literalClaims: { tenant: 'acme' }, kid: 'KID', expOffset: 600, secret: 'PRIVATE_KEY', exactClaims: true });
   });
 
   test('DevWeb: only the token request keeps its body and sets jwt_expires_at from it', () => {

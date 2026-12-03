@@ -987,6 +987,19 @@ class CustomScriptParser {
     }
     // ── End Java / Groovy patterns ───────────────────────────────────────────────
 
+    // ── Groovy / Java builders (Nimbus, Auth0, JJWT, a claims map) ──────────────────
+    // The steps above read only one style (typed local variables, attributes.put). A script written with a builder chain —
+    // .issuer(vars.get("client_id")).claim("scope", "read") — is read here, and only when nothing above found a claim, so a script
+    // those steps already handle keeps exactly what it had.
+    const CLAIM_KEYS = ["kid", "iss", "sub", "aud", "scope", "_audTemplate", "extraClaims", "literalClaims"];
+    if (!CLAIM_KEYS.some((k) => map[k] !== undefined)) {
+      const java = require("./javaJwtClaims").read(script);
+      if (java) {
+        for (const [k, v] of Object.entries(java.map)) if (map[k] === undefined) map[k] = v;
+        for (const note of java.notes) console.warn(`  ⚠ JWT script: ${note}`);
+      }
+    }
+
     return Object.keys(map).length > 0 ? map : null;
   }
 
