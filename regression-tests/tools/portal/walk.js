@@ -16,18 +16,24 @@ const ok = (name, cond, info) => { if (cond) pass++; else { fail++; console.log(
     await p.goto(URL); await p.evaluate(() => { try { localStorage.clear(); } catch (e) { /* none */ } }); await p.reload(); await p.waitForTimeout(600);
     const W = w + ' px: ';
     // ── Home ──
-    const grid = await p.evaluate(() => [...document.querySelectorAll('#portal-home .hm-tool')].map((x) => { const r = x.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.width)]; }));
+    // the Home page (v7): four task cards, every tool one click away
+    const grid = await p.evaluate(() => [...document.querySelectorAll('#portal-home .hm-card')].map((x) => { const r = x.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.width)]; }));
     const rows = [...new Set(grid.map((g) => g[0]))].length, widths = [...new Set(grid.map((g) => g[1]))];
-    const want = w >= 1300 ? 2 : w >= 800 ? 3 : 6;   // three per row, two per row, one per row (the page width beside the sidebar)
-    ok(W + 'six tools, ' + want + ' rows, every card the same width', grid.length === 6 && rows === want && widths.length === 1, { rows, widths });
-    if (w >= 1000) ok(W + 'the picture: four inputs, four outputs (the LRE scenario too)', await p.evaluate(() => document.querySelectorAll('.hm-map-in li').length === 4 && [...document.querySelectorAll('.hm-map-out li')].map((x) => x.textContent.trim()).join('|') === 'VuGen script|Performance insights|Reports (Excel / PDF)|LRE scenario (Vusers, pacing)'));
-    const steps = await p.evaluate(() => [...document.querySelectorAll('.hm-step-list li')].map((x) => x.querySelector('b').textContent + '>' + ((x.querySelector('button') || {}).textContent || 'In LRE').trim()));
-    ok(W + 'the workflow: five steps, Plan the load before running it', steps.join(' | ') === 'Record a user journey>Open | Correlate dynamic values>Open | Plan the load>Plan | Run the load test>In LRE | Analyse the results>Analyse', steps);
-    await p.click('.hm-step-list li:nth-child(3) button'); await p.waitForTimeout(500);
-    ok(W + 'Plan opens the Workload Modeller', (await p.textContent('#tb-name')).trim() === 'Workload Modeller');
-    await p.goto(URL); await p.waitForTimeout(400);
-    await p.click('.hm-help-tiles button:has-text("Documentation")'); await p.waitForTimeout(500);
+    const want = w >= 1500 ? 1 : w >= 800 ? 2 : 4;   // four across, two by two, one under the other (the page width beside the sidebar)
+    ok(W + 'four cards, ' + want + ' rows, every card the same width', grid.length === 4 && rows === want && widths.length === 1, { rows, widths });
+    ok(W + 'no picture, no workflow list, no help tiles any more', await p.evaluate(() => !document.querySelector('.hm-map, .hm-step-list, .hm-help-tiles, .hm-private')));
+    const heads = await p.evaluate(() => [...document.querySelectorAll('#portal-home h1, #portal-home h2')].map((x) => x.textContent.trim()));
+    ok(W + 'the question and the four cards', heads.join(' | ') === 'What would you like to do? | Create a script | Convert a file | Plan the load | Analyse results', heads);
+    for (const [go, name] of [['studio', 'Script Studio'], ['explore', 'HAR Explorer'], ['postman', 'Postman / Bruno converter'], ['jmeter', 'JMeter converter'], ['workload', 'Workload Modeller'], ['results', 'Results Analyser']]) {
+      await p.click('#portal-home [data-go="' + go + '"]'); await p.waitForTimeout(500);
+      ok(W + go + ' opens ' + name, (await p.textContent('#tb-name')).trim() === name, (await p.textContent('#tb-name')).trim());
+      await p.goto(URL); await p.waitForTimeout(400);
+    }
+    await p.click('#portal-home .hm-foot [data-help="hacc-overview"]'); await p.waitForTimeout(500);
     ok(W + 'Documentation opens the tool guides (Overview), Quick Start its own card', (await p.evaluate(() => (document.querySelector('#portal-help .help-acc-item.cur') || {}).id)) === 'hacc-overview');
+    await p.goto(URL); await p.waitForTimeout(400);
+    await p.click('#portal-home .hm-hero [data-help="hacc-quickstart"]'); await p.waitForTimeout(500);
+    ok(W + 'the quick start link opens the Quick Start', (await p.evaluate(() => (document.querySelector('#portal-help .help-acc-item.cur') || {}).id)) === 'hacc-quickstart');
     // ── Help: Quick Start ──
     await p.evaluate(() => haccJump('hacc-quickstart')); await p.waitForTimeout(300);
     const paths = await p.evaluate(() => [...document.querySelectorAll('#hacc-quickstart .help-path')].map((x) => { const r = x.getBoundingClientRect(); return [x.querySelector('.help-path-title').textContent.trim().slice(0, 6), Math.round(r.top)]; }));

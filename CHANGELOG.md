@@ -587,6 +587,11 @@ All notable changes, newest first. "Not released yet" lists changes in the curre
 
 ### Portal
 
+#### Home: one question and four cards
+
+- The Home page is much simpler. It asks "What would you like to do?" and shows four cards: Create a script (Script Studio, with a link to look inside a HAR file first), Convert a file (Postman / Bruno or JMeter), Plan the load (Workload Modeller) and Analyse results (Results Analyser). The developer tools are one quiet line of buttons below (only while they are on), and the footer has the privacy note and the Quick start, Documentation and FAQ links.
+- Gone from Home: the picture of inputs and outputs, the five-step workflow list, the three help tiles and the privacy box. The explanations they held are in Help & guides (Quick start, Overview). Every tool is still one click from Home, and the sidebar is unchanged.
+
 #### Home picture: a long label wraps inside its row (BUG-191)
 
 - In the welcome picture the label "LRE scenario (Vusers, pacing)" ran out of its box at window widths of about 1280 to 1366 px, in both themes. A label in the output list now wraps inside its row when the column is too narrow; the row keeps its height, so the box, the arrow and the wires are as before. Measured at six widths in both themes: no label is longer than its row any more.
