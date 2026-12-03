@@ -93,6 +93,17 @@ describe('a JMeter plan with a JWT pre-processor: the same, in both protocols', 
     expect(a.indexOf('lre_jwt_expiry();')).toBeLessThan(a.indexOf('T02_Api'));
   });
 
+  test('the JWT is stored under the name the script sets (jwt_token) and the request sends that same one, in both protocols', () => {
+    const a = jmx('web-http');
+    expect(a).toContain('lre_jwt("_jwt_token", ');
+    expect(a).toContain('client_assertion={_jwt_token}');
+    const d = jmx('devweb');
+    expect(d).toContain('load.global.jwt_token = getJwtToken(');
+    expect(d).toContain('client_assertion=${load.global.jwt_token}');
+    expect(d).not.toContain('args["jwt_token"]');   // it was read as a user argument that nobody sets
+    expect(d).not.toContain('CONFIGURATION REQUIRED');
+  });
+
   test('DevWeb: only the token request keeps its body and sets jwt_expires_at from it', () => {
     const d = jmx('devweb');
     expect((d.match(/let _jwtExpiresIn_/g) || []).length).toBe(1);

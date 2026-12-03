@@ -1413,7 +1413,7 @@ static void perfx_basic(const char *param_name, const char *credentials) {
     const jwtInitBlock = this.hasJwt
       ? (() => {
           const cm = this.jwtClaimMap || {};
-          const outputParam = cm.output || "jwt";
+          const outputParam = this._primaryJwtVar(cm, "jwt");
           const resultParam = outputParam.startsWith("_")
             ? outputParam
             : "_" + outputParam;
@@ -1623,7 +1623,7 @@ ${teardownBlock}
     const jwtSetup = this.hasJwt
       ? (() => {
           const cm = this.jwtClaimMap || {};
-          const outputParam = cm.output || "jwt";
+          const outputParam = this._primaryJwtVar(cm, "jwt");
           const resultParam = outputParam.startsWith("_")
             ? outputParam
             : "_" + outputParam;
@@ -1873,6 +1873,15 @@ ${missingNote ? missingNote + "\n" : ""}${ntlmSetup}${digestSetup}${this._indent
     }
 
     return code;
+  }
+
+  /**
+   * The name of the primary JWT: the one the claim map names, else the variable the script itself sets (the name its requests send:
+   * a Groovy / Java script has no claim map), else the old default.
+   */
+  _primaryJwtVar(cm, fallback) {
+    const lib = /jsrsasign|kjur|cryptojs|jsonwebtoken|jose|forge|jsbn/i;
+    return (cm && cm.output) || (this.jwtVarNames || []).find((v) => v && !lib.test(v)) || fallback;
   }
 
   /** True for a request that sends the primary JWT (the one lre_jwt keeps), not a request's own per-request JWT. */

@@ -1119,6 +1119,11 @@ ${finalizeSection}
       console.log(`✓ Parsed ${this.customScripts.size} custom script(s)`);
     }
 
+    // Detect JWT usage in pre-request scripts (sets this.hasJwt and this.jwtVarNames, and adds the variables the scripts set to
+    // scriptSetVarNames). Before the classification: a JMeter plan's Groovy script is the only place that says its JWT variable is
+    // set by the script, and a variable classified before that was sent as a user argument instead of the token.
+    this.detectJwtUsage();
+
     // Detect NTLM/Kerberos auth BEFORE classifyVariables() so that credential values
     // injected into variableMap (from JMX AuthManager) are picked up for parameterization.
     this.detectNtlmKerberos();
@@ -1132,9 +1137,6 @@ ${finalizeSection}
     // Share dynamic var knowledge with auth handler so it emits load.global.X
     // for correlated/script-set tokens instead of incorrectly using load.params.X
     this.authHandler.setDynamicVarNames(this.dynamicVarNames);
-
-    // Detect JWT usage in pre-request scripts (sets this.hasJwt and this.jwtVarNames)
-    this.detectJwtUsage();
 
     // Detect DPoP from request headers - covers collections/HARs where DPoP proofs
     // are hardcoded in headers with no pre-request script (browser-generated DPoP).
@@ -1516,7 +1518,7 @@ ${
           // actually reference via {{client_assertion}} -> load.global.client_assertion
           // in replaceParameters(). Falling back to the literal "jwt_token" here
           // silently broke every script whose output var wasn't literally that name.
-          const jwtOutVar = this.sanitizeVarName(cm.output || "jwt_token");
+          const jwtOutVar = this.sanitizeVarName(this._primaryJwtVar(cm, "jwt_token"));
           // Dynamic audience: resolve {paramName} placeholders from the merged params object.
           // [^{}] (not \w) because the placeholder name is whatever literal string the
           // original script passed to its getter call (e.g. getEnvironmentVariable("iam-host"))
@@ -2129,7 +2131,7 @@ ${jwtBlock}${dpopBlock}${ntlmBlock}
             : "null";
           // Same variable as generateInitialize() — must match so the refresh
           // check/assignment and the initial one operate on the same global.
-          const jwtOutVar = this.sanitizeVarName(cm.output || "jwt_token");
+          const jwtOutVar = this.sanitizeVarName(this._primaryJwtVar(cm, "jwt_token"));
           // [^{}] not \w — see generateInitialize()'s matching comment for why.
           const audLine = cm._audTemplate
             ? `        const _jwtAud = ${JSON.stringify(cm._audTemplate)}.replace(/\\{([^{}]+)\\}/g, (_, k) => _jwtParams[k] || '');\n        _jwtParams['_jwt_aud'] = _jwtAud;\n`
@@ -2507,6 +2509,15 @@ ${this.indent(`if (${expVar} > 0) load.global.jwt_expires_at = Date.now() + Math
     this.lastResponseVar = responseVar;
 
     return code;
+  }
+
+  /**
+   * The name of the primary JWT: the one the claim map names, else the variable the script itself sets (the name its requests send:
+   * a Groovy / Java script has no claim map), else the old default.
+   */
+  _primaryJwtVar(cm, fallback) {
+    const lib = /jsrsasign|kjur|cryptojs|jsonwebtoken|jose|forge|jsbn/i;
+    return (cm && cm.output) || (this.jwtVarNames || []).find((v) => v && !lib.test(v)) || fallback;
   }
 
   /** True for a request that sends the primary JWT (the one kept in load.global and renewed by jwt_expires_at), not a request's own JWT. */
