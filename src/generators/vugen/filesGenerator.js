@@ -171,7 +171,7 @@ class WebHttpMandatoryFilesGenerator {
 
     let manualExtras = "";
     // Both JWT and DPoP use lre-utils.dat - only list it once
-    if (hasJwt || hasDpop) {
+    if ((hasJwt || hasDpop) && !this.noLreUtils) {   // not with the native engine: nothing loads the file
       manualExtras += "lre-utils.dat=\n";
     }
     if (hasJwt) {
@@ -800,7 +800,7 @@ RunLogicObjectKind="Action"
 
     // JWT and DPoP both use lre-utils.dat - only list once
     let extraEntries = "";
-    if (hasJwt || hasDpop) {
+    if ((hasJwt || hasDpop) && !this.noLreUtils) {
       extraEntries += `    <FileEntry Name="lre-utils.dat" Filter="2" />\n`;
     }
     if (hasJwt) {

@@ -3776,7 +3776,7 @@ function genVuserInit() {
   if (S.hasDpop || S.hasPkce) {
     // the lre_ helpers (globals.h) load lre-utils.js in the iteration that uses it, so nothing is loaded here
     return (
-      _LRE_SETUP_COMMENT +
+      (S.lreEngine === "native" ? "" : _LRE_SETUP_COMMENT) +
       _setServerFn +
       "vuser_init()\n{\n\n" +
       _viInit +
@@ -3791,7 +3791,8 @@ function genVuserEnd() {
 }
 /** lre_helpers.h: the lre_ helpers the generated code calls and nothing else ('' when it calls none; shared/vugen-codegen.js). */
 function genLreHelpersH(code) {
-  return VugenCodegen.lreHelpersFor(code);
+  // S.lreEngine 'auto' = sign with the product's own OpenSSL library, the built-in path as the fallback; unset = the built-in text only
+  return VugenCodegen.lreHelpersFor(code, { engine: S.lreEngine });
 }
 function genGlobalsH() {
   // VuGen parameters set by web_reg_save_param are runtime-managed — no char* declarations needed.
@@ -3868,7 +3869,7 @@ LastReplayStatus=0
 [ActiveReplay]
 LastReplayedRunName=
 ActiveRunName=
-${txnLines}${S.hasDpop || S.hasPkce ? "\n[ManuallyExtraFiles]\nlre-utils.dat=\n" : ""}`;
+${txnLines}${(S.hasDpop || S.hasPkce) && S.lreEngine !== "native" ? "\n[ManuallyExtraFiles]\nlre-utils.dat=\n" : ""}`;
 }
 
 function genScriptUploadMetadata(scriptName) {
@@ -3896,7 +3897,7 @@ ${S.scripts && S.scripts.lreh ? '    <FileEntry Name="lre_helpers.h" Filter="2" 
     <FileEntry Name="custom_body_variables.txt" Filter="1" />
     <FileEntry Name="lrw_custom_body.h" Filter="1" />
     <FileEntry Name="ScriptUploadMetadata.xml" Filter="1" />
-  ${S.hasDpop || S.hasPkce ? '\t<FileEntry Name="lre-utils.dat" Filter="2" />\n' : ""}</GeneralFiles>
+  ${(S.hasDpop || S.hasPkce) && S.lreEngine !== "native" ? '\t<FileEntry Name="lre-utils.dat" Filter="2" />\n' : ""}</GeneralFiles>
 </VugenScriptMetadata>`;
 }
 

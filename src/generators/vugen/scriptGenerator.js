@@ -594,6 +594,9 @@ class WebHttpScriptGenerator {
     const dataFileNames = Array.from(this.extractedDataFiles.values()).map(
       (f) => f.fileName,
     );
+    // The native signing engine calls the product's own OpenSSL library: lre-utils.dat is neither written nor listed.
+    const noLreUtils = !!(this.options && this.options.lreEngine === "native");
+    this.mandatoryFilesGen.noLreUtils = noLreUtils;
     await this.mandatoryFilesGen.generateAll(
       outputDir,
       this.parameters,
@@ -613,7 +616,7 @@ class WebHttpScriptGenerator {
       const PROJECT_ROOT = path.join(__dirname, "..", "..", "..");
       // lre-utils.dat may already be copied by DPoP block below — only copy if not present
       const lreCryptoDest = path.join(outputDir, "lre-utils.dat");
-      if (!fs.existsSync(lreCryptoDest)) {
+      if (!noLreUtils && !fs.existsSync(lreCryptoDest)) {
         const lreCryptoSrc = path.join(PROJECT_ROOT, "lre-utils.dat");
         if (fs.existsSync(lreCryptoSrc)) {
           fs.copyFileSync(lreCryptoSrc, lreCryptoDest);
@@ -649,7 +652,7 @@ class WebHttpScriptGenerator {
     if (this.hasDpop) {
       const PROJECT_ROOT = path.join(__dirname, "..", "..", "..");
       const lreCryptoDest = path.join(outputDir, "lre-utils.dat");
-      if (!fs.existsSync(lreCryptoDest)) {
+      if (!noLreUtils && !fs.existsSync(lreCryptoDest)) {
         const lreCryptoSrc = path.join(PROJECT_ROOT, "lre-utils.dat");
         if (fs.existsSync(lreCryptoSrc)) {
           fs.copyFileSync(lreCryptoSrc, lreCryptoDest);
@@ -1180,7 +1183,8 @@ static unsigned int perfx_r32(void) {
 
   /** lre_helpers.h: the lre_ helpers the code calls and nothing else ('' when it calls none; shared/vugen-codegen.js). */
   generateLreHelpersH(code) {
-    return _lre.lreHelpersFor(code);
+    // options.lreEngine 'auto' = sign with the product's own OpenSSL library, the built-in path as the fallback; unset = the built-in text only
+    return _lre.lreHelpersFor(code, { engine: this.options && this.options.lreEngine });
   }
 
   /**
@@ -1436,7 +1440,7 @@ ${h ? `\n${h.pre}${h.calls}\n  lr_output_message("JWT initialized (expires in 9 
     // user only needs to rename the file and re-point VuGen's Extra Files at it — no manual
     // code edit required.
     const lreSetupComment =
-      this.hasJwt || this.hasDpop
+      (this.hasJwt || this.hasDpop) && !(this.options && this.options.lreEngine === "native")
         ? `/* SETUP REQUIRED (once): lre-utils.dat is the JWT/DPoP crypto library, shipped as .dat so antivirus scanners let it through.\n` +
           `   1. Rename it to lre-utils.js.\n` +
           `   2. In VuGen: Script > Script Properties > Extra Files - remove lre-utils.dat, add lre-utils.js. */\n\n`

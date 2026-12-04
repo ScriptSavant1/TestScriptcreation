@@ -8,7 +8,7 @@ const R = (n, o) => ({ n, name: 'R' + n, group: 'G', folder: 'G', method: 'GET',
 
 describe('choices', () => {
   test('what a new file starts with; remembered settings, wrong ones ignored', () => {
-    expect(A.freshChoices()).toEqual({ fmt: 'devweb', mode: 'single', tt: 1, ll: 'info', wlm: true, adv: { corr: true, param: true, auth: true, cmt: true }, out: [], name: '', names: {}, varNames: {}, values: {} });
+    expect(A.freshChoices()).toEqual({ fmt: 'devweb', mode: 'single', tt: 1, ll: 'info', wlm: true, lre: 'native', adv: { corr: true, param: true, auth: true, cmt: true }, out: [], name: '', names: {}, varNames: {}, values: {} });
     expect(A.freshChoices({ fmt: 'web-http', mode: 'multi', tt: 5, ll: 'debug', wlm: false, adv: { cmt: false } })).toMatchObject({ fmt: 'web-http', mode: 'multi', tt: 5, ll: 'debug', wlm: false, adv: { corr: true, cmt: false } });
     expect(A.freshChoices({ fmt: 'x', tt: 99, mode: 1 })).toMatchObject({ fmt: 'devweb', tt: 1, mode: 'single' });
   });
@@ -159,5 +159,24 @@ describe('text', () => {
     expect(A.colorLine('const a = "<b>"; // x & y')).toBe('<span class="cx-kw">const</span> a = <span class="cx-str">&quot;&lt;b&gt;&quot;</span>; <span class="cx-com">// x &amp; y</span>');
     expect(A.colorLine('x'.repeat(3000))).toBe('x'.repeat(3000));
     expect(A.colorLine('lr_think_time(5);')).toContain('<span class="cx-fun">lr_think_time</span>');
+  });
+});
+
+describe('JWT and DPoP signing choice (lre)', () => {
+  test('native unless built-in is chosen; only the two known values are taken', () => {
+    expect(A.freshChoices().lre).toBe('native');
+    expect(A.freshChoices({ lre: 'builtin' }).lre).toBe('builtin');
+    for (const v of ['NATIVE', 'auto', '', null, 1, true, ['native']]) expect(A.freshChoices({ lre: v }).lre).toBe('native');
+  });
+  test('another file keeps it', () => {
+    expect(A.keepSettings(A.freshChoices({ fmt: 'web-http', lre: 'builtin' })).lre).toBe('builtin');
+  });
+  test('the form field is sent only when it is on and the script is VuGen: Built-in sends what it always sent', () => {
+    for (const kind of ['pm', 'jmx']) {
+      const base = A.plainFields(kind, A.freshChoices({ fmt: 'web-http', lre: 'builtin' }));
+      expect(base.map((x) => x[0])).not.toContain('lreEngine');
+      expect(A.plainFields(kind, A.freshChoices({ fmt: 'web-http' }))).toEqual(base.concat([['lreEngine', 'native']]));
+      expect(A.plainFields(kind, A.freshChoices({ fmt: 'devweb' })).map((x) => x[0])).not.toContain('lreEngine');
+    }
   });
 });

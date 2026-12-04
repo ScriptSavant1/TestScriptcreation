@@ -186,6 +186,14 @@
               <button type="button" data-think="none" aria-pressed="false">None</button>
             </span><span class="ss-think-sec" id="ss-think-secw"><input class="ss-field" id="ss-think-sec" type="number" min="1" max="3600" step="1" value="3" aria-label="Think time in seconds" /><span class="ss-muted">seconds</span></span></div>
               <p class="ss-muted ss-think-note" id="ss-think-note"></p>
+              <div id="ss-lre-w" hidden>
+                <span class="ss-lbl" id="ss-lre-l">JWT and DPoP signing</span>
+                <div class="ss-seg" id="ss-lre" role="group" aria-labelledby="ss-lre-l">
+                  <button type="button" data-lre="native" aria-pressed="true">Native</button>
+                  <button type="button" data-lre="builtin" aria-pressed="false">Built-in</button>
+                </div>
+                <p class="ss-muted" id="ss-lre-note"></p>
+              </div>
             </div></span>
           <button class="ds-btn" type="button" id="ss-open-another" title="Open another recording; this one stays until the new file is read"><svg class="i"><use href="#i-up"/></svg><span class="ss-wide">Open another</span></button>
           <button class="ds-btn" type="button" id="ss-hx" hidden aria-label="Open in HAR Explorer" title="Open this recording in the HAR Explorer: every request in detail, and where each value comes from — Continue in Script Studio brings you back to this work"><svg class="i"><use href="#i-search"/></svg><span class="ss-wide">Open in HAR Explorer</span></button>

@@ -1391,7 +1391,9 @@ body:has(#ss-selbar:not([hidden])) #ss-step-next, body:has(#ss-name-f:not([hidde
 #ss-set > #ss-think-btn > span[aria-hidden] { color: var(--ds-text-3); }
 .ss-set-pop { width: 440px; }
 .ss-set-pop .ss-lbl { font-size: var(--ds-fs-sm); font-weight: 600; color: var(--ds-text); }
-.ss-set-pop #ss-fmt { justify-self: start; }
+.ss-set-pop #ss-fmt, .ss-set-pop #ss-lre { justify-self: start; }
+/* the JWT / DPoP signing choice (Web HTTP/HTML only): its label, buttons and note are rows of the pop-up's grid, like the ones above */
+.ss-set-pop #ss-lre-w:not([hidden]) { display: contents; }
 /* row 2: the steps; Back / Next at its right end */
 #ss-tools > #ss-step-back:not([hidden]), #ss-tools > #ss-step-back[hidden] + #ss-step-next { margin-left: auto; }
 /* the request pop-up: Copy URL / Copy as cURL are in its title bar (the shared view's own pair, beside the summary, is hidden here) */

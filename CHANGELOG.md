@@ -23,6 +23,17 @@ All notable changes, newest first. "Not released yet" lists changes in the curre
 
 ### Script generation
 
+#### JWT, DPoP and PKCE signed with the OpenSSL library the product already has (the default for VuGen Web HTTP/HTML scripts)
+
+- A new choice, **JWT and DPoP signing**: **Native** (the default, nothing to set) or Built-in (as before). In Script Studio it is in the script settings (Web HTTP/HTML format); on the Postman / Bruno and JMeter pages it is in Settings (VuGen Web HTTP/HTML only). A choice of Built-in is remembered like the other settings.
+- **Native has no `lre-utils.dat`**: the file is not in the ZIP, not in the project file or the upload list, and `vuser_init` has no setup note; `lre_helpers.h` holds only the native code. When the OpenSSL library cannot be loaded, the script writes one clear error line (once per Vuser) and signs nothing, instead of switching to another path. Built-in still writes today's files, unchanged. The earlier variant with the built-in code as the fallback (`engine: 'auto'`, form field `lreEngine=auto`) is still available to the generators but is not offered on the pages.
+- Automatic writes the same helpers (`lre_jwt`, `lre_dpop`, `lre_pkce`, the claims helpers) into `lre_helpers.h` so that they sign with the product's own OpenSSL library (`libcrypto-3.dll` in the VuGen / Load Generator bin folder), found when the Vuser starts. Nothing is installed or edited on any machine. The generated `Action`, `vuser_init`, `globals.h`, settings and project files do not change; only `lre_helpers.h` is longer (it also keeps the built-in code as the fallback).
+- When the library cannot be used (not found, another version, a 64-bit script engine, or any failure while signing), the helper uses the built-in JavaScript path by itself, from then on for that Vuser, and the script still works. A missing library can write one error-level line in the log, once per Vuser.
+- Measured on the real VuGen engine against a strict local identity provider: a JWT about 11 ms against about 860 ms, a DPoP proof about 2.4 ms against about 90 ms; a whole token-and-API iteration about 36 times faster. Every token and proof was verified; 20,000 iterations showed no slowdown and no memory growth.
+- Behaviour that differs: with Automatic the DPoP key lives for the whole Vuser run (Built-in makes a new one every iteration because VuGen empties its JavaScript engine).
+- Not covered yet: Linux load generators, cloud load generators, many Vusers as threads of one process, 64-bit script engines (those use the built-in path), password-protected keys.
+- Proof: `tests/unit/lreNativeParts.test.js` (text and plumbing), and `regression-tests/tools/engines/lrenative.js` (real engine, a script written by the converter, a strict local provider `lreidp.js`, a run with the library made unloadable).
+
 #### VuGen scripts: shorter vuser_init and helper file, nothing changed in what they do
 
 - `vuser_init.c` reads each setting with one call of a small function (`read_setting("name");`) instead of a variable and two lines for each setting; the nine `char *attrib_...` globals are gone.

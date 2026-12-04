@@ -195,6 +195,7 @@
     $$("#ss-fmt [data-fmt]").forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-fmt") === S.format)); });
     // the settings button in the title row says the format chosen (and the think time, #ss-think-now)
     var sf = $("#ss-set-fmt"); if (sf) sf.textContent = S.format === "webhttp" ? "Web HTTP/HTML" : "DevWeb";
+    lreShow();   // the signing choice belongs to the Web HTTP/HTML format only
   }
   $("#ss-fmt").addEventListener("click", function (e) {
     var b = e.target.closest("[data-fmt]");
@@ -275,7 +276,28 @@
     var t = thinkNow(); t.sec = v; thinkSet(t);
   });
   thinkShow();
-  SS.settings = function () { nameShow(); thinkShow(); };
+  // JWT and DPoP signing (Web HTTP/HTML scripts): Built-in (what Studio has always written) or Automatic (the OpenSSL library the product
+  // already has, the built-in way as the fallback). Automatic is the default; a choice of Built-in is remembered per browser.
+  // genLreHelpersH reads S.lreEngine (unset = built-in).
+  function lreNow() { return prefs.lre === "builtin" ? "builtin" : "native"; }
+  function lreShow() {
+    var v = lreNow(), w = $("#ss-lre-w");
+    S.lreEngine = v === "native" ? "native" : undefined;
+    if (!w) return;
+    $$("#ss-lre [data-lre]").forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-lre") === v)); });
+    w.hidden = S.format === "devweb";
+    $("#ss-lre-note").textContent = v === "native"
+      ? "Signs with the OpenSSL library VuGen already has: much faster, and the script needs no extra file. Only matters for scripts that sign a JWT or a DPoP proof."
+      : "Signs with the script's own JavaScript file (lre-utils.dat), as before. Slower, and the file has to be set up in VuGen.";
+  }
+  $("#ss-lre").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-lre]"); if (!b) return;
+    var v = b.getAttribute("data-lre"); if (v === lreNow()) return;
+    prefs.lre = v; save(); lreShow();
+    if (S.entries1 && S.entries1.length && !running) regenerateFromAdvisor({ quiet: true });
+  });
+  lreShow();
+  SS.settings = function () { nameShow(); thinkShow(); lreShow(); };
 
   // ── open another / download ──
   $("#ss-open-another").addEventListener("click", function () { view("home"); var i = $("#dz1 input[type=file]"); if (i) i.focus(); });

@@ -4,10 +4,11 @@
  * src/web/convertPreview.js): the script name, the servers' parameter names and values given on the page. Absent → the converter's own choice,
  * and the answer is exactly as before.
  *
- *   settingsOptions(body)            the form fields → { scriptName?, serverNames?, values? } (spread into the converter options)
+ *   settingsOptions(body)            the form fields → { scriptName?, serverNames?, values?, varNames?, lreEngine? } (spread into the converter options)
  *     scriptName   any text; made safe here (letters, numbers, _ - . and spaces, 60 characters)
  *     serverNames  JSON { server: name } — the server as the preview lists it (host, or host:port)
  *     values       JSON { variable: value } — a value given on the page for a variable the requests send
+ *     lreEngine    "native" = JWT / DPoP / PKCE signed with the product's own OpenSSL library only: no lre-utils.dat, no fallback (VuGen scripts); "auto" = the same with the built-in path as the fallback (lre-utils.dat kept); absent = the built-in text only
  *   applyValues(collection, environmentVars, values) → environmentVars
  *                                    each given value goes where the script reads it: the collection's / test plan's own
  *                                    variable when it has one (the environment only fills gaps), else the environment;
@@ -99,6 +100,8 @@ function settingsOptions(body) {
   if (values) out.values = values;
   const vars = readVarNames(b.varNames);
   if (vars) out.varNames = vars;
+  // the JWT / DPoP engine: only the exact value auto turns the native OpenSSL path on; anything else, or nothing, is the built-in text as before
+  if (b.lreEngine === "native" || b.lreEngine === "auto") out.lreEngine = b.lreEngine;
   return out;
 }
 

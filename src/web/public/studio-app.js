@@ -58,7 +58,7 @@ async function dlZip(fmt, opts) {
     );
     zip.file("Breakpoints.xml", '<BreakpointsRoot Version="1" />');
     // lre-utils.dat — shared crypto utilities for VuGen (DPoP proofs, PKCE generation, JWT signing)
-    if (S.hasDpop || S.hasPkce) {
+    if ((S.hasDpop || S.hasPkce) && S.lreEngine !== "native") {   // the native engine needs no file
       try {
         const _bp = window.location.pathname.replace(/\/[^\\/]*$/, "");
         let r = await fetch(_bp + "/lre-utils-helper.js");
