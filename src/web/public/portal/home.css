@@ -34,6 +34,7 @@ body.has-shell #portal-home.hm { width: 100%; max-width: var(--ds-page-max); mar
   background: var(--ds-surface); border: 1px solid var(--ds-border); border-radius: var(--ds-r-card); box-shadow: var(--ds-shadow-1);
   transition: border-color .15s var(--ds-ease), box-shadow .15s var(--ds-ease);
 }
+.hm-card[data-card] { cursor: pointer; }
 .hm-card:hover, .hm-card:focus-within { border-color: color-mix(in srgb, var(--c) 45%, var(--ds-border)); box-shadow: var(--ds-shadow-2); }
 .hm-card-ico { width: 52px; height: 52px; margin-bottom: 10px; border-radius: 14px; display: grid; place-items: center; color: var(--c); background: color-mix(in srgb, var(--c) 13%, transparent); }
 .hm-card-ico svg { width: 26px; height: 26px; }

@@ -2,6 +2,7 @@
   Home page (v7, simple): one question, four task cards, one quiet line of help. Everything that explains lives in Help & guides.
   Every tool is still one click away: Script Studio and HAR Explorer (card 1), Postman / Bruno and JMeter (card 2), Workload Modeller (card 3),
   Results Analyser (card 4), the developer tools strip (only while they are on).
+  A click anywhere on a card (not on its own buttons / link) opens the card's main tool: data-card (Convert opens Postman / Bruno; JMeter has its own button).
   Behaviour in public/portal/home.js, styles in public/portal/home.css. Locals: I (icons), basePath.
   Kept for other code: data-go / data-help / data-scroll / data-tab.
 %>
@@ -18,7 +19,7 @@
 
   <section class="hm-cards" aria-label="Tools">
 
-    <article class="hm-card" data-tab="studio" style="--c:var(--c-studio)">
+    <article class="hm-card" data-card="studio" data-tab="studio" style="--c:var(--c-studio)">
       <span class="hm-card-ico"><%- ico('link') %></span>
       <h2>Create a script</h2>
       <p>Record a journey in your browser, or open a HAR file. Dynamic values are correlated for you.</p>
@@ -28,7 +29,7 @@
       </div>
     </article>
 
-    <article class="hm-card" data-tab="converter" style="--c:var(--c-convert)">
+    <article class="hm-card" data-card="postman" data-tab="converter" style="--c:var(--c-convert)">
       <span class="hm-card-ico"><%- ico('api') %></span>
       <h2>Convert a file</h2>
       <p>Turn a Postman or Bruno collection, or a JMeter test plan, into a ready-to-run script.</p>
@@ -38,7 +39,7 @@
       </div>
     </article>
 
-    <article class="hm-card" data-tab="workload" style="--c:var(--c-work)">
+    <article class="hm-card" data-card="workload" data-tab="workload" style="--c:var(--c-work)">
       <span class="hm-card-ico"><%- ico('workload') %></span>
       <h2>Plan the load</h2>
       <p>Turn the load you need into Vusers, pacing and an LRE scenario.</p>
@@ -47,7 +48,7 @@
       </div>
     </article>
 
-    <article class="hm-card" data-tab="analyser" style="--c:var(--c-results)">
+    <article class="hm-card" data-card="results" data-tab="analyser" style="--c:var(--c-results)">
       <span class="hm-card-ico"><%- ico('chart') %></span>
       <h2>Analyse results</h2>
       <p>Understand your LoadRunner results and build reports to share.</p>

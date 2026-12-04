@@ -29,6 +29,11 @@ const ok = (name, cond, info) => { if (cond) pass++; else { fail++; console.log(
       ok(W + go + ' opens ' + name, (await p.textContent('#tb-name')).trim() === name, (await p.textContent('#tb-name')).trim());
       await p.goto(URL); await p.waitForTimeout(400);
     }
+    for (const [card, name] of [['studio', 'Script Studio'], ['postman', 'Postman / Bruno converter'], ['workload', 'Workload Modeller'], ['results', 'Results Analyser']]) {
+      await p.click('#portal-home .hm-card[data-card="' + card + '"] h2'); await p.waitForTimeout(500);
+      ok(W + 'a click on the ' + card + ' card (its heading) opens ' + name, (await p.textContent('#tb-name')).trim() === name, (await p.textContent('#tb-name')).trim());
+      await p.goto(URL); await p.waitForTimeout(400);
+    }
     await p.click('#portal-home .hm-foot [data-help="hacc-overview"]'); await p.waitForTimeout(500);
     ok(W + 'Documentation opens the tool guides (Overview), Quick Start its own card', (await p.evaluate(() => (document.querySelector('#portal-help .help-acc-item.cur') || {}).id)) === 'hacc-overview');
     await p.goto(URL); await p.waitForTimeout(400);
