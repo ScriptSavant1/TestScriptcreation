@@ -23,6 +23,18 @@ All notable changes, newest first. "Not released yet" lists changes in the curre
 
 ### Script generation
 
+#### Certificate and key files with a JWT
+
+- A certificate uploaded with a collection that signs a JWT is now used for mutual TLS (`web_set_certificate_ex`, DevWeb `setUserCertificate`) instead of `transport.pem`. Nothing uploaded: `transport.pem` as before.
+- VuGen with Native signing: an uploaded signing key (a `.pem` / `.key` with "sign" in its name, or chosen as **Signing key (JWT)** in the Use as menu) signs the JWT through `lre_key_file`. Passwords come from the settings `signing_key_password` and `transport_key_password`.
+- DevWeb still signs with the key from the environment.
+
+#### Signing functions for scripts written by hand
+
+- `lre_key_file(key_param, file, password)` in `lre_helpers.h` reads a PEM signing key from a file, with or without a password, with Native signing. Up to four keys in one script; the key never goes into a parameter.
+- Help > Capabilities offers the complete `lre_helpers.h` and a guide to every function.
+- An encrypted key held in a parameter now fails with an error line instead of letting OpenSSL ask for the password on the console.
+
 #### The primary JWT is renewed before it expires
 
 - A JWT is signed again 30 seconds before its own `exp`, never later than nine minutes: a 300-second JWT every 270 seconds, a 600-second JWT every nine minutes as before. Before, a 300-second JWT was reused for nine minutes or longer and was refused by providers that check `exp`.

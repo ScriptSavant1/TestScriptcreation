@@ -173,12 +173,21 @@
   // ── one list for every file: what a file is, read from what is inside it (not its name, not the order it came in) ──
   var CERTS = { ".p12": "Certificate and key (PKCS #12)", ".pfx": "Certificate and key (PKCS #12)", ".pem": "PEM file (certificate or key)", ".crt": "Certificate", ".cer": "Certificate", ".key": "Private key" };
   var LIMIT = { cert: 10, csv: 30 };   // the server's limits (server.js: certFiles 10, csvFiles 30)
-  var USE = { pm: { main: "Collection", env: "Environment", cert: "Certificate" }, jmx: { main: "Test plan", csv: "CSV data file", cert: "Certificate" } };
+  var USE = { pm: { main: "Collection", env: "Environment", cert: "Certificate", sign: "Signing key (JWT)" }, jmx: { main: "Test plan", csv: "CSV data file", cert: "Certificate", sign: "Signing key (JWT)" } };
   var extOf = function (name) { var m = /\.[^.]+$/.exec(String(name).toLowerCase()); return m ? m[0] : ""; };
+  // which certificate file signs the JWT. chosen: "" = by the names (a .pem / .key with "sign" in its name, the .key first),
+  // "none", or a file name picked in the Use as menu. The server applies the same rule (core/certFiles.js).
+  var canSign = function (name) { return /\.(pem|key)$/i.test(name); };
+  function signingOf(names, chosen) {
+    if (chosen === "none") return "";
+    if (chosen && names.indexOf(chosen) >= 0) return chosen;
+    var named = names.filter(function (n) { return canSign(n) && /sign/i.test(n); });
+    return named.filter(function (n) { return /\.key$/i.test(n); })[0] || named[0] || "";
+  }
   // the uses a file can have, by its kind of file ("off" = not used is always possible)
   function usesFor(kind, name) {
     var e = extOf(name);
-    if (CERTS[e]) return ["cert"];
+    if (CERTS[e]) return canSign(name) ? ["cert", "sign"] : ["cert"];
     if (kind === "jmx") return e === ".jmx" ? ["main"] : e === ".csv" ? ["csv"] : [];
     return e === ".json" || e === ".bru" ? ["main", "env"] : e === ".yml" || e === ".yaml" || e === ".zip" ? ["main"] : [];
   }
@@ -248,7 +257,7 @@
     }
     return out + esc(l.slice(at));
   }
-  var api = { esc: esc, plural: plural, serverKey: serverKey, cleanName: cleanName, freshChoices: freshChoices, keepSettings: keepSettings, filterRequests: filterRequests, groupRequests: groupRequests, stateOf: stateOf, needed: needed, tgText: tgText, mainFiles: mainFiles, fileOf: fileOf, tabFiles: tabFiles, fileGroups: fileGroups, codeRange: codeRange, valueGroups: valueGroups, sourceOf: sourceOf, howOf: howOf, domainNames: domainNames, shortAddress: shortAddress, choiceFields: choiceFields, plainFields: plainFields, errorText: errorText, readAs: readAs, usesFor: usesFor, placeAdded: placeAdded, colorLine: colorLine };
+  var api = { signingOf: signingOf, usesFor: usesFor, esc: esc, plural: plural, serverKey: serverKey, cleanName: cleanName, freshChoices: freshChoices, keepSettings: keepSettings, filterRequests: filterRequests, groupRequests: groupRequests, stateOf: stateOf, needed: needed, tgText: tgText, mainFiles: mainFiles, fileOf: fileOf, tabFiles: tabFiles, fileGroups: fileGroups, codeRange: codeRange, valueGroups: valueGroups, sourceOf: sourceOf, howOf: howOf, domainNames: domainNames, shortAddress: shortAddress, choiceFields: choiceFields, plainFields: plainFields, errorText: errorText, readAs: readAs, usesFor: usesFor, placeAdded: placeAdded, colorLine: colorLine };
   if (typeof document === "undefined") return api;
 
   // ── the page ──
@@ -280,7 +289,7 @@
     save(PKEY, prefs);
   }
   function fresh(kind) {
-    return { files: { main: null, env: null, csv: [], cert: [], off: [] }, info: new Map(), c: startChoices(kind), undo: [], redo: [], data: null, status: "idle", err: "", bad: "", zip: null, defNames: {}, origName: "", seq: 0, abort: null, timer: 0,
+    return { files: { main: null, env: null, csv: [], cert: [], off: [] }, sign: "", info: new Map(), c: startChoices(kind), undo: [], redo: [], data: null, status: "idle", err: "", bad: "", zip: null, defNames: {}, origName: "", seq: 0, abort: null, timer: 0,
       tab: "req", rtab: "code", q: "", vq: "", cq: "", hit: 0, host: "", use: "", sel: 0, file: "", fold: {}, all: {}, edit: "", ren: "", renName: "", renErr: "", naming: false };
   }
   var T = { pm: fresh("pm"), jmx: fresh("jmx") }, dlgKind = "", dlgFor = "pm";
@@ -302,6 +311,7 @@
       fd.append("jmxFile", t.files.main); plainFields(kind, t.c).forEach(add);
       t.files.csv.forEach(function (f) { fd.append("csvFiles", f); }); t.files.cert.forEach(function (f) { fd.append("certFiles", f); });
     }
+    if (t.sign && t.files.cert.length) fd.append("signingKey", t.sign);   // chosen in the Use as menu
     if (update) choiceFields(t.c).concat([["update", "1"]]).forEach(add);
     var m = t.data && /\/download\/([0-9a-f]{64})/.exec(t.data.downloadUrl || "");
     if (m) fd.append("replaces", m[1]);
@@ -438,10 +448,14 @@
   // the Use as menu: the file goes to that place; a collection / environment / test plan there moves to Not used
   function useAs(kind, id, use) {
     var t = T[kind], f = fileById(kind, id); if (!f) return;
-    var b = sent(t.files), m = t.files.main, rest = without(t.files, f);
+    var b = sent(t.files), m = t.files.main, rest = without(t.files, f), signed = t.sign;
+    // Signing key / Certificate: the file stays a certificate file; only which one signs changes
+    var certNames = function () { return T[kind].files.cert.map(function (x) { return x.name; }); };
+    if (use === "sign") { t.sign = f.name; use = "cert"; }
+    else if (signingOf(certNames(), t.sign) === f.name) t.sign = "none";
     if ((use === "main" || use === "env") && rest[use]) { rest.off.push({ file: rest[use], why: ONE[kind][use] }); rest[use] = null; }
     t.files = placeAdded(kind, rest, [{ file: f, use: use, why: "Left out by you." }]);
-    filesChanged(kind, b, m);
+    filesChanged(kind, t.sign === signed ? b : "", m);   // another signing key updates the script
   }
   function clear(kind, quiet) {
     var old = T[kind]; if (old.abort) old.abort.abort(); clearTimeout(old.timer);
@@ -456,6 +470,7 @@
   IC.plus = '<path d="M12 5v14M5 12h14"/>';
   var kb = function (n) { return n < 1024 ? n + " bytes" : n < 1048576 ? Math.round(n / 1024) + " KB" : (n / 1048576).toFixed(1) + " MB"; };
   function fileRow(kind, f, use, why, inDlg) {
+    if (use === "cert" && signingOf(T[kind].files.cert.map(function (x) { return x.name; }), T[kind].sign) === f.name) use = "sign";
     var t = T[kind], off = use === "off", can = usesFor(kind, f.name), id = fid(f), d = t.info.get(f) || kb(f.size), fixed = inDlg && use === "main";
     // in the Files window the collection / test plan stays (the script is made from it): Change, as before
     var menu = fixed ? '<span class="cx-tag">' + USE[kind].main + '</span><button type="button" class="ds-btn ds-btn-sm" data-pick="' + slots(kind)[0][1] + '" aria-label="Change: ' + slots(kind)[0][3] + '">Change</button>' : can.length ? '<select class="cx-use" data-use="' + id + '" aria-label="Use ' + esc(f.name) + ' as">' + can.concat(["off"]).map(function (u) { return '<option value="' + u + '"' + (u === use ? " selected" : "") + ">" + (u === "off" ? "Not used" : USE[kind][u]) + "</option>"; }).join("") + "</select>" : '<span class="cx-tag warn">Not used</span>';

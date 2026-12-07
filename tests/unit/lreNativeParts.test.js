@@ -309,3 +309,32 @@ describe('native: the renewal time is before the JWT\'s own exp', () => {
     expect(h).toMatch(/if \(at > 0\.0 && at <= lren_now_ms\(\) \+ \(double\)s \* 1000\.0\) return 0;/);
   });
 });
+
+describe('for scripts written by hand: the whole file, lre_key_file and the guide', () => {
+  const full = V.lreFullHelpers();
+  const guide = fs.readFileSync(path.join(__dirname, '../../src/web/public/downloads/lre-signing-guide.html'), 'utf8');
+  const PUBLIC = [...Object.keys(HELPERS), 'lre_key_file', 'lre_claim_text', 'lre_claim_literal', 'lre_claim_param', 'lre_claim_number'];
+
+  test.each(PUBLIC)('%s is in the file once and in the guide', (name) => {
+    expect((full.match(new RegExp('^static (?:int|void) ' + name + '\\(', 'gm')) || []).length).toBe(1);
+    expect(guide).toContain(name);
+  });
+
+  test('the file is native only: no built-in code, no lre-utils', () => {
+    expect(full).not.toMatch(/lrejs_|web_js_run|lre-utils/);
+  });
+
+  test('a script that does not call lre_key_file does not get it', () => {
+    expect(V.lreHelpersFor(HELPERS.lre_jwt, { engine: 'native' })).not.toContain('static int lre_key_file(');
+  });
+
+  test.each([['builtin'], ['auto']])('engine %s: a call to lre_key_file is defined and says to choose Native', (engine) => {
+    const c = V.lreHelpersFor('lre_key_file("k", "a.pem", "");', { engine });
+    expect((c.match(/^static int lre_key_file\(/gm) || []).length).toBe(1);
+    expect(c).toContain('lre: key files need the Native signing choice');
+  });
+
+  test('no call lets OpenSSL ask for a password on the console', () => {
+    expect(full).not.toMatch(/PEM_read_bio_PrivateKey\(bio, NULL, NULL, NULL\)/);
+  });
+});

@@ -174,10 +174,10 @@ class WebHttpMandatoryFilesGenerator {
     if ((hasJwt || hasDpop) && !this.noLreUtils) {   // not with the native engine: nothing loads the file
       manualExtras += "lre-utils.dat=\n";
     }
-    if (hasJwt) {
+    if (hasJwt && !this.ownTransport) {
       manualExtras += "transport.pem=\n";
     }
-    if (mtlsCertFiles.length > 0 && !hasJwt) {
+    if (mtlsCertFiles.length > 0) {
       const certFilenames = new Set();
       for (const { certFile, keyFile } of mtlsCertFiles) {
         certFilenames.add(certFile);
@@ -803,8 +803,11 @@ RunLogicObjectKind="Action"
     if ((hasJwt || hasDpop) && !this.noLreUtils) {
       extraEntries += `    <FileEntry Name="lre-utils.dat" Filter="2" />\n`;
     }
-    if (hasJwt) {
+    if (hasJwt && !this.ownTransport) {
       extraEntries += `    <FileEntry Name="transport.pem" Filter="2" />\n`;
+    }
+    if (hasJwt) {
+      for (const name of this.uploadedCertNames || []) extraEntries += `    <FileEntry Name="${this.xmlEscape(name)}" Filter="2" />\n`;
     }
 
     return `<?xml version="1.0" encoding="utf-8"?>

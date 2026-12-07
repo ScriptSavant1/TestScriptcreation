@@ -137,7 +137,7 @@ describe('one list for all files: each file read for what is inside it', () => {
     expect(A.readAs('jmx', 'c.json', col)).toMatchObject({ use: 'off', why: expect.stringContaining('Postman / Bruno converter') });
   });
   test('the uses a file can have', () => {
-    expect([A.usesFor('pm', 'a.json'), A.usesFor('pm', 'a.yml'), A.usesFor('pm', 'a.pem'), A.usesFor('pm', 'a.txt'), A.usesFor('jmx', 'a.csv')]).toEqual([['main', 'env'], ['main'], ['cert'], [], ['csv']]);
+    expect([A.usesFor('pm', 'a.json'), A.usesFor('pm', 'a.yml'), A.usesFor('pm', 'a.pem'), A.usesFor('pm', 'a.txt'), A.usesFor('jmx', 'a.csv')]).toEqual([['main', 'env'], ['main'], ['cert', 'sign'], [], ['csv']]);
   });
   test('where they go: the first of a kind takes its place, a second is listed as not used; certificates add up, none twice, up to 10', () => {
     const F = (name) => ({ name }), it = (name, use, why) => ({ file: F(name), use, why });

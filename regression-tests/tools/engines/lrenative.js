@@ -1,4 +1,5 @@
 // The lre_ helpers with the native OpenSSL engine, on the REAL VuGen engine, against a strict local identity provider (lreidp.js).
+//   node lrenative.js [--keyfile]   a script written by hand with the whole lre_helpers.h and lre_key_file (password-protected key files)
 //   node lrenative.js [--minutes=15] [--builtin=3] [--auto=50] [--keep]   (modes: builtin, auto = native with the built-in fallback, native = native only, nolib, nolibnative)
 // The script is written by the real converter (a Postman collection: a token request with a client assertion and a DPoP proof, then an API
 // call with a DPoP proof bound to the token). It is run twice: as the converter writes it (built-in helpers) and with its lre_helpers.h replaced
@@ -119,7 +120,7 @@ function runEngine(dir, out, port, iters) {
   if (fs.existsSync(usp)) fs.writeFileSync(usp, fs.readFileSync(usp, 'utf8').replace(/^RunLogicNumOfIterations="\d+"/gm, 'RunLogicNumOfIterations="' + iters + '"'));
   const usr = fs.readdirSync(w).find((f) => f.endsWith('.usr'));
   return new Promise((res) => {
-    const p = spawn(MDRV, ['-usr', path.join(w, usr), '-out', path.join(out, 'engine')], { stdio: 'ignore' });
+    const p = spawn(MDRV, ['-usr', path.join(w, usr), '-out', path.join(out, 'engine')], { stdio: 'ignore', cwd: w });
     const kill = setTimeout(() => { try { p.kill(); } catch (e) { /* gone */ } }, 20 * 60 * 1000);
     p.on('exit', (code) => { clearTimeout(kill); res(code); });
   });
@@ -152,7 +153,95 @@ async function renewal(minutes) {
   process.exit(failures.length ? 1 : 0);
 }
 
+// What the converter writes when a transport certificate and a password-protected signing key are uploaded: it must run as it is,
+// with only the password added as a Runtime Settings attribute.
+async function uploadedFiles(check) {
+  const openssl = ['C:/Program Files/Git/usr/bin/openssl.exe', 'C:/Program Files/Git/mingw64/bin/openssl.exe'].find((f) => fs.existsSync(f));
+  if (!openssl) return 'skipped: no openssl to make a test certificate';
+  const up = path.join(tmp, 'up'); fs.mkdirSync(up, { recursive: true });
+  spawnSync(openssl, ['req', '-x509', '-newkey', 'rsa:2048', '-keyout', path.join(up, 't.key'), '-out', path.join(up, 't.crt'), '-days', '2', '-nodes', '-subj', '/CN=test'], { stdio: 'ignore' });
+  fs.writeFileSync(path.join(up, 'transport.pem'), fs.readFileSync(path.join(up, 't.crt'), 'utf8') + fs.readFileSync(path.join(up, 't.key'), 'utf8'));
+  const k = crypto.generateKeyPairSync('rsa', { modulusLength: 2048, publicKeyEncoding: { type: 'spki', format: 'pem' },
+    privateKeyEncoding: { type: 'pkcs8', format: 'pem', cipher: 'aes-256-cbc', passphrase: 'pw-123' } });
+  fs.writeFileSync(path.join(up, 'signing.key'), k.privateKey);
+  fs.writeFileSync(path.join(up, 'env.json'), JSON.stringify({ name: 'e', values: ENV.values.map((v) => (v.key === 'secret' ? { key: 'secret', value: '', enabled: true } : v)) }));
+  const out = path.join(tmp, 'uploaded');
+  const Converter = require(path.join(ROOT, 'src/tools/collection-converter/index.js'));
+  const log = console.log, warn = console.warn; console.log = () => {}; console.warn = () => {};
+  try {
+    await new Converter({ inputFile: path.join(tmp, 'coll.json'), environmentFile: path.join(up, 'env.json'), outputDir: out, protocol: 'web-http', logLevel: 'error', lreEngine: 'native',
+      csvFilePaths: { 'transport.pem': path.join(up, 'transport.pem'), 'signing.key': path.join(up, 'signing.key') } }).convert();
+  } finally { console.log = log; console.warn = warn; }
+  const cfg = path.join(out, 'default.cfg');
+  fs.writeFileSync(cfg, fs.readFileSync(cfg, 'utf8').replace(/\[CommandArguments\]\r?\n/, (m) => m + 'signing_key_password=pw-123\n'));
+  const idp = create({ clients: { 'my-client': { 'kid-1': crypto.createPublicKey(k.publicKey) } }, allowAssertionReuse: true });
+  const port = await idp.listen(), run = path.join(tmp, 'uploaded-out');
+  await runEngine(out, run, port, 2);
+  await idp.close();
+  const text = fs.existsSync(path.join(run, 'engine', 'output.txt')) ? fs.readFileSync(path.join(run, 'engine', 'output.txt'), 'utf8') : '';
+  check('uploaded files: every token and API request accepted', idp.stats.token.ok === 2 && idp.stats.api.ok === 2 && idp.stats.token.bad === 0, { token: idp.stats.token, api: idp.stats.api, why: idp.stats.reasons });
+  check('uploaded files: the transport certificate was set', /web_set_certificate_ex was successful/.test(text));
+  return { tokenRequests: idp.stats.token, apiRequests: idp.stats.api };
+}
+
+// --keyfile: what a user writes by hand with the downloaded lre_helpers.h. Two key files with passwords (PKCS#8 and traditional PEM),
+// one key held in a parameter, all in the same script; a wrong password and a missing file must say so and break nothing.
+async function keyFiles() {
+  const src = convert(), failures = [], iters = 3;
+  const check = (name, ok, detail) => { if (!ok) failures.push(name + (detail !== undefined ? ' ' + JSON.stringify(detail) : '')); };
+  const pair = (type, passphrase) => crypto.generateKeyPairSync('rsa', { modulusLength: 2048, publicKeyEncoding: { type: 'spki', format: 'pem' },
+    privateKeyEncoding: Object.assign({ type, format: 'pem' }, passphrase ? { cipher: 'aes-256-cbc', passphrase } : {}) });
+  const one = pair('pkcs8', 'first-pass'), two = pair('pkcs1', 'se\\cond {pass}'), text = pair('pkcs8');
+  const idp = create({ clients: { 'my-client': { 'kid-1': crypto.createPublicKey(one.publicKey), 'kid-2': crypto.createPublicKey(two.publicKey), 'kid-3': crypto.createPublicKey(text.publicKey) } }, allowAssertionReuse: true });
+  const port = await idp.listen();
+  const dir = scriptDir(src, 'builtin');
+  for (const f of ['lre-utils.dat', 'lre-utils.js']) fs.rmSync(path.join(dir, f), { force: true });
+  fs.writeFileSync(path.join(dir, 'lre_helpers.h'), V.lreFullHelpers());
+  fs.writeFileSync(path.join(dir, 'first.pem'), one.privateKey);
+  fs.writeFileSync(path.join(dir, 'second.pem'), two.privateKey);
+  const c = (t) => '"' + t.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\r?\n/g, '\\n') + '"';
+  fs.writeFileSync(path.join(dir, 'vuser_init.c'), 'vuser_init()\n{\n' +
+    '    lr_save_string("first-pass", "key_password");\n' +
+    '    lr_save_string(' + c('se\\cond {pass}') + ', "other_password");\n' +
+    '    if (lre_key_file("never_read", "first.pem", "wrong") != -1) lr_error_message("check: a wrong password was accepted");\n' +
+    '    if (lre_key_file("private_key", "missing.pem", "x") != -1) lr_error_message("check: a missing file was accepted");\n' +
+    '    if (lre_key_file("private_key", "first.pem", "{key_password}") != 0) lr_error_message("check: first key not read");\n' +
+    '    if (lre_key_file("{second_key}", "second.pem", "{other_password}") != 0) lr_error_message("check: second key not read");\n' +
+    '    lr_save_string(' + c(text.privateKey) + ', "text_key");\n    return 0;\n}\n');
+  const send = (jwt) => '    lre_dpop("_proof", "' + TOKEN_URL + '", "POST", "");\n    web_add_header("DPoP", "{_proof}");\n' +
+    '    web_submit_data("token", "Action=' + TOKEN_URL + '", "Method=POST", "Mode=HTTP", ITEMDATA,\n' +
+    '        "Name=grant_type", "Value=client_credentials", ENDITEM,\n' +
+    '        "Name=client_assertion_type", "Value=urn:ietf:params:oauth:client-assertion-type:jwt-bearer", ENDITEM,\n' +
+    '        "Name=client_assertion", "Value={' + jwt + '}", ENDITEM, LAST);\n';
+  const args = '"my-client", "' + TOKEN_URL + '", "read write", ';
+  fs.writeFileSync(path.join(dir, 'Action.c'), 'Action()\n{\n' +
+    '    lre_pkce();\n' +
+    '    lre_jwt("jwt_a", ' + args + '"kid-1", "private_key");\n    lre_jwt_expiry();\n' + send('jwt_a') +
+    '    lre_jwt_every_call("jwt_b", ' + args + '"kid-2", "second_key");\n' + send('jwt_b') +
+    '    lre_jwt_every_call("jwt_c", ' + args + '"kid-3", "{text_key}");\n' + send('jwt_c') +
+    '    lre_claim_text("iss", "my-client");\n    lre_claim_text("sub", "my-client");\n    lre_claim_text("aud", "' + TOKEN_URL + '");\n    lre_claim_number("_expOffset", 600);\n' +
+    '    lre_jwt_claims_every_call("jwt_d", "kid-1", "private_key");\n' + send('jwt_d') +
+    '    return 0;\n}\n');
+  const out = path.join(tmp, 'keyfile-out');
+  await runEngine(dir, out, port, iters);
+  await idp.close();
+  const log = fs.existsSync(path.join(out, 'engine', 'output.txt')) ? fs.readFileSync(path.join(out, 'engine', 'output.txt'), 'utf8') : '';
+  const done = (log.match(/Ending iteration \d+/g) || []).length;
+  check('every iteration ran', done === iters, done);
+  check('every token request was accepted', idp.stats.token.ok === 4 * iters && idp.stats.token.bad === 0, idp.stats.token);
+  check('nothing refused', Object.keys(idp.stats.reasons).length === 0, idp.stats.reasons);
+  check('the wrong password was reported', /lre: the key file first\.pem could not be read/.test(log));
+  check('the missing file was reported', /lre: the key file missing\.pem could not be opened/.test(log));
+  check('no check line', !/check: /.test(log.replace(/lr_error_message\([^\n]*/g, '')));
+  check('no password and no key in the log', !/first-pass|se\\cond|PRIVATE KEY-----\s*\n?[A-Za-z0-9+/]{40}/.test(log));
+  const uploaded = await uploadedFiles(check);
+  console.log(JSON.stringify({ uploaded, iterations: done, tokenRequests: idp.stats.token, refused: idp.stats.reasons, logLines: log.match(/(lre: |check: |rror)[^\n]*/g), failures }, null, 1));
+  if (!arg.keep) fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); else console.log('kept: ' + tmp);
+  process.exit(failures.length ? 1 : 0);
+}
+
 (async () => {
+  if (arg.keyfile) return keyFiles();
   if (arg.minutes) return renewal(+arg.minutes);
   const failures = [];
   const check = (name, ok, detail) => { if (!ok) failures.push(name + (detail !== undefined ? ' ' + JSON.stringify(detail) : '')); return ok; };

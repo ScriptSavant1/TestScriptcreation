@@ -4,6 +4,7 @@
  */
 
 const { looksLikeJson, impliedContentType } = require("../../core/utils");
+const { planCerts } = require("../../core/certFiles");
 const { requestAuth, signInHost } = require("../../core/requestAuth");
 const crypto = require("crypto");
 const CorrelationDetector = require("../../analyzers/correlationDetector");
@@ -1156,6 +1157,13 @@ ${finalizeSection}
 
     // Detect mTLS client certificate files uploaded alongside the collection
     this.detectMtlsCert();
+    // with a JWT, an uploaded signing key is kept apart from the certificates for mutual TLS (core/certFiles.js)
+    this.signingFile = null;
+    if (this.hasJwt) {
+      const plan = planCerts(this.options.csvFilePaths, this.mtlsCertFiles, this.options.signingKey);
+      this.signingFile = plan.signing;
+      this.mtlsCertFiles = plan.transport;
+    }
 
     // Collect JSR223 local variable names so they can be declared at module level
     this.collectJsr223ModuleVars();
@@ -1387,16 +1395,19 @@ ${finalizeSection}
 
     // Uploaded certs take precedence; JWT falls back to transport.pem when no certs uploaded.
     let certSetup = "";
-    if (this.mtlsCertFiles.length > 0 && !this.hasJwt) {
+    if (this.mtlsCertFiles.length > 0) {
       certSetup =
         this.mtlsCertFiles
           .map(
             (c) =>
-              `load.setUserCertificate('./${c.certFile}', './${c.keyFile}');`,
+              `load.setUserCertificate('./${c.certFile}', './${c.keyFile}'${c.encrypted ? ', load.config.user.args["transport_key_password"]' : ""});`,
           )
           .join("\n") + "\n\n";
     } else if (this.hasJwt) {
       certSetup = `load.setUserCertificate('./transport.pem', './transport.pem');\n\n`;
+    }
+    if (this.signingFile) {
+      certSetup = `// ${this.signingFile.file} was uploaded as a signing key: this DevWeb script signs with the key from the environment, not with the file.\n` + certSetup;
     }
 
     // Static browser baseline + static collection headers.

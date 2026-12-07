@@ -377,13 +377,14 @@ tearDown: 0      #Not used
 
     let manualExtras = "";
     if (hasJwt) {
-      manualExtras += `jwt-helper.js=\ntransport.pem=\n`;
+      manualExtras += `jwt-helper.js=\n`;
+      if (!mtlsCertFiles.length) manualExtras += `transport.pem=\n`;
     }
     if (hasDpop) {
       manualExtras += `dpop-helper.js=\n`;
     }
 
-    if (mtlsCertFiles.length > 0 && !hasJwt) {
+    if (mtlsCertFiles.length > 0) {
       const certFilenames = new Set();
       for (const { certFile, keyFile } of mtlsCertFiles) {
         certFilenames.add(certFile);
@@ -582,7 +583,10 @@ RunLogicObjectKind="Action"
   ) {
     let extarEntries = "";
     if (hasJwt) {
-      extarEntries += `    <FileEntry Name="jwt-helper.js" Filter="2" />\n    <FileEntry Name="transport.pem" Filter="2" />\n`;
+      extarEntries += `    <FileEntry Name="jwt-helper.js" Filter="2" />\n`;
+      const own = this.uploadedCertNames || [];
+      if (!own.length) extarEntries += `    <FileEntry Name="transport.pem" Filter="2" />\n`;
+      for (const name of own) extarEntries += `    <FileEntry Name="${String(name).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;")}" Filter="2" />\n`;
     }
     if (hasDpop) {
       extarEntries += `    <FileEntry Name="dpop-helper.js" Filter="2" />\n`;
@@ -641,6 +645,7 @@ ${extarEntries}    <FileEntry Name="Action.c" Filter="1" />
     } = options;
     // Back-compat: normalise legacy single-string form
     const _mtlsCertFiles = Array.isArray(mtlsCertFiles) ? mtlsCertFiles : (mtlsCertFiles ? [{ certFile: mtlsCertFiles, keyFile: mtlsCertFiles, format: 'PEM' }] : []);
+    this.uploadedCertNames = [...new Set(_mtlsCertFiles.flatMap((c) => [c.certFile, c.keyFile]))];
 
     // Non-iteration collection-level params (JMX UDVs, env/config vars) go into
     // rts.yml userArguments → accessible via load.config.user.args["key"].
@@ -783,6 +788,8 @@ ${extarEntries}    <FileEntry Name="Action.c" Filter="1" />
       console.log(
         "✓ Copied jwt-helper.js  (place jwt-helper.js in project root if missing)",
       );
+      // an uploaded certificate for mutual TLS takes the place of transport.pem
+      if (!_mtlsCertFiles.length) {
       this.copyFromProjectRoot(outputDir, "transport.pem");
       // If transport.pem wasn't found in the project root, create an empty placeholder
       // so VuGen can open the project without errors. User replaces with their actual key.
@@ -796,6 +803,7 @@ ${extarEntries}    <FileEntry Name="Action.c" Filter="1" />
       console.log(
         "✓ Copied transport.pem  (replace with your actual private key)",
       );
+      }
     }
 
     // 11. Action.c, vuser_init.c, vuser_end.c stubs — required for VuGen to open a DevWeb project

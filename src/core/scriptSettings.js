@@ -102,6 +102,8 @@ function settingsOptions(body) {
   if (vars) out.varNames = vars;
   // the JWT / DPoP engine: only the exact value auto turns the native OpenSSL path on; anything else, or nothing, is the built-in text as before
   if (b.lreEngine === "native" || b.lreEngine === "auto") out.lreEngine = b.lreEngine;
+  // which uploaded file signs the JWT: a file name, or "none"; absent = decided by the file names (core/certFiles.js)
+  if (typeof b.signingKey === "string" && b.signingKey && b.signingKey.length <= 200) out.signingKey = b.signingKey;
   return out;
 }
 

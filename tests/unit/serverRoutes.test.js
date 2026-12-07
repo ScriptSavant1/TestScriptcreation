@@ -125,6 +125,16 @@ describe("files the pages load", () => {
     }
   });
 
+  test.each([["/downloads/lre-helpers", "lre_helpers.h", "static int lre_key_file("], ["/downloads/lre-guide", "lre-signing-guide.html", "lre_key_file"]])(
+    "%s downloads its file at both addresses", async (p, file, inside) => {
+      for (const u of BOTH(p)) {
+        const r = await get(u);
+        expect(r.status).toBe(200);
+        expect(r.headers.get("content-disposition")).toContain(file);
+        expect(await r.text()).toContain(inside);
+      }
+    });
+
   test("the CDP Recorder download at both addresses (the file, or its own 'not built' answer)", async () => {
     for (const u of BOTH("/downloads/cdp-recorder")) {
       const r = await get(u);

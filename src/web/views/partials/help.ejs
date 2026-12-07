@@ -727,10 +727,16 @@
               <tr><td class="help-td-key">Kerberos / NTLM</td><td>Windows SSO – generates <code>web_set_user()</code> in VuGen, <code>setUserCredentials()</code> in DevWeb, configures runtime settings</td></tr>
               <tr><td class="help-td-key">Basic / Bearer / API Key</td><td>Username/password, static or correlated tokens, header-based or query parameter keys</td></tr>
               <tr><td class="help-td-key">AWS Signature v4</td><td>AWS API request signing</td></tr>
-              <tr><td class="help-td-key">mTLS</td><td>Client certificate authentication – upload <code>.pem</code> or <code>.p12</code> files alongside your collection</td></tr>
+              <tr><td class="help-td-key">mTLS</td><td>Client certificate authentication – upload <code>.pem</code> or <code>.p12</code> files alongside your collection. When the collection also signs a JWT, add the signing key too: a file with &quot;sign&quot; in its name, or chosen as <strong>Signing key (JWT)</strong> (VuGen Web HTTP/HTML with Native signing; its password goes in the attribute <code>signing_key_password</code>, a certificate key&#x2019;s in <code>transport_key_password</code>)</td></tr>
             </tbody>
           </table>
         </div>
+        <h3 class="help-h3">Signing in scripts you write yourself</h3>
+        <p class="help-p">The functions that generated VuGen Web HTTP/HTML scripts use for JWT, DPoP and PKCE can be used in any script, with one file to add. They read a signing key from a parameter or from a key file with a password.</p>
+        <ul class="help-list">
+          <li><a href="<%= basePath %>/downloads/lre-helpers" download>Download lre_helpers.h</a> – every function in one file</li>
+          <li><a href="<%= basePath %>/downloads/lre-guide" download>Download the guide</a> – set-up, which key goes where, each function and its arguments, and a worked example</li>
+        </ul>
         <h3 class="help-h3">Analysis &amp; optimisation</h3>
         <ul class="help-list">
           <li><strong>Correlation</strong> – finds dynamic values (tokens, session IDs, CSRF tokens) in responses and extracts them for reuse in later requests</li>

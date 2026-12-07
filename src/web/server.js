@@ -353,6 +353,15 @@ class WebServer {
       res.download(file.filePath, file.fileName);
     });
 
+    // ── lre_ signing functions, for scripts written by hand ──────────────────
+    // The header is made from the same text the generators use, so the two cannot differ.
+    this.app.get(["/downloads/lre-helpers", "/converter/downloads/lre-helpers"], (req, res) => {
+      res.attachment("lre_helpers.h").type("text/plain").send(require("./public/shared/vugen-codegen.js").lreFullHelpers());
+    });
+    this.app.get(["/downloads/lre-guide", "/converter/downloads/lre-guide"], (req, res) => {
+      res.download(path.join(__dirname, "public", "downloads", "lre-signing-guide.html"), "lre-signing-guide.html");
+    });
+
     // ── Crypto helper file routes ─────────────────────────────────────────────
     const PROJECT_ROOT = path.join(__dirname, "..", "..");
     const cryptoFileRoutes = [

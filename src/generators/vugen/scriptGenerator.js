@@ -7,6 +7,7 @@
  */
 
 const { looksLikeJson, impliedContentType, escapeCString } = require("../../core/utils");
+const { planCerts } = require("../../core/certFiles");
 const { requestAuth, authOf, signInHost } = require("../../core/requestAuth");
 const fs = require("fs");
 const path = require("path");
@@ -597,6 +598,9 @@ class WebHttpScriptGenerator {
     // The native signing engine calls the product's own OpenSSL library: lre-utils.dat is neither written nor listed.
     const noLreUtils = !!(this.options && this.options.lreEngine === "native");
     this.mandatoryFilesGen.noLreUtils = noLreUtils;
+    this.mandatoryFilesGen.ownTransport = this.hasJwt && this.mtlsCertFiles.length > 0;
+    this.mandatoryFilesGen.uploadedCertNames = [...new Set(this.mtlsCertFiles.flatMap((c) => [c.certFile, c.keyFile])
+      .concat(this.signingFile ? [this.signingFile.file] : []))];
     await this.mandatoryFilesGen.generateAll(
       outputDir,
       this.parameters,
@@ -605,7 +609,9 @@ class WebHttpScriptGenerator {
       this.hasJwt,
       this.detectProxyConfig(),
       this.hasNtlm,
-      this.mtlsCertFiles,
+      this.signingFile
+        ? this.mtlsCertFiles.concat([{ certFile: this.signingFile.file, keyFile: this.signingFile.file }])
+        : this.mtlsCertFiles,
       this.hasDpop,
     );
 
@@ -628,9 +634,11 @@ class WebHttpScriptGenerator {
         }
       }
 
-      // Copy transport.pem from project root
+      // Copy transport.pem from project root — only when no certificate for mutual TLS was uploaded
       const pemSrc = path.join(PROJECT_ROOT, "transport.pem");
-      if (fs.existsSync(pemSrc)) {
+      if (this.mtlsCertFiles.length > 0) {
+        // the uploaded certificate is used (copied in step 9)
+      } else if (fs.existsSync(pemSrc)) {
         fs.copyFileSync(pemSrc, path.join(outputDir, "transport.pem"));
         console.log("✓ Copied transport.pem");
       } else {
@@ -667,7 +675,13 @@ class WebHttpScriptGenerator {
       }
     }
 
-    // 9. If mTLS certs detected (non-JWT): copy all uploaded cert/key files to output directory.
+    // the signing key file the user uploaded
+    if (this.signingFile) {
+      const from = (this.options.csvFilePaths || {})[this.signingFile.file];
+      if (from && fs.existsSync(from)) fs.copyFileSync(from, path.join(outputDir, this.signingFile.file));
+    }
+
+    // 9. If mTLS certs detected: copy all uploaded cert/key files to output directory.
     if (this.mtlsCertFiles.length > 0) {
       const csvPaths = this.options.csvFilePaths || {};
       const copied = new Set();
@@ -990,6 +1004,13 @@ class WebHttpScriptGenerator {
 
     // Detect mTLS client certificate files uploaded alongside the collection
     this.detectMtlsCert();
+    // with a JWT, an uploaded signing key is kept apart from the certificates for mutual TLS (core/certFiles.js)
+    this.signingFile = null;
+    if (this.hasJwt) {
+      const plan = planCerts(this.options.csvFilePaths, this.mtlsCertFiles, this.options.signingKey);
+      this.signingFile = plan.signing;
+      this.mtlsCertFiles = plan.transport;
+    }
 
     // Detect DPoP from request headers — covers collections/HARs where DPoP proofs
     // are hardcoded in headers with no pre-request script (browser-generated DPoP).
@@ -1424,14 +1445,7 @@ static void perfx_basic(const char *param_name, const char *credentials) {
           // lre_jwt in Action makes it, and renews it only when _jwt_expires_at has passed.
           const needsToken = (this.options.setupRequests || []).length > 0;
           const h = needsToken ? this._jwtHelperCalls(cm, resultParam, "  ", false, "_jwt_aud") : null;
-          return `
-  web_set_certificate_ex(
-    "CertFilePath=transport.pem",
-    "CertFormat=PEM",
-    "KeyFilePath=transport.pem",
-    "KeyFormat=PEM",
-    LAST);
-${h ? `\n${h.pre}${h.calls}\n  lr_output_message("JWT initialized (expires in 9 min).");\n` : ""}`;
+          return `${this._jwtCertBlock()}${this._signingKeyBlock(cm)}${h ? `\n${h.pre}${h.calls}\n  lr_output_message("JWT initialized (expires in 9 min).");\n` : ""}`;
         })()
       : "";
 
@@ -1468,6 +1482,39 @@ ${this._indent4(ntlmBlock + certBlock + dpopInitBlock + attribBlock + jwtInitBlo
 }
 `;
   }
+  /** The certificate for mutual TLS of a script with a JWT: the uploaded one, else transport.pem. */
+  _jwtCertBlock() {
+    const pairs = this.mtlsCertFiles.length ? this.mtlsCertFiles : [{ certFile: "transport.pem", keyFile: "transport.pem", format: "PEM" }];
+    const needPassword = pairs.some((c) => c.encrypted);
+    const password = needPassword
+      ? '\n  /* the password of the certificate key: Runtime Settings > Additional attributes > transport_key_password */\n' +
+        '  lr_save_string(lr_get_attrib_string("transport_key_password") ? lr_get_attrib_string("transport_key_password") : "", "transport_key_password");\n'
+      : "";
+    return password + pairs.map((c) => `
+  web_set_certificate_ex(
+    "CertFilePath=${_lre.escapeCString(c.certFile)}",
+    "CertFormat=${c.format}",
+    "KeyFilePath=${_lre.escapeCString(c.keyFile)}",
+    "KeyFormat=${c.format}",${c.encrypted ? '\n    "Password={transport_key_password}",' : ""}
+    LAST);`).join("\n") + "\n";
+  }
+
+  /** The uploaded signing key file: read once for the Vuser; the JWT calls then sign with it instead of a key from the environment. */
+  _signingKeyBlock(cm) {
+    if (!this.signingFile) return "";
+    const name = cm.secret || "private_key";
+    const file = _lre.escapeCString(this.signingFile.file).replace(/\*\//g, "");
+    if (this.options.lreEngine !== "native") {
+      return `\n  /* ${file} is in the script folder but not used: a key file needs the Native signing choice. The key in {${name}} signs. */\n`;
+    }
+    return `
+  /* the JWT is signed with ${file}${this.signingFile.encrypted ? "; its password: Runtime Settings > Additional attributes > signing_key_password" : ""} */
+  if (lre_key_file("${name}", "${file}", ${this.signingFile.encrypted ? 'lr_get_attrib_string("signing_key_password")' : '""'}) != 0) {
+    lr_exit(LR_EXIT_VUSER, LR_FAIL);
+  }
+`;
+  }
+
   generateVuserEndC() {
     const scriptName =
       this.collection.info?.name || this.collection.name || "VuGenScript";

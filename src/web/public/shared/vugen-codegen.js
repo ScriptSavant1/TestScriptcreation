@@ -592,11 +592,15 @@ static int lre_jwt_expiry(void)
     ['jwt_claims_every', ['core', 'ref', 'claims'], lreCut('/* signs the claims on every call', '/* ---- PKCE')],
     ['pkce', ['core'], lreCut('/* ---- PKCE', '/* ---- JWT lifetime from the response')],
     ['jwt_expiry', [], lreCut('/* ---- JWT lifetime from the response', null)],
+    // key files need the native engine: the built-in path says so instead of leaving the call undefined
+    ['key_file', [], '\nstatic int lre_key_file(const char *key_param, const char *file, const char *password)\n{\n' +
+      '    lr_error_message("lre: key files need the Native signing choice");\n    return -1;\n}\n'],
   ];
   // the public name of each helper and the part that holds it
   var LRE_NAMES = {
     lre_ensure: 'core', lre_dpop: 'dpop', lre_jwt: 'jwt', lre_jwt_every_call: 'jwt_every', lre_claim_text: 'claims', lre_claim_literal: 'claims',
-    lre_claim_param: 'claims', lre_claim_number: 'claims', lre_jwt_claims: 'jwt_claims', lre_jwt_claims_every_call: 'jwt_claims_every', lre_pkce: 'pkce', lre_jwt_expiry: 'jwt_expiry'
+    lre_claim_param: 'claims', lre_claim_number: 'claims', lre_jwt_claims: 'jwt_claims', lre_jwt_claims_every_call: 'jwt_claims_every', lre_pkce: 'pkce', lre_jwt_expiry: 'jwt_expiry',
+    lre_key_file: 'key_file' // native engine only (LRE_ONLY_PARTS.o_key_file); the generators never write this call
   };
   var LRE_HEAD = '/* lre_ helpers: JWT (PS256), DPoP and PKCE through lre-utils.js (guide: LRE-HELPERS-GUIDE).\n' +
     '   They load lre-utils.js when this iteration\'s JavaScript engine lacks it, start the DPoP key, and return 0 or -1\n' +
@@ -687,6 +691,8 @@ int RAND_bytes(unsigned char *buf, int num);
 static int lren_state = 0;                 /* 0 not tried, 1 ready, -1 not usable */
 static void *lren_rsa = NULL;              /* the RSA key of this Vuser, kept between iterations */
 static char lren_rsa_raw[4096];            /* the key text it was made from */
+static void *lren_file_keys[4];            /* keys read from files by lre_key_file, kept between iterations */
+static void *lren_sign_key = NULL;         /* the key the next signature uses */
 static void *lren_ec = NULL;               /* the DPoP key of this Vuser */
 static char lren_ec_x[48];
 static char lren_ec_y[48];
@@ -823,7 +829,7 @@ static void *lren_pem_key(const char *pem, int n)
     void *bio, *key;
     bio = BIO_new_mem_buf(pem, n);
     if (!bio) return NULL;
-    key = PEM_read_bio_PrivateKey(bio, NULL, NULL, NULL);
+    key = PEM_read_bio_PrivateKey(bio, NULL, NULL, (void *)"");   /* never ask for a password on the console */
     BIO_free(bio);
     return key;
 }
@@ -932,7 +938,13 @@ static int lren_rsa_load(const char *raw)
 {
     int n;
     void *k;
-    if (lren_rsa != NULL && strcmp(raw, lren_rsa_raw) == 0) return 0;
+    if (strncmp(raw, "lre-key-file:", 13) == 0) {          /* the parameter was filled by lre_key_file */
+        n = atoi(raw + 13);
+        if (n < 0 || n > 3 || lren_file_keys[n] == NULL) return -1;
+        lren_sign_key = lren_file_keys[n];
+        return 0;
+    }
+    if (lren_rsa != NULL && strcmp(raw, lren_rsa_raw) == 0) { lren_sign_key = lren_rsa; return 0; }
     if (strlen(raw) >= sizeof(lren_rsa_raw)) return -1;
     n = lren_pem_fix(raw, lren_b2, sizeof(lren_b2));
     if (n < 0) return -1;
@@ -940,6 +952,7 @@ static int lren_rsa_load(const char *raw)
     if (!k) return -1;
     if (lren_rsa) EVP_PKEY_free(lren_rsa);
     lren_rsa = k;
+    lren_sign_key = k;
     strcpy(lren_rsa_raw, raw);
     return 0;
 }
@@ -952,7 +965,7 @@ static int lren_sign_ps256(const char *tbs, unsigned char *sig, unsigned int *le
     unsigned int sl[2];
     md = EVP_MD_CTX_new();
     if (!md) return -1;
-    ok = EVP_DigestSignInit(md, &pctx, EVP_sha256(), NULL, lren_rsa);
+    ok = EVP_DigestSignInit(md, &pctx, EVP_sha256(), NULL, lren_sign_key);
     ok = ok && EVP_PKEY_CTX_set_rsa_padding(pctx, 6);
     ok = ok && EVP_PKEY_CTX_set_rsa_pss_saltlen(pctx, -1);
     sl[0] = 512; sl[1] = 0;
@@ -1469,6 +1482,69 @@ static int lre_fail(const char *what, const char *out_param)
     return -1;
 }
 `,
+    o_key_file: String.raw`/* ---- a signing key from a PEM file of the script, with or without a password ---- */
+void *BIO_new_file(const char *filename, const char *mode);
+
+static char lre_key_names[4][64];      /* the parameter of each key read */
+static char lre_key_files[4][260];     /* the file it was read from */
+
+/* "{name}" gives the value of the parameter; any other text is used exactly as written (a backslash stays) */
+static int lre_plain(const char *text, char *out, int cap)
+{
+    int n;
+    n = (int)strlen(text);
+    if (n > 2 && text[0] == '{' && text[n - 1] == '}') text = lr_eval_string((char *)text);
+    if ((int)strlen(text) >= cap) return -1;
+    strcpy(out, text);
+    return 0;
+}
+
+/* Reads the key once for the Vuser. Afterwards pass key_param to lre_jwt / lre_jwt_claims. The key never goes into a parameter. */
+static int lre_key_file(const char *key_param, const char *file, const char *password)
+{
+    char name[64], path[260], pass[256], mark[24];
+    void *bio, *key;
+    int i, slot = -1;
+    if (!lre_need()) return -1;
+    lre_ref("_lre_key", key_param);
+    if (strlen(lr_eval_string("{_lre_key}")) >= sizeof(name) || lre_plain(file, path, sizeof(path)) != 0 ||
+        lre_plain(password ? password : "", pass, sizeof(pass)) != 0) {
+        lr_error_message("lre: the parameter name, file name or password given to lre_key_file is too long");
+        return -1;
+    }
+    strcpy(name, lr_eval_string("{_lre_key}"));
+    for (i = 0; i < 4; i++) {
+        if (strcmp(lre_key_names[i], name) == 0) { slot = i; break; }
+        if (slot < 0 && lre_key_names[i][0] == 0) slot = i;
+    }
+    if (slot < 0) {
+        lr_error_message("lre: %s was not read: four key files are already in use", path);
+        return -1;
+    }
+    if (lren_file_keys[slot] == NULL || strcmp(lre_key_files[slot], path) != 0) {
+        bio = BIO_new_file(path, "rb");
+        if (!bio) {
+            lr_error_message("lre: the key file %s could not be opened (add it to the script's extra files)", path);
+            return -1;
+        }
+        /* an empty text, never NULL: without it the library would ask for the password on the console */
+        key = PEM_read_bio_PrivateKey(bio, NULL, NULL, (void *)pass);
+        BIO_free(bio);
+        memset(pass, 0, sizeof(pass));
+        if (!key) {
+            lr_error_message("lre: the key file %s could not be read (wrong password, or not a PEM private key)", path);
+            return -1;
+        }
+        if (lren_file_keys[slot]) EVP_PKEY_free(lren_file_keys[slot]);
+        lren_file_keys[slot] = key;
+        strcpy(lre_key_names[slot], name);
+        strcpy(lre_key_files[slot], path);
+    }
+    sprintf(mark, "lre-key-file:%d", slot);
+    lr_save_string(mark, name);
+    return 0;
+}
+`,
     o_ensure: String.raw`static int lre_ensure(int need_key) { return lre_need() ? 0 : -1; }
 `,
     o_dpop: String.raw`static int lre_dpop(const char *out_param, const char *url, const char *method, const char *access_token)
@@ -1535,9 +1611,10 @@ static int lre_fail(const char *what, const char *out_param)
     lre_jwt_claims: ['ncore', 'ntime', 'nrsa', 'nclaims', 'o_jwt_claims'],
     lre_jwt_claims_every_call: ['ncore', 'ntime', 'nrsa', 'nclaims', 'o_jwt_claims_every'],
     lre_pkce: ['ncore', 'npkce', 'o_pkce'],
-    lre_jwt_expiry: ['ncore', 'ntime', 'nexpiry', 'o_expiry']
+    lre_jwt_expiry: ['ncore', 'ntime', 'nexpiry', 'o_expiry'],
+    lre_key_file: ['ncore', 'nrsa', 'o_key_file']
   };
-  var LRE_ONLY_ORDER = ['ncore', 'ntime', 'nrsa', 'njwt', 'nclaims', 'nec', 'npkce', 'nexpiry', 'oneed', 'o_ensure', 'o_dpop', 'o_jwt', 'o_jwt_every',
+  var LRE_ONLY_ORDER = ['ncore', 'ntime', 'nrsa', 'njwt', 'nclaims', 'nec', 'npkce', 'nexpiry', 'oneed', 'o_key_file', 'o_ensure', 'o_dpop', 'o_jwt', 'o_jwt_every',
     'o_jwt_claims', 'o_jwt_claims_every', 'o_pkce', 'o_expiry'];
   var LRE_HEAD_ONLY = '/* lre_ helpers: JWT (PS256), DPoP and PKCE (guide: LRE-HELPERS-GUIDE).\n' +
     '   They sign with the OpenSSL library the product already installs (libcrypto-3), loaded once for the Vuser. Nothing else is needed.\n' +
@@ -1550,13 +1627,18 @@ static int lre_fail(const char *what, const char *out_param)
     if (used.some(function (n) { return /^lre_(claim_|jwt_claims)/.test(n); })) {
       for (i = 0; i < LRE_PARTS.length; i++) if (LRE_PARTS[i][0] === 'claims') claims = LRE_PARTS[i][2];
     }
-    if (want.o_dpop || want.o_jwt || want.o_jwt_every || want.o_jwt_claims || want.o_jwt_claims_every || want.o_pkce || want.o_expiry) want.oneed = true;
+    if (want.o_key_file || want.o_dpop || want.o_jwt || want.o_jwt_every || want.o_jwt_claims || want.o_jwt_claims_every || want.o_pkce || want.o_expiry) want.oneed = true;
     text += claims ? claims + '\n' : '';
     LRE_ONLY_ORDER.forEach(function (k) {
       if (!want[k]) return;
       text += (LRE_NATIVE_PARTS[k] !== undefined ? LRE_NATIVE_PARTS[k].replace('; the built-in JavaScript path (lrejs_*) is the fallback', '') : LRE_ONLY_PARTS[k]) + '\n';
     });
     return text;
+  }
+
+  /** lre_helpers.h with every function (native signing), for scripts written by hand. */
+  function lreFullHelpers() {
+    return lreHelpersFor(Object.keys(LRE_NAMES).map(function (n) { return n + '();'; }).join('\n'), { engine: 'native' });
   }
 
   // A C string literal for a helper argument. lr_eval_string removes a backslash from a text, so a text with one
@@ -1624,6 +1706,7 @@ static int lre_fail(const char *what, const char *out_param)
   exports.LRE_NATIVE_PARTS  = LRE_NATIVE_PARTS;
   exports.lreUsed           = lreUsed;
   exports.lreHelpersFor     = lreHelpersFor;
+  exports.lreFullHelpers    = lreFullHelpers;
   exports.lreDpopCall       = lreDpopCall;
   exports.lreJwtCall        = lreJwtCall;
   exports.lreClaimsCalls    = lreClaimsCalls;
