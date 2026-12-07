@@ -181,7 +181,49 @@ async function uploadedFiles(check) {
   const text = fs.existsSync(path.join(run, 'engine', 'output.txt')) ? fs.readFileSync(path.join(run, 'engine', 'output.txt'), 'utf8') : '';
   check('uploaded files: every token and API request accepted', idp.stats.token.ok === 2 && idp.stats.api.ok === 2 && idp.stats.token.bad === 0, { token: idp.stats.token, api: idp.stats.api, why: idp.stats.reasons });
   check('uploaded files: the transport certificate was set', /web_set_certificate_ex was successful/.test(text));
-  return { tokenRequests: idp.stats.token, apiRequests: idp.stats.api };
+  const devweb = await uploadedFilesDevWeb(check, up, k.publicKey, Converter);
+  return { tokenRequests: idp.stats.token, apiRequests: idp.stats.api, devweb };
+}
+
+// The same two uploaded files as a DevWeb script, on the real DevWeb engine; then with a wrong password, which must stop it.
+async function uploadedFilesDevWeb(check, up, publicKey, Converter) {
+  const DEVWEB = 'C:\\Program Files (x86)\\OpenText\\Virtual User Generator\\bin\\DevWeb\\DevWeb.exe';
+  if (!fs.existsSync(DEVWEB)) return 'skipped: DevWeb is not installed';
+  const out = path.join(tmp, 'uploaded-devweb');
+  const log = console.log, warn = console.warn; console.log = () => {}; console.warn = () => {};
+  try {
+    await new Converter({ inputFile: path.join(tmp, 'coll.json'), environmentFile: path.join(up, 'env.json'), outputDir: out, protocol: 'devweb', logLevel: 'error',
+      csvFilePaths: { 'transport.pem': path.join(up, 'transport.pem'), 'signing.key': path.join(up, 'signing.key') } }).convert();
+  } finally { console.log = log; console.warn = warn; }
+  const report = {};
+  for (const [label, password] of [['right password', 'pw-123'], ['wrong password', 'nope']]) {
+    const idp = create({ clients: { 'my-client': { 'kid-1': crypto.createPublicKey(publicKey) } }, allowAssertionReuse: true });
+    const port = await idp.listen();
+    const rtsFile = path.join(out, 'rts.yml'), rtsWas = fs.readFileSync(rtsFile, 'utf8');
+    const rts = rtsWas.replace(/useProxy: false/, 'useProxy: true').replace(/proxyServer: (""|'')/, 'proxyServer: "127.0.0.1:' + port + '"');
+    check('devweb: rts.yml points at the test provider', /useProxy: true/.test(rts) && rts.includes('127.0.0.1:' + port));
+    fs.writeFileSync(rtsFile, rts);
+    const text = await new Promise((res) => {
+      let t = '';
+      const p = spawn(DEVWEB, ['-mode=single', '-iterations=2', '-userArgs={"signing_key_password":"' + password + '"}', out]);
+      p.stdout.on('data', (d) => { t += d; }); p.stderr.on('data', (d) => { t += d; });
+      const kill = setTimeout(() => p.kill(), 90000);
+      p.on('exit', () => { clearTimeout(kill); res(t); });
+      p.on('error', (e) => { clearTimeout(kill); res(String(e)); });
+    });
+    fs.writeFileSync(rtsFile, rtsWas);
+    await idp.close();
+    report[label] = { tokenRequests: idp.stats.token, apiRequests: idp.stats.api, refused: idp.stats.reasons };
+    if (label === 'right password') {
+      check('devweb: every token and API request accepted', idp.stats.token.ok === 2 && idp.stats.api.ok === 2 && idp.stats.token.bad === 0,
+        { token: idp.stats.token, api: idp.stats.api, why: idp.stats.reasons, log: (text.match(/^.*rror.*$/gm) || []).slice(0, 4) });
+    } else {
+      check('devweb: a wrong password stops with the helper\'s own message', /the signing key file signing\.key could not be read/.test(text) && idp.stats.token.ok === 0,
+        { token: idp.stats.token, log: (text.match(/^.*rror.*$/gm) || []).slice(0, 4) });
+      check('devweb: the message shows no password and no key', !/nope|PRIVATE KEY-----/.test((text.match(/^.*jwt-helper.*$/gm) || []).join('\n')));
+    }
+  }
+  return report;
 }
 
 // --keyfile: what a user writes by hand with the downloaded lre_helpers.h. Two key files with passwords (PKCS#8 and traditional PEM),

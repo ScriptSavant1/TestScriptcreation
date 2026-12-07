@@ -27,7 +27,7 @@ All notable changes, newest first. "Not released yet" lists changes in the curre
 
 - A certificate uploaded with a collection that signs a JWT is now used for mutual TLS (`web_set_certificate_ex`, DevWeb `setUserCertificate`) instead of `transport.pem`. Nothing uploaded: `transport.pem` as before.
 - VuGen with Native signing: an uploaded signing key (a `.pem` / `.key` with "sign" in its name, or chosen as **Signing key (JWT)** in the Use as menu) signs the JWT through `lre_key_file`. Passwords come from the settings `signing_key_password` and `transport_key_password`.
-- DevWeb still signs with the key from the environment.
+- DevWeb: the signing key file signs the JWT too (`useSigningKeyFile` in `jwt-helper.js`; password: userArguments `signing_key_password`).
 
 #### Signing functions for scripts written by hand
 

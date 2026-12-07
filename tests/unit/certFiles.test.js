@@ -41,6 +41,49 @@ describe('planCerts', () => {
   });
 });
 
+describe('DevWeb: jwt-helper reads the signing key file', () => {
+  const crypto = require('crypto');
+  const pair = (passphrase) => crypto.generateKeyPairSync('rsa', { modulusLength: 2048, publicKeyEncoding: { type: 'spki', format: 'pem' },
+    privateKeyEncoding: Object.assign({ type: 'pkcs8', format: 'pem' }, passphrase ? { cipher: 'aes-256-cbc', passphrase } : {}) });
+  const verifies = (jwt, publicKey) => {
+    const [h, p, s] = jwt.split('.');
+    return crypto.verify('sha256', Buffer.from(h + '.' + p), { key: publicKey, padding: crypto.constants.RSA_PKCS1_PSS_PADDING, saltLength: 32 }, Buffer.from(s, 'base64url'));
+  };
+  let helper;
+  beforeEach(() => {
+    jest.resetModules();
+    global.load = { global: {}, config: { user: { args: {} } }, utils: { uuid: () => crypto.randomUUID() } };
+    helper = require('../../jwt-helper.js');
+  });
+  afterAll(() => { delete global.load; });
+
+  test('with a password: the file signs, even when the parameters hold another key', () => {
+    const file = pair('pw {x}'), env = pair();
+    const p = put({ 'signing.key': file.privateKey })['signing.key'];
+    helper.useSigningKeyFile('secret', p, 'pw {x}');
+    const params = { secret: env.privateKey };
+    global.load.config.user.args = { secret: env.privateKey };
+    expect(verifies(helper.getJwtToken(params, { secret: 'secret' }), file.publicKey)).toBe(true);
+    expect(verifies(helper.getJwtTokenFromMap({ secret: 'secret' }, params), file.publicKey)).toBe(true);
+    // a JWT that signs with another parameter keeps its own key
+    expect(verifies(helper.getJwtTokenFromMap({ secret: 'other' }, { other: env.privateKey }), env.publicKey)).toBe(true);
+  });
+
+  test('without the call nothing changes: the key of the parameters signs', () => {
+    const env = pair();
+    expect(verifies(helper.getJwtToken({ private_key: env.privateKey }, {}), env.publicKey)).toBe(true);
+  });
+
+  test('a wrong password or a missing file says so, without the key or the password', () => {
+    const p = put({ 'signing.key': pair('right-pass').privateKey })['signing.key'];
+    let message = '';
+    try { helper.useSigningKeyFile('secret', p, 'wrong-pass'); } catch (e) { message = e.message; }
+    expect(message).toMatch(/signing\.key could not be read/);
+    expect(message).not.toMatch(/wrong-pass|PRIVATE KEY-----/);
+    expect(() => helper.useSigningKeyFile('secret', p + '.none', '')).toThrow(/could not be opened/);
+  });
+});
+
 describe('the page and the server agree', () => {
   test('the same default signing file by name', () => {
     const names = ['transport.pem', 'signing.pem', 'signing.key'];

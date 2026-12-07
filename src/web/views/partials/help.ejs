@@ -727,7 +727,7 @@
               <tr><td class="help-td-key">Kerberos / NTLM</td><td>Windows SSO – generates <code>web_set_user()</code> in VuGen, <code>setUserCredentials()</code> in DevWeb, configures runtime settings</td></tr>
               <tr><td class="help-td-key">Basic / Bearer / API Key</td><td>Username/password, static or correlated tokens, header-based or query parameter keys</td></tr>
               <tr><td class="help-td-key">AWS Signature v4</td><td>AWS API request signing</td></tr>
-              <tr><td class="help-td-key">mTLS</td><td>Client certificate authentication – upload <code>.pem</code> or <code>.p12</code> files alongside your collection. When the collection also signs a JWT, add the signing key too: a file with &quot;sign&quot; in its name, or chosen as <strong>Signing key (JWT)</strong> (VuGen Web HTTP/HTML with Native signing; its password goes in the attribute <code>signing_key_password</code>, a certificate key&#x2019;s in <code>transport_key_password</code>)</td></tr>
+              <tr><td class="help-td-key">mTLS</td><td>Client certificate authentication – upload <code>.pem</code> or <code>.p12</code> files alongside your collection. When the collection also signs a JWT, add the signing key too: a file with &quot;sign&quot; in its name, or chosen as <strong>Signing key (JWT)</strong> (DevWeb, and VuGen Web HTTP/HTML with Native signing; its password goes in <code>signing_key_password</code>, a certificate key&#x2019;s in <code>transport_key_password</code>: VuGen &#x2014; Runtime Settings &gt; Additional attributes, DevWeb &#x2014; user arguments)</td></tr>
             </tbody>
           </table>
         </div>

@@ -194,6 +194,30 @@ function generateJWT(header, payload, privateKey) {
 //   Extracted from the original pre-request script by the converter.
 //   Maps JWT claim names to the actual parameter names the user chose.
 // JWT params are stored in rts.yml userArguments and accessed via load.config.user.args.
+/**
+ * Signing keys read from files of the script (an uploaded signing key), by the parameter name the claim map signs with.
+ * A script that never calls useSigningKeyFile takes its key from the parameters, as before.
+ */
+const _fileKeys = new Map();
+
+/** Reads a PEM private key file, with or without a password, once. Call it before the first token. */
+function useSigningKeyFile(paramName, filePath, password) {
+  const shown = String(filePath).split(/[\\/]/).pop();
+  let pem;
+  try {
+    pem = require("fs").readFileSync(filePath, "utf8");
+  } catch (e) {
+    throw new Error("jwt-helper: the signing key file " + shown + " could not be opened (add it to the script's extra files)");
+  }
+  try {
+    // exported without its password, held in memory only; the error below never shows the key or the password
+    const key = crypto.createPrivateKey({ key: pem, format: "pem", passphrase: String(password || "") });
+    _fileKeys.set(paramName || "private_key", key.export({ type: "pkcs8", format: "pem" }));
+  } catch (e) {
+    throw new Error("jwt-helper: the signing key file " + shown + " could not be read (wrong password, or not a PEM private key)");
+  }
+}
+
 function getJwtToken(params, claimMap) {
   if (load.global.jwt_Token && Date.now() < load.global.jwt_expires_at) {
     return load.global.jwt_Token; // Return cached token
@@ -236,7 +260,7 @@ function getJwtToken(params, claimMap) {
 
   // Key normalisation (HTML entities, escaped newlines, YAML corruption) is
   // handled inside generateJWT() via normalisePem() — no pre-processing needed here.
-  const prvkey = resolve(
+  const prvkey = _fileKeys.get(cm.secret || "private_key") || resolve(
     "secret",
     "secret",
     "private_key",
@@ -298,8 +322,8 @@ function getJwtTokenFromMap(claimObj, params) {
     payload[claimName] = literal[claimName];
   }
 
-  const prvkey = resolve(cm.secret || "private_key");
+  const prvkey = _fileKeys.get(cm.secret || "private_key") || resolve(cm.secret || "private_key");
   return generateJWT(header, payload, prvkey);
 }
 
-module.exports = { generateJWT, getJwtToken, getJwtTokenFromMap };
+module.exports = { generateJWT, getJwtToken, getJwtTokenFromMap, useSigningKeyFile };

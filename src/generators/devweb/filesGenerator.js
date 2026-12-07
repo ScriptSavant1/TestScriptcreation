@@ -384,6 +384,8 @@ tearDown: 0      #Not used
       manualExtras += `dpop-helper.js=\n`;
     }
 
+    if (this.signingFileName) manualExtras += `${this.signingFileName}=\n`;
+
     if (mtlsCertFiles.length > 0) {
       const certFilenames = new Set();
       for (const { certFile, keyFile } of mtlsCertFiles) {
@@ -588,6 +590,9 @@ RunLogicObjectKind="Action"
       if (!own.length) extarEntries += `    <FileEntry Name="transport.pem" Filter="2" />\n`;
       for (const name of own) extarEntries += `    <FileEntry Name="${String(name).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;")}" Filter="2" />\n`;
     }
+    if (this.signingFileName) {
+      extarEntries += `    <FileEntry Name="${String(this.signingFileName).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;")}" Filter="2" />\n`;
+    }
     if (hasDpop) {
       extarEntries += `    <FileEntry Name="dpop-helper.js" Filter="2" />\n`;
     }
@@ -641,10 +646,12 @@ ${extarEntries}    <FileEntry Name="Action.c" Filter="1" />
       hasDpop = false,
       proxy = null,
       mtlsCertFiles = [],
+      signingFile = null,
       jwtClaimMap = null,
     } = options;
     // Back-compat: normalise legacy single-string form
     const _mtlsCertFiles = Array.isArray(mtlsCertFiles) ? mtlsCertFiles : (mtlsCertFiles ? [{ certFile: mtlsCertFiles, keyFile: mtlsCertFiles, format: 'PEM' }] : []);
+    this.signingFileName = signingFile;
     this.uploadedCertNames = [...new Set(_mtlsCertFiles.flatMap((c) => [c.certFile, c.keyFile]))];
 
     // Non-iteration collection-level params (JMX UDVs, env/config vars) go into

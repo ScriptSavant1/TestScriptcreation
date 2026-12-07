@@ -978,8 +978,15 @@ ${finalizeSection}
           jwtClaimMap: this.jwtClaimMap || null,
           proxy: this.detectProxyConfig(),
           mtlsCertFiles: this.mtlsCertFiles,
+          signingFile: this.signingFile ? this.signingFile.file : null,
         },
       );
+
+      // the uploaded signing key file
+      if (this.signingFile) {
+        const from = (this.options.csvFilePaths || {})[this.signingFile.file];
+        if (from && require("fs").existsSync(from)) require("fs").copyFileSync(from, require("path").join(outputDir, this.signingFile.file));
+      }
 
       // Copy all uploaded mTLS cert/key files to output directory
       if (this.mtlsCertFiles.length > 0) {
@@ -1386,7 +1393,7 @@ ${finalizeSection}
       (this.perRequestJwt && this.perRequestJwt.size > 0) ||
       this._jwtClaimMapNeedsTokenFromMap(this.jwtClaimMap || {});
     const jwtRequire = this.hasJwt
-      ? `// JWT Helper — fast token generation using Node.js built-in crypto (no npm install)\nconst { getJwtToken${needsJwtTokenFromMapImport ? ", getJwtTokenFromMap" : ""} } = require('./jwt-helper.js');\n`
+      ? `// JWT Helper — fast token generation using Node.js built-in crypto (no npm install)\nconst { ${this.signingFile ? "useSigningKeyFile, " : ""}getJwtToken${needsJwtTokenFromMapImport ? ", getJwtTokenFromMap" : ""} } = require('./jwt-helper.js');\n`
       : "";
 
     const dpopRequire = this.hasDpop
@@ -1407,7 +1414,7 @@ ${finalizeSection}
       certSetup = `load.setUserCertificate('./transport.pem', './transport.pem');\n\n`;
     }
     if (this.signingFile) {
-      certSetup = `// ${this.signingFile.file} was uploaded as a signing key: this DevWeb script signs with the key from the environment, not with the file.\n` + certSetup;
+      certSetup = `// The JWT is signed with ${this.signingFile.file.replace(/[\r\n]/g, "")} (read in load.initialize)${this.signingFile.encrypted ? "; its password: rts.yml userArguments signing_key_password" : ""}.\n` + certSetup;
     }
 
     // Static browser baseline + static collection headers.
@@ -1554,7 +1561,13 @@ ${
           const tokenCall = this._jwtClaimMapNeedsTokenFromMap(cm)
             ? `getJwtTokenFromMap(${cmJson}, _jwtParams)`
             : `getJwtToken(_jwtParams, ${cmJson})`;
-          return `
+          const keyFile = this.signingFile
+            ? `
+    // the signing key file of the script; it signs instead of a key from the parameters
+    useSigningKeyFile(${JSON.stringify(cm.secret || "private_key")}, load.config.script.directory + "/" + ${JSON.stringify(this.signingFile.file)}, ${this.signingFile.encrypted ? '(load.config.user.args || {})["signing_key_password"]' : '""'});
+`
+            : "";
+          return `${keyFile}
     // Merge parameters.yml and rts.yml userArguments — covers both Postman/Bruno (load.params)
     // and JMX UDVs (load.config.user.args) without requiring one specific source.
     const _jwtParams = Object.assign({}, load.params, (load.config && load.config.user && load.config.user.args) || {});
