@@ -1,5 +1,5 @@
 // The lre_ helpers with the native OpenSSL engine, on the REAL VuGen engine, against a strict local identity provider (lreidp.js).
-//   node lrenative.js [--builtin=3] [--auto=50] [--keep]   (modes: builtin, auto = native with the built-in fallback, native = native only, nolib, nolibnative)
+//   node lrenative.js [--minutes=15] [--builtin=3] [--auto=50] [--keep]   (modes: builtin, auto = native with the built-in fallback, native = native only, nolib, nolibnative)
 // The script is written by the real converter (a Postman collection: a token request with a client assertion and a DPoP proof, then an API
 // call with a DPoP proof bound to the token). It is run twice: as the converter writes it (built-in helpers) and with its lre_helpers.h replaced
 // by the text of engine 'auto' for the same code (what the converter writes with options.lreEngine = 'auto'). The provider verifies every client
@@ -125,7 +125,33 @@ function runEngine(dir, out, port, iters) {
   });
 }
 
+// --minutes=15: a run as long as a real one (the provider answers slowly), native and built-in side by side, to prove the nine-minute renewal:
+// the primary JWT is signed once, reused, and signed again after nine minutes; a new one is accepted and the old one is not sent again.
+async function renewal(minutes) {
+  const src = convert(), delayMs = 6000, iters = Math.ceil(minutes * 60 / (2 * delayMs / 1000)) + 2, failures = [], report = {};
+  const check = (name, ok, detail) => { if (!ok) failures.push(name + (detail !== undefined ? ' ' + JSON.stringify(detail) : '')); };
+  await Promise.all(['native', 'builtin'].map(async (mode) => {
+    const idp = create({ clients, allowAssertionReuse: true, delayMs }), port = await idp.listen();
+    const dir = scriptDir(src, mode), out = path.join(tmp, mode + '-renew');
+    const t0 = Date.now(); await runEngine(dir, out, port, iters); const mins = (Date.now() - t0) / 60000;
+    await idp.close();
+    const log = fs.existsSync(path.join(out, 'engine', 'output.txt')) ? fs.readFileSync(path.join(out, 'engine', 'output.txt'), 'utf8') : '';
+    const first = {}; let last = 0;
+    idp.stats.timeline.forEach(([t, p, c]) => { last = t; });
+    report[mode] = { minutes: +mins.toFixed(1), iterationsAsked: iters, iterationsDone: (log.match(/Ending iteration \d+/g) || []).length, tokenRequests: idp.stats.token, apiRequests: idp.stats.api,
+      distinctAssertions: idp.stats.assertions.size, distinctDpopKeys: idp.stats.jkts.size, refused: idp.stats.reasons,
+      firstRefusalAtSeconds: (idp.stats.timeline.find(([t, p, c]) => c >= 400) || [null])[0], lastRequestAtSeconds: last };
+    check(mode + ': the run lasted past nine minutes', mins > 9.5, mins);
+    check(mode + ': the primary JWT was signed again (two assertions in 15 minutes)', idp.stats.assertions.size === 2, idp.stats.assertions.size);
+  }));
+  report.failures = failures;
+  console.log(JSON.stringify(report, null, 1));
+  if (!arg.keep) fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  process.exit(failures.length ? 1 : 0);
+}
+
 (async () => {
+  if (arg.minutes) return renewal(+arg.minutes);
   const failures = [];
   const check = (name, ok, detail) => { if (!ok) failures.push(name + (detail !== undefined ? ' ' + JSON.stringify(detail) : '')); return ok; };
   const report = {};

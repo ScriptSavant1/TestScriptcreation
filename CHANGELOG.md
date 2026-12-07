@@ -126,6 +126,10 @@ All notable changes, newest first. "Not released yet" lists changes in the curre
 
 ### Workload Modeller
 
+#### Details tables: headings of number columns sit over their numbers
+
+- In Details (LRE setup, Per script, Load generators) the headings of number columns were on the left while the numbers were on the right, which on a wide screen looked like values in the wrong columns. Headings and values now line up.
+
 #### Four steps, one task each; 15 scripts in one table
 
 - The page works in four steps, as Script Studio: The test · Scripts · Load generators · Result, with Back and Next. Before, everything was on one page about 3,000 px long with the results in a column beside it.

@@ -12,12 +12,15 @@ const b64j = (s) => JSON.parse(Buffer.from(s, 'base64url').toString('utf8'));
 /**
  * opts.clients { clientId: { kid: publicKeyObject } }
  * opts.skew (seconds, 60), opts.maxLife (seconds an assertion may live, 900)
+ * opts.delayMs (0): every answer waits this long, so a run lasts as long as a real one (the renewal test)
+ * stats.timeline: [seconds since the first request, path, status] for every answer
  * opts.allowAssertionReuse (false): accept the same client assertion again. The primary JWT of a script is renewed every nine minutes and is
  *   sent by every iteration in between, so a script run with it needs this; a strict provider that refuses a replay would not.
  */
 function create(opts) {
   const skew = opts.skew === undefined ? 60 : opts.skew, maxLife = opts.maxLife || 900;
-  const stats = { token: { ok: 0, bad: 0 }, api: { ok: 0, bad: 0 }, reasons: {}, assertions: new Set(), jkts: new Set() };
+  const stats = { token: { ok: 0, bad: 0 }, api: { ok: 0, bad: 0 }, reasons: {}, assertions: new Set(), jkts: new Set(), timeline: [] };
+  let t0 = 0;
   const seenAssertion = new Set(), seenProof = new Set(), bound = new Map();
   const fail = (where, reason) => { stats[where].bad++; stats.reasons[reason] = (stats.reasons[reason] || 0) + 1; return { ok: false, error: reason }; };
 
@@ -82,7 +85,12 @@ function create(opts) {
     req.on('end', () => {
       const u = new URL(req.url, 'http://' + (req.headers.host || 'localhost'));
       const base = u.protocol + '//' + u.host + u.pathname;      // what a client puts in htu: no query, no fragment
-      const send = (code, obj) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(obj)); };
+      if (!t0) t0 = Date.now();
+      const send = (code, obj) => {
+        stats.timeline.push([Math.round((Date.now() - t0) / 1000), u.pathname, code]);
+        const go = () => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(obj)); };
+        if (opts.delayMs) setTimeout(go, opts.delayMs); else go();
+      };
       const body = Buffer.concat(chunks).toString('utf8');
       if (u.pathname === '/as/token.oauth2' && req.method === 'POST') {
         const f = new URLSearchParams(body);

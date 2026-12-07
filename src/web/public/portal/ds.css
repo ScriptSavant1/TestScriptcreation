@@ -191,6 +191,7 @@ button, input, select, textarea { font-family: inherit; }
 .ds-table td { padding: 9px 12px; border-bottom: 1px solid var(--ds-border); color: var(--ds-text); vertical-align: middle; }
 .ds-table tbody tr:hover td { background: var(--ds-surface-2); }
 .ds-num { text-align: right; font-variant-numeric: tabular-nums; }
+.ds-table th.ds-num { text-align: right; }   /* a number column's heading sits over its numbers (.ds-table th is stronger than .ds-num) */
 
 /* code view */
 .ds-code { margin: 0; padding: 14px 16px; background: var(--ds-code-bg); color: var(--ds-code-text); font-family: var(--ds-mono); font-size: 12.5px; line-height: 1.6; overflow: auto; tab-size: 4; }
