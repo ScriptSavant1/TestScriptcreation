@@ -324,8 +324,13 @@ describe('for scripts written by hand: the whole file, lre_key_file and the guid
     expect(full).not.toMatch(/lrejs_|web_js_run|lre-utils/);
   });
 
-  test('a script that does not call lre_key_file does not get it', () => {
-    expect(V.lreHelpersFor(HELPERS.lre_jwt, { engine: 'native' })).not.toContain('static int lre_key_file(');
+  test.each(Object.keys(HELPERS))('a native script that calls only %s gets the whole file', (name) => {
+    expect(V.lreHelpersFor(HELPERS[name], { engine: 'native' })).toBe(full);
+  });
+
+  test('a native script that calls no helper gets no file; a built-in script still gets only what it calls', () => {
+    expect(V.lreHelpersFor('web_url("x", LAST);', { engine: 'native' })).toBe('');
+    expect(V.lreHelpersFor(HELPERS.lre_pkce)).not.toContain('static int lre_dpop(');
   });
 
   test.each([['builtin'], ['auto']])('engine %s: a call to lre_key_file is defined and says to choose Native', (engine) => {

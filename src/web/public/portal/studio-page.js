@@ -537,7 +537,7 @@
     $("#ss-done-dl-t").textContent = "Download " + SS.scriptName() + ".zip";
   }
   var FILE_WHAT = { "Action.c": ["Script", "The script: transactions and requests"], "vuser_init.c": ["Script", "Runs once for each user, at the start"],
-    "vuser_end.c": ["Script", "Runs once for each user, at the end"], "globals.h": ["Script", "Shared declarations"], "lre_helpers.h": ["Script", "Signing functions the script calls"],
+    "vuser_end.c": ["Script", "Runs once for each user, at the end"], "globals.h": ["Script", "Shared declarations"], "lre_helpers.h": ["Script", "Signing functions (JWT, DPoP, PKCE)"],
     "main.js": ["Script", "The script: transactions and requests"], "correlations.js": ["Script", "Values captured while it runs"],
     "ParameterFile.prm": ["Test data", "How the parameters take their values"], "parameters.yml": ["Test data", "How the parameters take their values"],
     "default.cfg": ["Settings", "Run-time settings"], "default.usp": ["Project", "Run logic"], "rts.yml": ["Settings", "Run-time settings"],

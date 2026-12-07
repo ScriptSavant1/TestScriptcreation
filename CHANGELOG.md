@@ -4,6 +4,12 @@ All notable changes, newest first. "Not released yet" lists changes in the curre
 
 ## Not released yet
 
+### Script generation
+
+#### Native signing: lre_helpers.h has every function
+
+- A script with JWT, DPoP or PKCE and Native signing gets the complete `lre_helpers.h` (converters and Script Studio), so a call added by hand, such as `lre_key_file`, works. Before, the file held only the functions the generated script called. Built-in signing is unchanged.
+
 ### Developer tools
 
 #### Click in the JSON to get the path; one script format at a time

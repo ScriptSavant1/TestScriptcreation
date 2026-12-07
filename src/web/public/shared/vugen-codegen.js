@@ -624,15 +624,16 @@ static int lre_jwt_expiry(void)
     return text;
   }
   /**
-   * The helper file (lre_helpers.h) for the code of a script: only the helpers it calls and what they need; '' when it calls none.
-   * opts.engine 'native': the same helpers signing with the product's own OpenSSL library only (no lre-utils, no fallback; see
-   * LRE_ONLY_PARTS); 'auto': the same with the built-in JavaScript path as the fallback (see LRE_NATIVE_PARTS). Anything else is the
+   * The helper file (lre_helpers.h) for the code of a script; '' when it calls no helper.
+   * opts.engine 'native': EVERY helper (lreFullHelpers), so a call added by hand works; they sign with the product's own OpenSSL
+   * library only (no lre-utils, no fallback; see LRE_ONLY_PARTS). Otherwise only the helpers the code calls and what they need;
+   * 'auto': the same with the built-in JavaScript path as the fallback (see LRE_NATIVE_PARTS). Anything else is the
    * built-in text only, exactly as before.
    */
   function lreHelpersFor(code, opts) {
     var used = lreUsed(code);
     if (!used.length) return '';
-    if (opts && opts.engine === 'native') return '#ifndef _LRE_HELPERS_H\n#define _LRE_HELPERS_H\n\n' + LRE_HEAD_ONLY + '\n' + lreOnlyText(used) + '#endif\n';
+    if (opts && opts.engine === 'native') return lreFullHelpers();
     var partNames = used.map(function (n) { return LRE_NAMES[n]; });
     if (!(opts && opts.engine === 'auto')) {
       return '#ifndef _LRE_HELPERS_H\n#define _LRE_HELPERS_H\n\n' + LRE_HEAD + '\n' + lreAssemble(partNames) + '\n#endif\n';
@@ -1636,9 +1637,9 @@ static int lre_key_file(const char *key_param, const char *file, const char *pas
     return text;
   }
 
-  /** lre_helpers.h with every function (native signing), for scripts written by hand. */
+  /** lre_helpers.h with every function (native signing): what a native script gets, and the download for scripts written by hand. */
   function lreFullHelpers() {
-    return lreHelpersFor(Object.keys(LRE_NAMES).map(function (n) { return n + '();'; }).join('\n'), { engine: 'native' });
+    return '#ifndef _LRE_HELPERS_H\n#define _LRE_HELPERS_H\n\n' + LRE_HEAD_ONLY + '\n' + lreOnlyText(Object.keys(LRE_NAMES)) + '#endif\n';
   }
 
   // A C string literal for a helper argument. lr_eval_string removes a backslash from a text, so a text with one
