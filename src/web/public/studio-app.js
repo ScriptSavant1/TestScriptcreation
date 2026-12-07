@@ -290,7 +290,11 @@ async function analyze() {
     S.params = detectParams(S.entries1, S.correlations);
 
     // Auth detection — evidence only (headers, or a 401 the browser answered); host names are never a reason
-    S.auth = detectAuth(S.entries1);
+    // The user's own choice in Script settings (S.signIn) wins over what was found; the question is asked only when
+    // nothing was chosen, nothing proves it and the sign-in needed no page
+    S.authFound = detectAuth(S.entries1);
+    S.auth = applySignIn(S.authFound, S.signIn, S.entries1);
+    S.signInAsk = !S.signIn && !(S.auth && ["kerberos", "negotiate", "ntlm"].includes(S.auth.type)) ? silentSignIn(S.entries1) : null;
     // Add username / password / domain params when credential-based auth is present
     if (
       S.auth &&
@@ -469,10 +473,10 @@ async function analyze() {
 
       // Build auth note for warning
       const authNote = ssoWindowsAuth
-        ? `The sign-in server uses Windows sign-in (${((S.auth && S.auth.type) || "negotiate").toUpperCase()}): the script signs in with web_set_user() and the run-time setting Enable Integrated Authentication. ` +
+        ? `${S.auth.chosen ? "You chose" : "The sign-in server uses"} Windows sign-in (${((S.auth && S.auth.type) || "negotiate").toUpperCase()}): the script signs in with web_set_user() and the run-time setting Enable Integrated Authentication. ` +
           `Put the load generator's service account in collection_data.csv — DOMAIN\\user for NTLM, user@domain for Kerberos.`
         : `No Windows sign-in (NTLM / Kerberos) was seen on the sign-in server, so it is treated as a sign-in form (OAuth / OIDC). ` +
-          `If a replay fails with 401 on the sign-in page, it uses Windows sign-in: add web_set_user("{username}","{password}","sso-server") at the top of Action.c.`;
+          `If a replay fails with 401 on the sign-in page, it uses Windows sign-in: choose Kerberos or NTLM under Windows sign-in, beside the steps.`;
 
       const ssoMsg =
         `The sign-in goes through another server (${ssoRedirects.length} redirect step${ssoRedirects.length > 1 ? "s" : ""} — ${ssoHosts}). ` +
@@ -487,8 +491,7 @@ async function analyze() {
     if (_ah) {
       const ahMsg =
         `${_ah.url} answered 401 and the recording does not show how it was answered. If it uses Windows sign-in (NTLM / Kerberos), ` +
-        `add web_set_user("{username}","{password}","${_ah.host}") at the top of Action.c and turn on Enable Integrated Authentication; ` +
-        `otherwise ignore this note.`;
+        `choose it under Windows sign-in, beside the steps (server ${_ah.host}); otherwise ignore this note.`;
       S.harWarning = S.harWarning ? S.harWarning + " | " + ahMsg : ahMsg;
     }
 

@@ -1828,8 +1828,6 @@ function genMainJS(entries, correlations) {
         // DevWeb default — never needed
       } else if (
         k.toLowerCase() === "authorization" &&
-        S.auth &&
-        ["kerberos", "ntlm", "negotiate"].includes(S.auth.type) &&
         /^(negotiate|ntlm)\s/i.test(v)
       ) {
         // Negotiate/NTLM challenge — handled by load.setUserCredentials, never emit as static header
@@ -3123,8 +3121,6 @@ function genActionC(entries, correlations) {
       if (k === "accept" && h.value === "*/*") continue;
       if (
         k === "authorization" &&
-        S.auth &&
-        ["kerberos", "ntlm", "negotiate"].includes(S.auth.type) &&
         /^(negotiate|ntlm)\s/i.test(h.value)
       )
         continue;
@@ -4085,6 +4081,74 @@ function detectAuth(entries) {
       set("saml", parts);
   }
   return best;
+}
+
+// ── Windows sign-in chosen by the user (Script settings), for a recording that cannot show it ──
+const WIN_SIGN_IN = ["kerberos", "negotiate", "ntlm"];
+
+// "server[:port]" or an address → the parts detectAuth gives; null when it cannot be a server
+function signInParts(server) {
+  const s = String(server || "").trim();
+  if (!s || /[\s"'\\{}<>]/.test(s)) return null;
+  try {
+    const url = /^https?:\/\//i.test(s) ? s : "https://" + s;
+    const u = new URL(url);
+    const port = u.port || (u.protocol === "https:" ? "443" : "80");
+    return { host: u.hostname, port, hostport: u.hostname + ":" + port, hostKey: HostParams.hostKey(url) };
+  } catch {
+    return null;
+  }
+}
+
+// The server web_set_user names when the user does not give one: the first sign-in redirect, else the first 401,
+// else the first request of the recording
+function signInServer(entries) {
+  const reqs = (entries || []).filter((e) => !e.isMarker);
+  const e =
+    reqs.find((x) => x.status >= 300 && x.status < 400 && /\/oauth2?\/|\/oidc\/|\/as\/authori[sz]|\/sso\/|\/saml\/|\/adfs\/|\/realms\/|authorization\.oauth|response_type=/i.test(x.url)) ||
+    reqs.find((x) => x.status === 401) ||
+    reqs[0];
+  return e ? signInParts(e.url.split("?")[0]) : null;
+}
+
+// What the script is made with: choice = null (Auto: what the recording proves), { type: "none" } or
+// { type: "kerberos" | "ntlm", host? }
+function applySignIn(detected, choice, entries) {
+  if (!choice) return detected;
+  const windows = !!(detected && WIN_SIGN_IN.includes(detected.type));
+  if (choice.type === "none") return windows ? null : detected;
+  const parts = signInParts(choice.host) || (windows ? detected : signInServer(entries));
+  if (!parts) return detected;
+  return {
+    type: choice.type, chosen: true, host: parts.host, port: parts.port, hostport: parts.hostport,
+    realm: parts.hostport, hostKey: parts.hostKey,
+  };
+}
+
+// An OAuth sign-in that went from the authorize request to its code by redirects alone: no page was shown and
+// nothing was posted. That is how Windows sign-in looks in a recording (so does an earlier session), so it is a
+// question for the user, never a decision. Host names are not read.
+function silentSignIn(entries) {
+  const reqs = (entries || []).filter((e) => !e.isMarker);
+  const abs = (to, from) => { try { return new URL(to, from).href.split("#")[0]; } catch { return ""; } };
+  const posted = new Set(); // servers something was posted to: a sign-in form, so a later silent code is its session
+  for (let i = 0; i < reqs.length; i++) {
+    const first = reqs[i];
+    const key = (signInParts(first.url.split("?")[0]) || {}).hostKey;
+    if (first.method === "POST") posted.add(key);
+    if (first.method !== "GET" || posted.has(key) || !/[?&]response_type=[^&]*code/i.test(first.url) || /[?&]prompt=none/i.test(first.url)) continue;
+    let cur = first, at = i;
+    for (let hop = 0; hop < 8 && cur.status >= 300 && cur.status < 400; hop++) {
+      const loc = (cur.respHdrsMap || {})["location"] || "";
+      if (!loc) break;
+      if (/[?#&]code=/.test(loc)) return signInParts(first.url.split("?")[0]);
+      const next = abs(loc, cur.url);
+      at = reqs.findIndex((e, j) => j > at && e.url.split("#")[0] === next);
+      if (at < 0) break;
+      cur = reqs[at];
+    }
+  }
+  return null;
 }
 
 function genDefaultCfg(auth) {

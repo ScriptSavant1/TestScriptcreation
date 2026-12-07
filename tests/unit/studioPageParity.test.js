@@ -208,9 +208,9 @@ describe('Script Studio — steps fit the window', () => {
     expect((corr.match(/class="ss-sec-b"/g) || []).length).toBe(3);
     expect((corr.match(/aria-expanded="true" aria-controls="ss-cr-wrap"/g) || []).length).toBe(1);
   });
-  test('step 4: the files and their code beside the Ready list, every old id kept', () => {
+  test('step 4: the counts, the script, the files table (each file opens in a window), every old id kept', () => {
     ['ss-done-list', 'ss-done-fh', 'ss-done-files', 'ss-done-dl', 'ss-done-ftabs', 'ss-done-pre', 'ss-done-copy'].forEach((id) => expect(html).toContain('id="' + id + '"'));
-    const fn = page.slice(page.indexOf('function doneFiles()'), page.indexOf('$("#ss-done-ftabs").addEventListener("click"'));
+    const fn = page.slice(page.indexOf('function doneFiles()'), page.indexOf('$("#ss-done-copy").addEventListener("click"'));
     expect(fn).toContain('S.scripts[doneKey]');
     expect(fn).not.toMatch(/S\.\w+\s*=[^=]/);
   });

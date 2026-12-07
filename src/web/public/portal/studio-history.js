@@ -36,6 +36,7 @@
       dom: dom,
       leave: { ads: !(S.leaveOut && S.leaveOut.ads === false), options: !(S.leaveOut && S.leaveOut.options === false) },
       out: Array.from(S.leaveOutIds || []).sort(function (a, b) { return a - b; }),
+      signIn: S.signIn ? { type: S.signIn.type, host: S.signIn.host || "" } : null,
       log: JSON.parse(JSON.stringify(log || [])),   // a copy: the list itself grows
       bg: bg ? Array.from(bg) : null,
     };
@@ -84,6 +85,7 @@
       S.filterResourceTypes = st.read.types ? new Set(st.read.types) : null;
       Object.keys(S.filterDomains || {}).forEach(function (h) { S.filterDomains[h] = st.read.dom[h] !== false; });
       S.leaveOut = Object.assign({}, st.read.leave); S.leaveOutIds = new Set(st.read.out);
+      S.signIn = st.read.signIn ? Object.assign({}, st.read.signIn) : null;
       SSW.state.log = JSON.parse(JSON.stringify(st.read.log));
       if (st.read.bg) { SS.bgChoice = new Map(st.read.bg); SS.bgFor = S.har1; }
       if (SS.cancelAgain) SS.cancelAgain();

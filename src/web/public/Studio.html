@@ -214,6 +214,22 @@
             <li><button type="button" data-step="4" aria-label="Step 4: Download" aria-describedby="ss-st-4" aria-current="false"><i>4</i><span><b>Download</b><small class="ss-vh" id="ss-st-4">Check and download</small></span><em hidden></em></button></li>
           </ol>
           </nav>
+          <div class="ss-signin" id="ss-signin">
+            <label for="ss-signin-type">Windows sign-in</label>
+            <select class="ss-field" id="ss-signin-type">
+              <option value="">Auto</option>
+              <option value="kerberos">Kerberos</option>
+              <option value="ntlm">NTLM</option>
+              <option value="none">None</option>
+            </select>
+            <input class="ss-field" id="ss-signin-host" type="text" spellcheck="false" autocomplete="off" aria-label="Sign-in server" placeholder="Sign-in server" hidden />
+          </div>
+          <div class="ss-signin-ask" id="ss-signin-ask" role="status" hidden>
+            <span id="ss-signin-who" title="The sign-in went through by redirects alone. That is how Windows sign-in looks in a recording; an earlier session looks the same.">No login form seen. Windows sign-in?</span>
+            <button class="ds-btn ds-btn-sm" type="button" data-signin="kerberos">Use Kerberos</button>
+            <button class="ds-btn ds-btn-sm" type="button" data-signin="ntlm">Use NTLM</button>
+            <button class="ds-btn ds-btn-sm" type="button" data-signin="">No</button>
+          </div>
           <button class="ds-btn" type="button" id="ss-step-back" aria-label="Back" title="Back" hidden><svg class="i"><use href="#i-left"/></svg><span>Back</span></button>
           <button class="ds-btn ds-btn-primary" type="button" id="ss-step-next"><span>Next: Correlate</span><svg class="i ss-next-ic"><use href="#i-left"/></svg></button>
         </div>
@@ -479,26 +495,30 @@
         <!-- step 4: what is worth a look, the files, the download (never blocked) -->
         <section class="ss-done" id="ss-done" aria-labelledby="ss-done-h" hidden>
           <div class="ss-card ss-done-card">
-            <div class="ss-done-top">
-              <span class="ss-sec-ic" aria-hidden="true"><svg class="i"><use href="#i-down"/></svg></span>
-              <div class="ss-grow"><h2 id="ss-done-h">Ready to download?</h2><p class="ss-muted">Worth a look first. The download is never blocked.</p></div>
-              <button class="ds-btn ds-btn-lg" type="button" id="ss-done-wm" hidden title="Open this script in the Workload Modeller: work out the Vusers, pacing and load generators"><svg class="i"><use href="#i-chart"/></svg>Plan the load in Workload Modeller</button>
-              <button class="ds-btn ds-btn-primary ds-btn-lg" type="button" id="ss-done-dl"><svg class="i"><use href="#i-down"/></svg>Download ZIP</button>
-            </div>
+            <div class="ss-done-top"><h2 id="ss-done-h">Review and download</h2><p class="ss-muted">Check what the script has, then download it. The download is never blocked.</p></div>
+            <div class="ss-done-tiles" id="ss-done-tiles"></div>
             <div class="ss-done-cols">
               <div class="ss-done-main">
+                <section class="ss-done-box" aria-labelledby="ss-done-sh">
+                  <h3 id="ss-done-sh">Script</h3>
+                  <dl class="ss-done-sum" id="ss-done-sum"></dl>
+                </section>
                 <div class="ss-done-list" id="ss-done-list"></div>
+              </div>
+              <section class="ss-done-box" aria-labelledby="ss-done-fh">
                 <h3 id="ss-done-fh">Files in the ZIP</h3>
-                <p class="ss-muted ss-done-files" id="ss-done-files"></p>
-              </div>
-              <!-- the script files with their code (read from the engine's S.scripts, the same as the Script tab) -->
-              <div class="ss-done-code" aria-label="The script files">
-                <div class="ss-done-fbar">
-                  <div class="ss-done-ftabs" id="ss-done-ftabs" role="tablist" aria-label="Script files"></div>
-                  <button class="ds-btn ds-btn-sm" type="button" id="ss-done-copy" title="Copy this file"><svg class="i"><use href="#i-copy"/></svg>Copy</button>
-                </div>
-                <pre class="ss-done-pre" id="ss-done-pre" role="tabpanel" tabindex="0"></pre>
-              </div>
+                <ul class="ss-done-files" id="ss-done-files"></ul>
+                <p class="ss-muted ss-done-more">With the other project files VuGen and LoadRunner Enterprise need.</p>
+              </section>
+            </div>
+            <div class="ss-done-foot">
+              <span class="ss-done-fmt"><span class="ss-muted" id="ss-done-fmt-l">Script format</span>
+                <span class="ss-seg" id="ss-done-fmt" role="group" aria-labelledby="ss-done-fmt-l">
+                  <button type="button" data-done-fmt="webhttp" aria-pressed="false">Web HTTP/HTML</button>
+                  <button type="button" data-done-fmt="devweb" aria-pressed="false">DevWeb</button>
+                </span></span>
+              <button class="ds-btn ds-btn-lg" type="button" id="ss-done-wm" hidden title="Open this script in the Workload Modeller: work out the Vusers, pacing and load generators"><svg class="i"><use href="#i-chart"/></svg>Plan the load in Workload Modeller</button>
+              <button class="ds-btn ds-btn-primary ds-btn-lg" type="button" id="ss-done-dl"><svg class="i"><use href="#i-down"/></svg><span id="ss-done-dl-t">Download ZIP</span></button>
             </div>
           </div>
         </section>
@@ -704,6 +724,21 @@
     </dialog>
 
     <!-- Test (step 2): every value checked against the recording (portal/studio-corr.js, StudioEdit.check) -->
+    <!-- step 4: one file of the ZIP, opened from the files table: its name, kind, what it is for, and its text -->
+    <dialog class="ss-dlg ss-file-dlg" id="ss-file-dlg" aria-labelledby="ss-file-h">
+      <form method="dialog" class="ss-dlg-in">
+        <div class="ss-dlg-h">
+          <svg class="i" aria-hidden="true"><use href="#i-file"/></svg><h2 id="ss-file-h">File</h2><em id="ss-file-kind"></em><p class="ss-muted" id="ss-file-what"></p>
+          <button class="ds-btn ds-btn-sm" type="button" id="ss-done-copy" title="Copy this file"><svg class="i"><use href="#i-copy"/></svg>Copy</button>
+          <button class="ds-btn ds-btn-sm ds-btn-ghost ss-icon" value="ok" aria-label="Close" title="Close"><svg class="i"><use href="#i-x"/></svg></button>
+        </div>
+        <div class="ss-dlg-b">
+          <div class="ss-done-ftabs" id="ss-done-ftabs" hidden></div><!-- the script files by name; not shown: a window is one file -->
+          <pre class="ss-done-pre" id="ss-done-pre" tabindex="0" aria-labelledby="ss-file-h"></pre>
+        </div>
+      </form>
+    </dialog>
+
     <dialog class="ss-dlg ss-test-dlg" id="ss-test-dlg" aria-labelledby="ss-test-h">
       <form method="dialog" class="ss-dlg-in">
         <div class="ss-dlg-h"><h2 id="ss-test-h">Test</h2><p class="ss-muted" id="ss-test-sub"></p></div>

@@ -31,8 +31,8 @@ describe('what decides a reading', () => {
     const log = [{ op: 'create', name: 'A', ids: [1] }];
     const S = { filterResourceTypes: new Set(['xhr', 'doc']), filterDomains: { 'b.example.com': false, 'a.example.com': true }, leaveOut: { ads: false }, leaveOutIds: new Set([9, 2]) };
     const r = H.reading(S, log, new Map([['u', 'once']]));
-    expect(r).toEqual({ types: ['doc', 'xhr'], dom: { 'b.example.com': false }, leave: { ads: false, options: true }, out: [2, 9], log, bg: [['u', 'once']] });
+    expect(r).toEqual({ types: ['doc', 'xhr'], dom: { 'b.example.com': false }, leave: { ads: false, options: true }, out: [2, 9], signIn: null, log, bg: [['u', 'once']] });
     log.push({ op: 'ungroup', name: 'A' }); expect(r.log).toHaveLength(1);
   });
-  test('nothing chosen yet', () => { expect(H.reading({}, null, null)).toEqual({ types: null, dom: {}, leave: { ads: true, options: true }, out: [], log: [], bg: null }); });
+  test('nothing chosen yet', () => { expect(H.reading({}, null, null)).toEqual({ types: null, dom: {}, leave: { ads: true, options: true }, out: [], signIn: null, log: [], bg: null }); });
 });

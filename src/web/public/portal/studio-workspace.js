@@ -23,6 +23,7 @@
     if (typeof closeDet === "function" && D && detOpen()) closeDet();
     W.log = []; W.sel = new Set(); W.last = null; W.folded = {}; W.openOut = {}; W.q = ""; W.cur = null;
     S.leaveOut = { ads: true, options: true }; S.leaveOutIds = new Set();
+    S.signIn = null; S.signInSkip = false;
     var q = $("#ss-q"); if (q) q.value = "";
     var d = $("#ss-dq"); if (d) d.value = "";
   }
@@ -997,6 +998,7 @@
   }
 
   window.SSW = {
+    change: change,   // a change that reads the recording again (asks first when applied correlations would be lost)
     newFile: newFile,
     // (Dynamic values are worked out again after every change: an applied correlation changes them)
     // (Find a value reads the new reading too: what is left out and the Advisor's findings may have changed)

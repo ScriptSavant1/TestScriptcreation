@@ -294,6 +294,15 @@ All notable changes, newest first. "Not released yet" lists changes in the curre
 
 ### Recorder and Script Studio
 
+#### Script Studio: the Download step shows what the script has
+
+- A new layout: four counts, the script's choices (name, format, sign-in, think time, run-time settings), a table of the ZIP's files with what each is for (a click shows the file), and the format switch and Download at the bottom. Only what needs a look is listed as a warning.
+
+#### Script Studio: choose Windows sign-in yourself
+
+- Beside the steps, **Windows sign-in**: Auto (what the recording proves), Kerberos, NTLM or None, with the sign-in server. The script, the run-time settings and the username / password / domain parameters follow the choice; Undo takes it back (BUG-199).
+- When a sign-in went through without a login form, Studio asks whether it is Windows sign-in, with Use Kerberos / Use NTLM / No.
+
 #### Script Studio: Windows sign-in is found from evidence, not from the host name
 
 - A recording of a site on an internal domain name that signs in with a login page is no longer set up as Windows sign-in (no integrated authentication, no `web_set_user`, no username / password / domain parameters). Windows sign-in is set by a Negotiate / NTLM challenge, an Authorization header, or a 401 the browser answered at the same address. A 401 nobody answered adds a note on what to do if the site does use Windows sign-in (BUG-194).

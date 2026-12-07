@@ -29,9 +29,9 @@ function load() {
   // eslint-disable-next-line no-new-func
   return new Function('PageResources', 'HostParams', 'VugenCodegen', 'VUGEN_TEMPLATES',
     read('VuGen-Script-Studio-constants.js') + '\n' + read('VuGen-Script-Studio-correlation.js') + '\n' + read('studio-codegen.js')
-    + '\nreturn { detectAuth, authHint, genDefaultCfg };')(PageResources, HostParams, VugenCodegen, {});
+    + '\nreturn { detectAuth, authHint, genDefaultCfg, genRtsYml, applySignIn, silentSignIn, signInServer };')(PageResources, HostParams, VugenCodegen, {});
 }
-const { detectAuth, authHint, genDefaultCfg } = load();
+const { detectAuth, authHint, genDefaultCfg, genRtsYml, applySignIn, silentSignIn, signInServer } = load();
 
 describe('a site on an internal domain name that signs in with a form', () => {
   // Citrix-style: a page, a redirect to a login page, the form posted — no challenge anywhere
@@ -101,5 +101,62 @@ describe('a 401 with no scheme visible (the browser left the header out of the r
   test('no note when Windows sign-in is already known', () => {
     const entries = [ent('https://a.example/p', { status: 401 })];
     expect(authHint(entries, { type: 'negotiate' })).toBeNull();
+  });
+});
+
+// an OAuth sign-in with no page and no form: authorize -> resume -> the application's code
+const silent = () => [
+  ent('https://app.example.local/index.html'),
+  ent('https://login.example.zzz/as/authorization.oauth2?client_id=a&response_type=code', { status: 302, respHdrsMap: { location: '/as/x1/resume/authorization.ping' } }),
+  ent('https://login.example.zzz/as/x1/resume/authorization.ping', { status: 302, respHdrsMap: { location: 'https://app.example.local/index.html?code=abc' } }),
+  ent('https://app.example.local/index.html?code=abc'),
+];
+
+describe('the question: signed in without a login form', () => {
+  test('redirects alone to a code: asked, naming the sign-in server, nothing switched on', () => {
+    expect(silentSignIn(silent()).hostKey).toBe('login.example.zzz');
+    expect(detectAuth(silent())).toBeNull();
+  });
+  test('a login page and a posted form: not asked', () => {
+    expect(silentSignIn([
+      ent('https://login.example.com/authorize?response_type=code', { status: 302, respHdrsMap: { location: '/login' } }),
+      ent('https://login.example.com/login'),
+      ent('https://login.example.com/login', { method: 'POST', status: 302, respHdrsMap: { location: '/resume/authorization' } }),
+      ent('https://login.example.com/resume/authorization', { status: 302, respHdrsMap: { location: 'https://app.example.com/?code=1' } }),
+    ])).toBeNull();
+  });
+  test('a silent renewal after a form sign-in, or with prompt=none: not asked', () => {
+    const renew = (q) => ent('https://login.example.com/authorize?response_type=code' + q, { status: 302, respHdrsMap: { location: 'https://app.example.com/?code=2' } });
+    expect(silentSignIn([ent('https://login.example.com/login', { method: 'POST' }), renew('')])).toBeNull();
+    expect(silentSignIn([renew('&prompt=none')])).toBeNull();
+  });
+});
+
+describe('the choice in Script settings', () => {
+  test('Auto keeps what was found', () => {
+    expect(applySignIn(null, null, silent())).toBeNull();
+    const found = { type: 'bearer' };
+    expect(applySignIn(found, null, silent())).toBe(found);
+  });
+  test('Kerberos over a Bearer token: run-time settings on, at the sign-in server', () => {
+    const a = applySignIn({ type: 'bearer', host: 'api.example.local' }, { type: 'kerberos' }, silent());
+    expect(a).toMatchObject({ type: 'kerberos', chosen: true, hostKey: 'login.example.zzz' });
+    expect(genDefaultCfg(a)).toMatch(/^IntegratedAuthentication=1/m);
+    expect(genDefaultCfg(a)).toMatch(/^SPNCNameLookup=1/m);
+    expect(genRtsYml(a)).toMatch(/enableIntegratedAuthentication: true/);
+  });
+  test('NTLM with a server given, keeping an unusual port', () => {
+    const a = applySignIn(null, { type: 'ntlm', host: 'other.example.local:8443' }, silent());
+    expect(a.hostKey).toBe('other.example.local:8443');
+    expect(genDefaultCfg(a)).toMatch(/^UseNativeNTLM=1/m);
+  });
+  test('a server that cannot be one falls back to the sign-in server', () => {
+    expect(applySignIn(null, { type: 'ntlm', host: 'a "b' }, silent()).hostKey).toBe('login.example.zzz');
+    expect(signInServer([ent('https://only.example/p')]).hostKey).toBe('only.example');
+  });
+  test('None removes Windows sign-in that was found, and only that', () => {
+    expect(applySignIn({ type: 'negotiate' }, { type: 'none' }, silent())).toBeNull();
+    const basic = { type: 'basic' };
+    expect(applySignIn(basic, { type: 'none' }, silent())).toBe(basic);
   });
 });

@@ -176,9 +176,48 @@
     var tx = (S.txns || []).length; $("#ss-k-tx").textContent = tx; $("#ss-k-txw").textContent = tx === 1 ? "transaction" : "transactions";
     var a = $("#ss-auth");
     a.hidden = !S.auth;
-    if (S.auth) { a.lastElementChild.textContent = AUTH[S.auth.type] || S.auth.type; a.title = "Sign-in found in the recording: " + (AUTH[S.auth.type] || S.auth.type) + ". The script signs in the same way (web_set_user / user credentials)."; }
+    if (S.auth) { a.lastElementChild.textContent = AUTH[S.auth.type] || S.auth.type; a.title = (S.auth.chosen ? "Windows sign-in chosen by you: " : "Sign-in found in the recording: ") + (AUTH[S.auth.type] || S.auth.type) + ". The script signs in the same way (web_set_user / user credentials)."; }
+    signInShow();
     fmtButtons();
   }
+
+  // ── Windows sign-in: Auto (what the recording proves) / Kerberos / NTLM / None, per recording (S.signIn). A change
+  //    reads the recording again, so the script, run-time settings and parameters all follow from the one choice ──
+  var signType = $("#ss-signin-type"), signHost = $("#ss-signin-host");
+  function signInShow() {
+    var c = S.signIn, win = c && c.type !== "none", found = S.authFound;
+    signType.value = c ? c.type : "";
+    signHost.hidden = !win;
+    if (win && document.activeElement !== signHost) signHost.value = (S.auth && S.auth.hostKey) || c.host || "";
+    signType.title = win
+      ? "The script signs in with the username, password and domain of the test data, at this server."
+      : c ? "No Windows sign-in in the script."
+      : found && /^(kerberos|negotiate|ntlm)$/.test(found.type) ? "Found in the recording: " + AUTH[found.type] + "."
+      : "None found in the recording. A browser can leave it out: choose it here if the site uses it.";
+    var q = S.signInAsk, ask = $("#ss-signin-ask");
+    ask.hidden = !q || !!S.signInSkip;
+    $("#ss-signin").hidden = !ask.hidden;   // the question stands where the choice is, until it is answered
+    if (q) ask.setAttribute("aria-label", "No login form seen at " + q.hostKey + ". Windows sign-in?");
+  }
+  function signInSet(c) {
+    SSW.change(function () { S.signIn = c; });
+    signInShow();   // until the reading is done, or when the question about applied correlations is answered with No
+  }
+  signType.addEventListener("change", function () {
+    var v = signType.value;
+    signInSet(!v ? null : v === "none" ? { type: v } : { type: v, host: (S.signIn && S.signIn.host) || "" });
+  });
+  signHost.addEventListener("change", function () {
+    var v = signHost.value.trim();
+    if (v && !signInParts(v)) { showToast("Give the server as a name, with the port if it is not the usual one.", "warning", 4000); signInShow(); return; }
+    signInSet({ type: signType.value, host: v });
+  });
+  $("#ss-signin-ask").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-signin]"); if (!b) return;
+    var v = b.getAttribute("data-signin");
+    if (!v) { S.signInSkip = true; signInShow(); return; }
+    signInSet({ type: v, host: (S.signInAsk && S.signInAsk.hostKey) || "" });
+  });
 
   // ── script format: the start screen's buttons are the engine's (setFmt); the file bar's switch changes the
   //    script at once (the generators run again on the same analysis — nothing is read again) ──
@@ -464,17 +503,80 @@
     ST = { 1: reqs.length ? "ok" : "", 2: tk || pend ? "warn" : inScript ? "ok" : "", 3: p ? "info" : "", 4: warn ? "warn" : "ok" };
     marks();
   }
-  // step 4: the Ready list in full, the script files, the download
+  // step 4: what the script has (four counts, the main choices), what is worth a look, and the files of the ZIP.
+  // Each fact is shown once: the Ready list here keeps only what the counts and the table do not say.
   function done() {
-    var items = readyItems();
+    var items = readyItems().filter(function (i) { return i.warn || i.go === "bg"; });
     $("#ss-done-list").innerHTML = items.map(function (i) {
       return '<button type="button" class="ss-done-i' + (i.warn ? " warn" : "") + '" data-go="' + i.go + '"><svg class="i"><use href="#i-' + (i.warn ? "warn" : "ok") + '"/></svg><span>' + esc(i.text) + '</span><svg class="i ss-done-go"><use href="#i-left"/></svg></button>';
     }).join("");
-    var files = $$("#code-tabs .code-tab").map(function (t) { return t.textContent.trim(); }).filter(Boolean);
-    $("#ss-done-fh").textContent = "Files in " + SS.scriptName() + ".zip";
-    $("#ss-done-files").textContent = (files.length ? files.join(", ") + ", " : "") + "and the project files VuGen and LoadRunner Enterprise need (.usr, run-time settings" + ((S.params || []).length ? ", the test data files" : "") + ").";
+    doneSummary();
+    doneList();
     doneFiles();
   }
+  function doneSummary() {
+    var reqs = (S.entries1 || []).filter(function (e) { return !e.isMarker; });
+    var corr = (S.correlations || []).filter(function (c) { return !c._suppressed; }).length;
+    var params = (S.params || []).length;
+    var tiles = [["Requests", reqs.filter(SS.inScript).length, "of " + reqs.length + " recorded", 1],
+      ["Transactions", (S.txns || []).length, "in the script", 1],
+      ["Correlations", corr, corr ? "captured while it runs" : "nothing is captured", 2],
+      ["Test data", params, params ? plural(params, "parameter").replace(/^\d+ /, "") : "no typed values", 3]];
+    $("#ss-done-tiles").innerHTML = tiles.map(function (t) {
+      return '<button type="button" class="ss-done-k" data-step-go="' + t[3] + '"><small>' + t[0] + "</small><b>" + t[1] + "</b><span>" + esc(t[2]) + "</span></button>";
+    }).join("");
+    var edit = function (what, label) { return ' <button type="button" class="ds-btn ds-btn-sm ds-btn-ghost ss-icon" data-done-edit="' + what + '" aria-label="' + label + '" title="' + label + '"><svg class="i"><use href="#i-edit"/></svg></button>'; };
+    var win = !!(S.auth && /^(kerberos|negotiate|ntlm)$/.test(S.auth.type));
+    var rows = [["Script name", esc(SS.scriptName()) + edit("name", "Rename the script")],
+      ["Format", S.format === "webhttp" ? "VuGen Web HTTP/HTML" : S.format === "devweb" ? "DevWeb" : "Both"],
+      ["Sign-in", S.auth ? esc((AUTH[S.auth.type] || S.auth.type) + (S.auth.chosen ? " (chosen by you)" : " (found in the recording)")) : "None"],
+      ["Think time", esc($("#ss-think-now").textContent) + edit("think", "Change the think time")],
+      ["Run-time settings", win ? "Integrated authentication on" : "Standard"]];
+    $("#ss-done-sum").innerHTML = rows.map(function (r) { return "<dt>" + r[0] + "</dt><dd>" + r[1] + "</dd>"; }).join("");
+    $$("#ss-done-fmt [data-done-fmt]").forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-done-fmt") === S.format)); });
+    $("#ss-done-dl-t").textContent = "Download " + SS.scriptName() + ".zip";
+  }
+  var FILE_WHAT = { "Action.c": ["Script", "The script: transactions and requests"], "vuser_init.c": ["Script", "Runs once for each user, at the start"],
+    "vuser_end.c": ["Script", "Runs once for each user, at the end"], "globals.h": ["Script", "Shared declarations"], "lre_helpers.h": ["Script", "Signing functions the script calls"],
+    "main.js": ["Script", "The script: transactions and requests"], "correlations.js": ["Script", "Values captured while it runs"],
+    "ParameterFile.prm": ["Test data", "How the parameters take their values"], "parameters.yml": ["Test data", "How the parameters take their values"],
+    "default.cfg": ["Settings", "Run-time settings"], "default.usp": ["Project", "Run logic"], "rts.yml": ["Settings", "Run-time settings"],
+    "scenario.yml": ["Settings", "How a run from the command line behaves"] };
+  function fileWhat(name) {
+    return FILE_WHAT[name] || (/\.(dat|csv)$/i.test(name) ? ["Test data", "The values of the parameters"] : /\.usr$/i.test(name) ? ["Project", "VuGen project file"] : ["Script", "Script file"]);
+  }
+  // the files of the ZIP: the script's own (the Script tab's), then the settings and project files the ZIP adds
+  var doneExtra = {};   // key → { name, text() } of a file that is not a Script tab
+  function doneList() {
+    var tabs = doneTabs(), names = tabs.map(function (x) { return x.name; }), nm = SS.scriptName();
+    var dev = S.format === "devweb";
+    var extra = dev
+      ? [["rts.yml", function () { return genRtsYml(S.auth); }], ["scenario.yml", function () { return DEVWEB_SCENARIO_YML; }], [nm + ".usr", function () { return genDevWebUsrFile(nm); }]]
+      : [["default.cfg", function () { return genDefaultCfg(S.auth); }], ["default.usp", function () { return WEB_DEFAULT_USP; }], [nm + ".usr", function () { return genUsrFile(nm); }]];
+    doneExtra = {};
+    var rows = tabs.map(function (x) { return [x.name, x.key]; });
+    extra.forEach(function (f) { if (names.indexOf(f[0]) < 0) { doneExtra["x:" + f[0]] = { name: f[0], text: f[1] }; rows.push([f[0], "x:" + f[0]]); } });
+    $("#ss-done-fh").textContent = "Files in the ZIP · " + rows.length;
+    $("#ss-done-files").innerHTML = rows.map(function (r) {
+      var what = fileWhat(r[0]);
+      return '<li><button type="button" data-file="' + esc(r[1]) + '" title="Show ' + esc(r[0]) + '"><code>' + esc(r[0]) + '</code><em>' + what[0] + "</em><span>" + esc(what[1]) + '</span><svg class="i"><use href="#i-eye"/></svg></button></li>';
+    }).join("");
+  }
+  $("#ss-done-tiles").addEventListener("click", function (e) { var b = e.target.closest("[data-step-go]"); if (b) SS.step(+b.getAttribute("data-step-go")); });
+  $("#ss-done-files").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-file]"); if (!b) return;
+    doneKey = b.getAttribute("data-file"); doneFiles();
+    $("#ss-file-dlg").showModal();
+  });
+  $("#ss-done-sum").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-done-edit]"); if (!b) return;
+    e.stopPropagation();   // not a press outside the pop-up it opens
+    $(b.getAttribute("data-done-edit") === "name" ? "#ss-name-btn" : "#ss-think-btn").click();
+  });
+  $("#ss-done-fmt").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-done-fmt]"); if (!b) return;
+    $('#ss-fmt [data-fmt="' + b.getAttribute("data-done-fmt") + '"]').click();   // the one format switch
+  });
   // step 4, right column: the script files with their code — the Script tab's own files (#code-tabs: each calls
   // switchTab(this, key)) read from the engine's S.scripts[key]; nothing is written to the engine
   var doneKey = "";
@@ -486,34 +588,20 @@
   }
   function doneFiles() {
     var tabs = doneTabs();
-    if (!tabs.some(function (x) { return x.key === doneKey; })) doneKey = tabs.length ? tabs[0].key : "";
-    $("#ss-done-ftabs").innerHTML = tabs.map(function (x) {
-      var on = x.key === doneKey;
-      return '<button type="button" role="tab" id="ss-done-ft-' + esc(x.key) + '" aria-selected="' + on + '" tabindex="' + (on ? 0 : -1) + '" data-file="' + esc(x.key) + '">' + esc(x.name) + "</button>";
-    }).join("");
-    var pre = $("#ss-done-pre"), text = doneKey && S.scripts ? S.scripts[doneKey] || "" : "";
-    pre.setAttribute("aria-labelledby", "ss-done-ft-" + doneKey);
+    if (!doneExtra[doneKey] && !tabs.some(function (x) { return x.key === doneKey; })) doneKey = tabs.length ? tabs[0].key : "";
+    $("#ss-done-ftabs").innerHTML = tabs.map(function (x) { return "<button type=\"button\">" + esc(x.name) + "</button>"; }).join("");
+    var extra = doneExtra[doneKey];
+    var pre = $("#ss-done-pre"), text = extra ? extra.text() : doneKey && S.scripts ? S.scripts[doneKey] || "" : "";
+    var name = extra ? extra.name : (tabs.filter(function (x) { return x.key === doneKey; })[0] || {}).name || "File", what = fileWhat(name);
+    $("#ss-file-h").textContent = name; $("#ss-file-kind").textContent = what[0]; $("#ss-file-what").textContent = what[1];
     pre.textContent = "";
     var frag = text && text.length < 400000 ? colour(text) : null;
     if (frag) pre.appendChild(frag); else pre.textContent = text || "Nothing generated yet.";
     pre.scrollTop = 0;
     $("#ss-done-copy").disabled = !text;
   }
-  $("#ss-done-ftabs").addEventListener("click", function (e) {
-    var b = e.target.closest("[data-file]"); if (!b) return;
-    doneKey = b.getAttribute("data-file"); doneFiles();
-    var nb = $("#ss-done-ft-" + doneKey); if (nb) nb.focus();
-  });
-  $("#ss-done-ftabs").addEventListener("keydown", function (e) {
-    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
-    var tabs = doneTabs(), i = tabs.findIndex(function (x) { return x.key === doneKey; });
-    if (i < 0 || !tabs.length) return;
-    e.preventDefault();
-    doneKey = tabs[(i + (e.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length].key; doneFiles();
-    var nb = $("#ss-done-ft-" + doneKey); if (nb) nb.focus();
-  });
   $("#ss-done-copy").addEventListener("click", function () {
-    var text = doneKey && S.scripts ? S.scripts[doneKey] : "", b = this;
+    var extra = doneExtra[doneKey], text = extra ? extra.text() : doneKey && S.scripts ? S.scripts[doneKey] : "", b = this;
     if (!text || !navigator.clipboard) return;
     navigator.clipboard.writeText(text).then(function () { var l = b.lastChild; l.textContent = "Copied"; setTimeout(function () { l.textContent = "Copy"; }, 1500); });
   });
