@@ -1487,6 +1487,17 @@ ${
   }
 
   /**
+   * When the script signs the primary JWT again (text, in ms from signing): 30 s before the JWT's own exp, never later than nine
+   * minutes. jwt-helper gives it 10 minutes, except through getJwtTokenFromMap with the claim map's own expOffset.
+   */
+  _jwtRenewMs(cm) {
+    const own = cm && this._jwtClaimMapNeedsTokenFromMap(cm) ? parseInt(cm.expOffset, 10) : NaN;
+    const life = own > 0 ? own : 600;
+    const secs = Math.min(life > 60 ? life - 30 : Math.floor(life / 2), 540);
+    return secs === 540 ? "(9 * 60 * 1000)" : `(${secs} * 1000)`;
+  }
+
+  /**
    * True when a JWT claim map needs the arbitrary-claim getJwtTokenFromMap()
    * instead of the fixed-shape getJwtToken(). getJwtToken() has no mechanism
    * for custom claims and always hardcodes typ:"JWT" — so routing is needed
@@ -1537,7 +1548,7 @@ ${
     // and JMX UDVs (load.config.user.args) without requiring one specific source.
     const _jwtParams = Object.assign({}, load.params, (load.config && load.config.user && load.config.user.args) || {});
 ${audLine}    load.global.${jwtOutVar} = ${tokenCall};
-    load.global.jwt_expires_at = Date.now() + (9 * 60 * 1000);
+    load.global.jwt_expires_at = Date.now() + ${this._jwtRenewMs(cm)};
 `;
         })()
       : "";
@@ -2144,7 +2155,7 @@ ${jwtBlock}${dpopBlock}${ntlmBlock}
     if (!load.global.${jwtOutVar} || Date.now() >= load.global.jwt_expires_at) {
         const _jwtParams = Object.assign({}, load.params, (load.config && load.config.user && load.config.user.args) || {});
 ${audLine}        load.global.${jwtOutVar} = ${tokenCall};
-        load.global.jwt_expires_at = Date.now() + (9 * 60 * 1000);${globalHeaderUpdate}
+        load.global.jwt_expires_at = Date.now() + ${this._jwtRenewMs(cm)};${globalHeaderUpdate}
     }
 `;
         })()
@@ -2485,7 +2496,7 @@ ${jwtRefreshBlock}${dpopProofBlock}${paramsHeaderBlock}${this._digestUsers()}
     }
 
     // The token response may say how long it lives: then the primary JWT is renewed at that time, never later than nine minutes
-    // (the JWT's own life); without a usable expires_in jwt_expires_at stays as it was (nine minutes after signing).
+    // ; it only brings the renewal earlier. Without a usable expires_in jwt_expires_at stays as it was set at signing.
     if (sendsJwt) {
       const expVar = `_jwtExpiresIn_${seqNum}`;
       // the body text is read here (jsonBody logs an engine error when the answer is not JSON)
@@ -2494,7 +2505,7 @@ ${this.indent(`let ${expVar} = NaN;`, indentLevel)}`;
       code += `
 ${this.indent(`try { ${expVar} = parseInt(JSON.parse(String(${responseVar}.body)).expires_in, 10); } catch (e) { /* not JSON: no lifetime */ }`, indentLevel)}`;
       code += `
-${this.indent(`if (${expVar} > 0) load.global.jwt_expires_at = Date.now() + Math.min(${expVar}, 540) * 1000;`, indentLevel)}`;
+${this.indent(`if (${expVar} > 0) load.global.jwt_expires_at = Math.min(load.global.jwt_expires_at || Infinity, Date.now() + Math.min(${expVar}, 540) * 1000);`, indentLevel)}`;
     }
 
     // Emit converted JSR223 post-processor scripts (JMX only).

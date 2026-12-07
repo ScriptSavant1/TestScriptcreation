@@ -562,14 +562,15 @@ static int lre_pkce(void)
 
 /* ---- JWT lifetime from the response ---- */
 /* The token response may say how long it lives (expires_in, in seconds), saved by the script in _jwt_expires_in. Then the primary JWT
-   is renewed at that time (_jwt_expires_at), never later than nine minutes (the JWT's own life). No value: _jwt_expires_at is left as it is. */
+   is renewed by then: it only brings _jwt_expires_at earlier, never later (signing sets it before the JWT's own exp). No value: it is
+   left as it is. */
 static int lre_jwt_expiry(void)
 {
     char *v;
     v = lr_eval_string("{_jwt_expires_in}");
     if (v[0] < '1' || v[0] > '9') return 0;
     web_js_run(
-        "Code=String(Date.now() + Math.min(parseInt(LR.getParam('_jwt_expires_in'), 10), 540) * 1000);",
+        "Code=String(Math.min(parseInt(LR.getParam('_jwt_expires_at'), 10) || Infinity, Date.now() + Math.min(parseInt(LR.getParam('_jwt_expires_in'), 10), 540) * 1000));",
         "ResultParam=_jwt_expires_at",
         LAST);
     return 0;
@@ -600,7 +601,7 @@ static int lre_jwt_expiry(void)
   var LRE_HEAD = '/* lre_ helpers: JWT (PS256), DPoP and PKCE through lre-utils.js (guide: LRE-HELPERS-GUIDE).\n' +
     '   They load lre-utils.js when this iteration\'s JavaScript engine lacks it, start the DPoP key, and return 0 or -1\n' +
     '   after one lr_error_message that never holds a key, token or proof. {name} in an argument is a parameter; a key is\n' +
-    '   passed by the name of its parameter. The primary JWT is renewed by _jwt_expires_at (nine minutes). */\n';
+    '   passed by the name of its parameter. The primary JWT is renewed by _jwt_expires_at (before its exp). */\n';
 
   /** The names of the lre_ helpers a C text calls, e.g. ['lre_jwt'] (nothing for a text that calls none). */
   function lreUsed(code) {
@@ -847,6 +848,13 @@ static int lren_still_valid(const char *out_param)
     return strncmp(v, "eyJ", 3) == 0;
 }
 
+/* 30 s before the JWT's own exp (half its life when that is a minute or less), never later than nine minutes */
+static long lren_renew_after(long life)
+{
+    long s = life > 60 ? life - 30 : life / 2;
+    return s > 540 ? 540 : s;
+}
+
 static void lren_set_expiry(long secs)
 {
     char t[40];
@@ -1001,7 +1009,7 @@ static int lren_jwt(const char *out_param, const char *client_id, const char *au
     o = sprintf(pl, "{\"iss\":%s,\"sub\":%s,\"aud\":%s,\"scope\":%s,\"iat\":%ld,\"exp\":%ld,\"jti\":\"%s\"}", id, id, au, sc, now, now + 300, jti);
     if (o < 0) return -1;
     if (lren_make_jwt(hdr, pl, out_param) != 0) return -1;
-    if (!every) lren_set_expiry(540);
+    if (!every) lren_set_expiry(lren_renew_after(300));
     return 0;
 }
 `,
@@ -1082,7 +1090,7 @@ static int lren_jwt_claims(const char *out_param, const char *kid, const char *k
         sprintf(hdr, "{\"alg\":%s,\"typ\":%s,\"kid\":%s}", aj, tj, kd);
     }
     if (lren_make_jwt(hdr, pl, out_param) != 0) return -1;
-    if (!every) lren_set_expiry(540);
+    if (!every) lren_set_expiry(lren_renew_after(expoff));
     (void)first; (void)key;
     return 0;
 }
@@ -1285,6 +1293,11 @@ static int lren_jwt_expiry(void)
     if (v[0] < '1' || v[0] > '9') return 0;
     s = atol(v);
     if (s > 540) s = 540;
+    {
+        char *c = lr_eval_string("{_jwt_expires_at}");
+        double at = (c[0] == '{' || c[0] == 0) ? 0.0 : atof(c);
+        if (at > 0.0 && at <= lren_now_ms() + (double)s * 1000.0) return 0;    /* only ever earlier */
+    }
     lren_set_expiry(s);
     return 0;
 }
@@ -1410,7 +1423,7 @@ static int lrejs_jwt_claims_from_text(const char *out_param, const char *kid, co
     '   They sign with the OpenSSL library the product already installs, loaded once for the Vuser, and fall back to the built-in\n' +
     '   JavaScript path (lre-utils.js) by themselves when it cannot be used. They return 0 or -1 after one lr_error_message that never\n' +
     '   holds a key, token or proof. {name} in an argument is a parameter; a key is passed by the name of its parameter. The primary JWT\n' +
-    '   is renewed by _jwt_expires_at (nine minutes). */\n';
+    '   is renewed by _jwt_expires_at (before its exp). */\n';
 
   // ── native only (option engine: 'native') ──────────────────────────────────────────────────────────────────
   //
@@ -1529,7 +1542,7 @@ static int lre_fail(const char *what, const char *out_param)
   var LRE_HEAD_ONLY = '/* lre_ helpers: JWT (PS256), DPoP and PKCE (guide: LRE-HELPERS-GUIDE).\n' +
     '   They sign with the OpenSSL library the product already installs (libcrypto-3), loaded once for the Vuser. Nothing else is needed.\n' +
     '   They return 0 or -1 after one lr_error_message that never holds a key, token or proof. {name} in an argument\n' +
-    '   is a parameter; a key is passed by the name of its parameter. The primary JWT is renewed by _jwt_expires_at (nine minutes). */\n';
+    '   is a parameter; a key is passed by the name of its parameter. The primary JWT is renewed by _jwt_expires_at (before its exp). */\n';
   function lreOnlyText(used) {
     var want = {}, text = LRE_ONLY_PARTS.obase + '\n', claims = '', i;
     used.forEach(function (n) { (LRE_ONLY_NEEDS[n] || []).forEach(function (k) { want[k] = true; }); });

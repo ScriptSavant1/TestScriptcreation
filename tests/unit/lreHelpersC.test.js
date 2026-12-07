@@ -55,7 +55,7 @@ describe('the C text and the lines the writers make', () => {
 
   test('no setting and no parameter for the owner to learn: only _lre_ scratch parameters, and the ones lre-utils.js already uses', () => {
     const used = new Set([...C.matchAll(/LR\.getParam\('([^']+)'\)/g)].map((m) => m[1]));
-    for (const p of used) expect(['_lre_a1', '_lre_a2', '_lre_a3', '_lre_a4', '_lre_key', '_lre_outname', '_lre_claims', '_jwt_expires_in', 'dpop_jwk']).toContain(p);
+    for (const p of used) expect(['_lre_a1', '_lre_a2', '_lre_a3', '_lre_a4', '_lre_key', '_lre_outname', '_lre_claims', '_jwt_expires_in', '_jwt_expires_at', 'dpop_jwk']).toContain(p);
     expect(C).not.toMatch(/jwt_reuse|per_iteration|lr_get_attrib/);
   });
 
@@ -216,14 +216,14 @@ describe('the C text and the lines the writers make', () => {
       }
     });
 
-    test('the existing rule: renewed when _jwt_expires_at has passed (9 minutes), the library sets it; the same token until then, also in the next iteration', async () => {
+    test('the existing rule: renewed when _jwt_expires_at has passed (before the JWT\'s own exp), the library sets it; the same token until then, also in the next iteration', async () => {
       await fresh();
       const args = ['JWT', '_jwt_token', '{client_id}', '{token_url}', '{scope}', '{signing_kid}', '{private_key}'];
       await vu.cmd(...args);
       const t1 = await vu.get('_jwt_token');
       const exp = Number(await vu.get('_jwt_expires_at'));
-      expect(exp - Date.now()).toBeGreaterThan(8 * 60 * 1000);
-      expect(exp - Date.now()).toBeLessThanOrEqual(9 * 60 * 1000);
+      expect(exp - Date.now()).toBeGreaterThan(260 * 1000);
+      expect(exp - Date.now()).toBeLessThanOrEqual(270 * 1000);
       await vu.cmd(...args);
       expect(await vu.get('_jwt_token')).toBe(t1);
       vu.newIteration();

@@ -383,13 +383,13 @@ describe('JWT: bad input (what the library does today)', () => {
 describe('refreshJWT / refreshJWTFromMap: the state contract', () => {
   const args = ['c', 'a', 's', 'k', rsa2048.privateKey];
 
-  test('first call (no expiry stored) signs, and stores an expiry 9 minutes ahead; it does not store the token itself', () => {
+  test('first call (no expiry stored) signs, and stores a renewal time 30 s before the JWT\'s own exp (270 s); it does not store the token itself', () => {
     const e = newEngine();
     const t = e.ctx.refreshJWT(...args, '_jwt_token');
     expect(verifyPs256(t, rsa2048.publicKey)).toBe(true);
     const ahead = Number(e.params.store._jwt_expires_at) - Date.now();
-    expect(ahead).toBeGreaterThan(9 * 60 * 1000 - 5000);
-    expect(ahead).toBeLessThanOrEqual(9 * 60 * 1000);
+    expect(ahead).toBeGreaterThan(270 * 1000 - 5000);
+    expect(ahead).toBeLessThanOrEqual(270 * 1000);
     expect(e.params.calls.set).toEqual(['_jwt_expires_at']); // the token is stored by the caller's ResultParam
   });
 
@@ -410,7 +410,7 @@ describe('refreshJWT / refreshJWTFromMap: the state contract', () => {
     const t = e.ctx.refreshJWT(...args, '_jwt_token');
     expect(t).not.toBe('OLD');
     expect(verifyPs256(t, rsa2048.publicKey)).toBe(true);
-    expect(Number(e.params.store._jwt_expires_at)).toBeGreaterThan(Date.now() + 8 * 60 * 1000);
+    expect(Number(e.params.store._jwt_expires_at)).toBeGreaterThan(Date.now() + 260 * 1000);
   });
 
   test('a garbage expiry value counts as expired', () => {
@@ -428,7 +428,21 @@ describe('refreshJWT / refreshJWTFromMap: the state contract', () => {
     const t = e.ctx.refreshJWTFromMap(JSON.stringify({ iss: 'x', 'custom-intent-id': 'abc' }), 'k', rsa2048.privateKey, '_jwt_token');
     expect(dec(t.split('.')[1])).toMatchObject({ iss: 'x', 'custom-intent-id': 'abc' });
     expect(verifyPs256(t, rsa2048.publicKey)).toBe(true);
-    expect(Number(e.params.store._jwt_expires_at) - Date.now()).toBeGreaterThan(8 * 60 * 1000);
+    expect(Number(e.params.store._jwt_expires_at) - Date.now()).toBeGreaterThan(260 * 1000);
+  });
+
+  test('renewal is before the JWT\'s own exp and never later than nine minutes', () => {
+    const e = newEngine();
+    for (const [life, secs] of [[300, 270], [600, 540], [3600, 540], [120, 90], [61, 31], [60, 30], [20, 10]]) {
+      expect([life, e.ctx._jwtRenewMs(life)]).toEqual([life, secs * 1000]);
+    }
+    for (const [off, secs] of [[600, 540], [200, 170]]) {
+      const v = newEngine();
+      v.ctx.refreshJWTFromMap(JSON.stringify({ iss: 'x', _expOffset: off }), 'k', rsa2048.privateKey, '_jwt_token');
+      const ahead = Number(v.params.store._jwt_expires_at) - Date.now();
+      expect(ahead).toBeGreaterThan(secs * 1000 - 5000);
+      expect(ahead).toBeLessThanOrEqual(secs * 1000);
+    }
   });
 
   test('an empty secret with an expired token throws, with the parse error', () => {

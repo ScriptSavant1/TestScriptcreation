@@ -2195,6 +2195,13 @@ function createJWTFromMap(claimsJson, signingKid, secret) {
   return sigInput + "." + _b64uEncode(sig);
 }
 
+/* When to sign the primary JWT again, in ms from now: 30 s before its own exp (half its life when that is a minute or less),
+   never later than nine minutes. */
+function _jwtRenewMs(life) {
+  var s = life > 60 ? life - 30 : Math.floor(life / 2);
+  return Math.min(s, 540) * 1000;
+}
+
 /* ============================================================
     refreshJWT  -  call once at the top of every Action()
     Reads the cached JWT; returns it unchanged if still valid.
@@ -2220,7 +2227,7 @@ function refreshJWT(clientId, aud, scope, signingKid, secret, tokenParam) {
   var expiresAt = parseInt(LR.getParam("_jwt_expires_at") || "0");
   if (Date.now() < expiresAt) return LR.getParam(param);
   var token = createJWT(clientId, aud, scope, signingKid, secret);
-  LR.setParam("_jwt_expires_at", String(Date.now() + 9 * 60 * 1000));
+  LR.setParam("_jwt_expires_at", String(Date.now() + _jwtRenewMs(300)));
   return token;
 }
 
@@ -2244,6 +2251,7 @@ function refreshJWTFromMap(claimsJson, signingKid, secret, tokenParam) {
   var expiresAt = parseInt(LR.getParam("_jwt_expires_at") || "0");
   if (Date.now() < expiresAt) return LR.getParam(param);
   var token = createJWTFromMap(claimsJson, signingKid, secret);
-  LR.setParam("_jwt_expires_at", String(Date.now() + 9 * 60 * 1000));
+  var off = parseInt(String(JSON.parse(claimsJson)._expOffset), 10);
+  LR.setParam("_jwt_expires_at", String(Date.now() + _jwtRenewMs(isNaN(off) ? 300 : off)));
   return token;
 }

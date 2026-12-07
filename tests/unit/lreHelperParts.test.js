@@ -124,10 +124,10 @@ describe('what each helper file holds', () => {
 
   test('the lifetime from the response sets _jwt_expires_at (seconds from now, never over nine minutes); none or not a number leaves it alone', async () => {
     const h = buildHarness(V.lreHelpersFor(CALLS.lre_jwt_expiry));
-    const run = async (value) => {
+    const run = async (value, current = 'KEEP') => {
       const vu = new Vuser(h.exe);
       try {
-        await vu.set('_jwt_expires_at', 'KEEP');
+        await vu.set('_jwt_expires_at', current);
         if (value !== null) await vu.set('_jwt_expires_in', value);
         const before = Date.now();
         const done = await runLreLines(vu, 'lre_jwt_expiry();');
@@ -145,6 +145,11 @@ describe('what each helper file holds', () => {
       expect(+b.at).toBeLessThanOrEqual(b.after + 540000);
       const c = await run('600.5');
       expect(+c.at).toBeLessThanOrEqual(c.after + 540000);
+      // it only ever brings the renewal earlier: a time already set before it is kept, a later one is replaced
+      const soon = Date.now() + 60000, late = Date.now() + 500000;
+      expect(+(await run('3600', String(soon))).at).toBe(soon);
+      const e = await run('120', String(late));
+      expect(+e.at).toBeLessThanOrEqual(e.after + 120000);
       for (const v of [null, '', '0', 'abc', '-5']) { const r = await run(v); expect([v, r.ret, r.at]).toEqual([v, 0, 'KEEP']); }
     } finally { h.dispose(); }
   });

@@ -67,7 +67,7 @@ describe('converter DevWeb script: the JWT lifetime from the token response', ()
     const after = dw.slice(send, dw.indexOf('TS01.stop', send));
     expect(after).toContain('let _jwtExpiresIn_01 = NaN;');
     expect(after).toContain('try { _jwtExpiresIn_01 = parseInt(JSON.parse(String(webResponse_01.body)).expires_in, 10); } catch (e)');
-    expect(after).toContain('if (_jwtExpiresIn_01 > 0) load.global.jwt_expires_at = Date.now() + Math.min(_jwtExpiresIn_01, 540) * 1000;');
+    expect(after).toContain('if (_jwtExpiresIn_01 > 0) load.global.jwt_expires_at = Math.min(load.global.jwt_expires_at || Infinity, Date.now() + Math.min(_jwtExpiresIn_01, 540) * 1000);');
   });
 
   test('no other request does, and no extractor is added for it (a response without expires_in is no error)', () => {

@@ -125,8 +125,8 @@ function runEngine(dir, out, port, iters) {
   });
 }
 
-// --minutes=15: a run as long as a real one (the provider answers slowly), native and built-in side by side, to prove the nine-minute renewal:
-// the primary JWT is signed once, reused, and signed again after nine minutes; a new one is accepted and the old one is not sent again.
+// --minutes=15: a run as long as a real one (the provider answers slowly), native and built-in side by side, to prove the renewal:
+// the primary JWT is signed once, reused, and signed again before its own exp (every 270 s for a 300 s JWT); every request is accepted.
 async function renewal(minutes) {
   const src = convert(), delayMs = 6000, iters = Math.ceil(minutes * 60 / (2 * delayMs / 1000)) + 2, failures = [], report = {};
   const check = (name, ok, detail) => { if (!ok) failures.push(name + (detail !== undefined ? ' ' + JSON.stringify(detail) : '')); };
@@ -142,7 +142,9 @@ async function renewal(minutes) {
       distinctAssertions: idp.stats.assertions.size, distinctDpopKeys: idp.stats.jkts.size, refused: idp.stats.reasons,
       firstRefusalAtSeconds: (idp.stats.timeline.find(([t, p, c]) => c >= 400) || [null])[0], lastRequestAtSeconds: last };
     check(mode + ': the run lasted past nine minutes', mins > 9.5, mins);
-    check(mode + ': the primary JWT was signed again (two assertions in 15 minutes)', idp.stats.assertions.size === 2, idp.stats.assertions.size);
+    // the JWT lives 300 s, so it is signed again every 270 s: no request is ever refused
+    check(mode + ': the primary JWT was signed again before each expiry', idp.stats.assertions.size >= Math.floor(minutes * 60 / 300) + 1, idp.stats.assertions.size);
+    check(mode + ': nothing refused in the whole run', Object.keys(idp.stats.reasons).length === 0, idp.stats.reasons);
   }));
   report.failures = failures;
   console.log(JSON.stringify(report, null, 1));

@@ -299,3 +299,13 @@ describe('native only: the helper text', () => {
   });
   test('a script with no helper call gets no file', () => { expect(V.lreHelpersFor('x();', { engine: 'native' })).toBe(''); });
 });
+
+describe('native: the renewal time is before the JWT\'s own exp', () => {
+  test.each(['native', 'auto'])('%s: signing uses the JWT\'s own life, and expires_in only brings it earlier', (engine) => {
+    const h = V.lreHelpersFor(Object.values(HELPERS).join('\n'), { engine });
+    expect(h).toContain('lren_set_expiry(lren_renew_after(300))');
+    expect(h).toContain('lren_set_expiry(lren_renew_after(expoff))');
+    expect(h).not.toContain('lren_set_expiry(540)');
+    expect(h).toMatch(/if \(at > 0\.0 && at <= lren_now_ms\(\) \+ \(double\)s \* 1000\.0\) return 0;/);
+  });
+});

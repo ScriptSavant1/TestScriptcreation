@@ -23,6 +23,12 @@ All notable changes, newest first. "Not released yet" lists changes in the curre
 
 ### Script generation
 
+#### The primary JWT is renewed before it expires
+
+- A JWT is signed again 30 seconds before its own `exp`, never later than nine minutes: a 300-second JWT every 270 seconds, a 600-second JWT every nine minutes as before. Before, a 300-second JWT was reused for nine minutes or longer and was refused by providers that check `exp`.
+- `expires_in` in the token response now only brings the renewal earlier; it no longer pushes it later.
+- VuGen (both signing choices) and DevWeb. Scripts generated before keep the old behaviour until generated again, and need the new `lre-utils.dat` / `lre_helpers.h`.
+
 #### JWT, DPoP and PKCE signed with the OpenSSL library the product already has (the default for VuGen Web HTTP/HTML scripts)
 
 - A new choice, **JWT and DPoP signing**: **Native** (the default, nothing to set) or Built-in (as before). In Script Studio it is in the script settings (Web HTTP/HTML format); on the Postman / Bruno and JMeter pages it is in Settings (VuGen Web HTTP/HTML only). A choice of Built-in is remembered like the other settings.
