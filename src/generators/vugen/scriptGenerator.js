@@ -556,14 +556,14 @@ class WebHttpScriptGenerator {
     //    This catches variables like {version} that appear in request URLs but were
     //    not explicitly declared in the collection's variables section.
     // the auto headers are written into vuser_init — scan them too
-    this.scanForUndeclaredParams(actionC + (this._autoHeaderBlock || ""));
+    this.scanForUndeclaredParams(actionC + (this._tokenFn || "") + (this._autoHeaderBlock || ""));
 
     // 4. Generate remaining C source files (vuser_init uses this.parameters for logging)
     const vuserInitC = tidyC(this.generateVuserInitC());
     const vuserEndC = tidyC(this.generateVuserEndC());
     const allC = actionC + vuserInitC + vuserEndC;
     const globalsH = this.generateGlobalsH(allC);
-    const lreHelpersH = this.generateLreHelpersH(allC);
+    const lreHelpersH = this.generateLreHelpersH(allC + (this._tokenFn || ""));
 
     // 5. Write C files
     if (!fs.existsSync(outputDir)) fs.mkdirSync(outputDir, { recursive: true });
@@ -1109,6 +1109,8 @@ class WebHttpScriptGenerator {
    */
   generateGlobalsH(code) {
     const all = code === undefined;
+    const tokenFn = all ? "" : this._tokenFn || "";
+    if (tokenFn) code += tokenFn;
     const usesUuid = all || /\bgen_uuid\s*\(/.test(code);
     const usesCsrf = all || /\bgen_csrf_token\s*\(/.test(code);
     const usesHex = all || /\bgen_hex64\s*\(/.test(code);
@@ -1198,7 +1200,7 @@ static unsigned int perfx_r32(void) {
         perfx_r32(), perfx_r32(), perfx_r32(), perfx_r32(), perfx_r32(), perfx_r32(), perfx_r32(), perfx_r32());
 }
 
-` : ""}${usesLre ? "#include \"lre_helpers.h\"\n\n" : ""}#endif
+` : ""}${usesLre ? "#include \"lre_helpers.h\"\n\n" : ""}${tokenFn}#endif
 `;
   }
 
@@ -1477,7 +1479,7 @@ static void perfx_basic(const char *param_name, const char *credentials) {
 {
 ${serverBlock}    web_set_sockets_option("SSL_VERSION", "AUTO");
 
-${this._indent4(ntlmBlock + certBlock + dpopInitBlock + attribBlock + jwtInitBlock)}${setupBlock}${this._autoHeaderBlock ? "\n" + this._autoHeaderBlock : ""}
+${this._indent4(ntlmBlock + certBlock + dpopInitBlock + attribBlock + jwtInitBlock)}${setupBlock}${this._autoHeaderBlock ? "\n" + this._autoHeaderBlock : ""}${this._tokenFn ? "\n    get_token();   // the first access token (globals.h)\n" : ""}
     return 0;
 }
 `;
@@ -1653,7 +1655,10 @@ ${teardownBlock}
     //   Call 2 — expiry: if expired set a new 9-min timestamp, else keep existing.
     // Using ternary (not if-statement) avoids multi-statement Code= strings which
     // cause "RSA Parse: expected outer sequence" in VuGen's ES3 JS engine.
-    const jwtSetup = this.hasJwt
+    const candidate = this._tokenReuseRequest();
+    const tokenFn = candidate ? this._tokenFunction(candidate) : "";
+    const tokenRequest = tokenFn ? candidate : null;
+    const jwtSetup = this.hasJwt && !tokenRequest
       ? (() => {
           const cm = this.jwtClaimMap || {};
           const outputParam = this._primaryJwtVar(cm, "jwt");
@@ -1730,9 +1735,17 @@ ${h.pre}${h.calls}
       ? `    // Digest sign-in: the engine answers the server's question\n` + [...digest].map(([h, a]) => `    web_set_user("${escapeCString(this.replaceParameters(a.username))}", "${escapeCString(this.replaceParameters(a.password))}", "${this.applyHostVars(h)}");\n`).join("") + "\n"
       : "";
 
+    // the token request that is written once, as get_token() in globals.h; "" when this collection keeps it in Action
+    this._tokenRequest = tokenRequest;
+    this._tokenFn = tokenFn;
+    const tokenCall = this._tokenFn
+      ? "    // The token request is get_token() in globals.h: it is sent only when the access token is about to run out\n" +
+        "    if (get_token() != 0) lr_exit(LR_EXIT_ITERATION_AND_CONTINUE, LR_FAIL);\n\n"
+      : "";
+
     let code = `Action()
 {
-${declBlock}${this._actionServerNote() ? "    // Set in vuser_init: " + this._actionServerNote() + "\n\n" : ""}${missingNote ? missingNote + "\n" : ""}${ntlmSetup}${digestSetup}${this._indent4(dpopSetup)}${this._indent4(jwtSetup)}`;
+${declBlock}${this._actionServerNote() ? "    // Set in vuser_init: " + this._actionServerNote() + "\n\n" : ""}${missingNote ? missingNote + "\n" : ""}${ntlmSetup}${digestSetup}${this._indent4(dpopSetup)}${this._indent4(jwtSetup)}${tokenCall}`;
 
     code += this.generateSequentialRequests();
 
@@ -1750,7 +1763,7 @@ ${declBlock}${this._actionServerNote() ? "    // Set in vuser_init: " + this._ac
     const teardown = (this.options.teardownRequests || [])
       .map((r) => this.applyHostVars(this.replaceParameters(typeof r.url === "string" ? r.url : r.url?.raw || "")))
       .join("\n");
-    const text = (this._actionCode || "") + extraText + teardown;
+    const text = (this._actionCode || "") + (this._tokenFn || "") + extraText + teardown;
     return [...this.hostVarMap].filter(([, v]) => text.includes(`{${v}}`));
   }
 
@@ -1793,6 +1806,7 @@ ${declBlock}${this._actionServerNote() ? "    // Set in vuser_init: " + this._ac
       const txName = this.formatTransactionName(request.name, txCounter);
       this.transactionNames.push(txName);
       txCounter++;
+      if (request === this._tokenRequest) return;
 
       code += `    lr_start_transaction("${txName}");\n\n`;
       code += this.generateRequestBlock(request, 1);
@@ -1815,7 +1829,7 @@ ${declBlock}${this._actionServerNote() ? "    // Set in vuser_init: " + this._ac
    *   3. web_add_header() calls — immediately before the request
    *   4. web_url() or web_custom_request()
    */
-  generateRequestBlock(request, indentLevel = 1) {
+  generateRequestBlock(request, indentLevel = 1, inTokenFunction = false) {
     const indent = "    ".repeat(indentLevel);
     let code = "";
 
@@ -1873,7 +1887,7 @@ ${declBlock}${this._actionServerNote() ? "    // Set in vuser_init: " + this._ac
 
     // 2.5. The request that sends the primary JWT gets the access token back: when the response says how long it lives
     // (expires_in), the JWT is renewed at that time (lre_jwt_expiry, never later than nine minutes); without it nothing changes.
-    const jwtExpiry = this.requestSendsPrimaryJwt(request);
+    const jwtExpiry = !inTokenFunction && this.requestSendsPrimaryJwt(request);
     if (jwtExpiry) {
       code += `${indent}lr_save_string("", "_jwt_expires_in");
 `;
@@ -1905,6 +1919,59 @@ ${declBlock}${this._actionServerNote() ? "    // Set in vuser_init: " + this._ac
     }
 
     return code;
+  }
+
+  /**
+   * The request that fetches the access token, when it can be written once as get_token() and reused until the token runs out;
+   * null keeps the script as it always was. Only for the plain case: Native signing, the first request of the collection, a
+   * client_credentials request that sends the JWT and whose JSON answer gives access_token, nothing in it that changes between
+   * iterations, and at least one request after it (a collection with the token request alone tests the token server).
+   */
+  _tokenReuseRequest() {
+    if (!this.options || this.options.lreEngine !== "native" || !this.hasJwt || this.hasNtlm) return null;
+    if ((this.options.setupRequests || []).length || (this.perRequestJwt && this.perRequestJwt.size)) return null;
+    const requests = this.requests || [];
+    if (requests.length < 2) return null;
+    const first = requests[0];
+    if (!this.requestSendsPrimaryJwt(first)) return null;
+    if ((first.preScripts || []).length || (first.postScripts || []).length) return null;
+    if (this.perRequestVars && [...this.perRequestVars.keys()].some((v) => this.requestUsesVar(first, v))) return null;
+    const auth = requestAuth(first, this.collection);
+    if (auth && auth.kind === "digest") return null;
+    // a DPoP header's variable is made by the script for every request (lre_dpop): it is not the JWT being sent again
+    const sent = (r) => JSON.stringify([r.url, (r.headers || []).filter((h) => !/^dpop(-pf)?$/i.test(String(h.key || "").trim())), r.body, r.auth]);
+    if (!/grant_type(=|"\s*,\s*"value"\s*:\s*")client_credentials/.test(sent(first))) return null;
+    const jwtVars = (this.jwtVarNames || []).filter(Boolean);
+    const another = requests.slice(1).some((r) => /grant_type/.test(sent(r)) || jwtVars.some((v) => sent(r).includes("{{" + v + "}}")));
+    return another ? null : first;
+  }
+
+  /** get_token() for globals.h, or "" when the request's lines do not fit it (the rule above is then not applied). */
+  _tokenFunction(request) {
+    const cm = this.jwtClaimMap || {};
+    const outputParam = this._primaryJwtVar(cm, "jwt");
+    const resultParam = outputParam.startsWith("_") ? outputParam : "_" + outputParam;
+    const jwt = this._jwtHelperCalls(cm, resultParam, "  ", true, "_jwt_aud");
+    const block = this.generateRequestBlock(request, 1, true);
+    // lre_token_needed() captures access_token itself: the same capture is not written twice
+    const capture = /[ \t]*web_reg_save_param_json\("ParamName=access_token",\s*"QueryString=\$\.access_token",\s*(?:"[^"\n]*",\s*)*LAST\);\n/;
+    if (!capture.test(block)) return "";
+    const txName = this.formatTransactionName(request.name, 1);
+    const body = this._indent4(`${jwt.pre}${jwt.calls}`).replace(/\n*$/, "\n") +
+      `\n    lr_start_transaction("${txName}");\n\n` + block.replace(capture, "") + `\n    lr_end_transaction("${txName}", LR_AUTO);\n`;
+    // a script step between the captures and the request would take them; a value that changes per iteration cannot be reused
+    if (/\bweb_js_run\b|\blre_ensure\b/.test(body)) return "";
+    const own = new Set(["access_token", resultParam, "_dpop_proof", "_dpop_pf_proof"]);
+    const used = [...body.matchAll(/\{([A-Za-z_$][A-Za-z0-9_$.-]*)\}/g)].map((m) => m[1]).filter((n) => !own.has(n));
+    const changes = (n) => {
+      const p = this.parameters && this.parameters.get(n);
+      return n.startsWith("$") || (this.dynamicVarNames && this.dynamicVarNames.has(n)) ||
+        !!(p && (p.nextValue === "iteration" || (p.fileName && p.fileName !== "collection_data.dat")));
+    };
+    if (used.some(changes)) return "";
+    return "/* The access token. Called in vuser_init and at the top of Action: it sends the request only when there is no token yet\n" +
+      "   or the one in {access_token} is about to run out (lre_token_needed / lre_token_save are in lre_helpers.h). */\n" +
+      "int get_token()\n{\n    if (!lre_token_needed()) return 0;\n\n" + body + "\n    return lre_token_save();\n}\n\n";
   }
 
   /**

@@ -260,7 +260,11 @@ describe('the real converter, end to end: only lre_helpers.h differs', () => {
     expect(out.native['ScriptUploadMetadata.xml']).not.toMatch(/lre-utils/);
     expect(out.native['vuser_init.c']).not.toMatch(/SETUP REQUIRED|lre-utils/);
     expect(out.auto['vuser_init.c']).toMatch(/SETUP REQUIRED/);
-    expect(out.native['Action.c']).toBe(out.default['Action.c']);
+    // this collection has a plain token request: Native writes it once, as get_token(), and Action keeps every other request
+    expect(out.native['globals.h']).toContain('int get_token()');
+    expect(out.default['globals.h']).not.toContain('get_token');
+    const api = (o) => o['Action.c'].slice(o['Action.c'].indexOf('lr_start_transaction("SC01_02'));
+    expect(api(out.native)).toBe(api(out.default));
   });
   test('any other value is the default', () => {
     expect(out.other['lre_helpers.h']).toBe(out.default['lre_helpers.h']);
@@ -313,7 +317,7 @@ describe('native: the renewal time is before the JWT\'s own exp', () => {
 describe('for scripts written by hand: the whole file, lre_key_file and the guide', () => {
   const full = V.lreFullHelpers();
   const guide = fs.readFileSync(path.join(__dirname, '../../src/web/public/downloads/lre-signing-guide.html'), 'utf8');
-  const PUBLIC = [...Object.keys(HELPERS), 'lre_key_file', 'lre_claim_text', 'lre_claim_literal', 'lre_claim_param', 'lre_claim_number'];
+  const PUBLIC = [...Object.keys(HELPERS), 'lre_key_file', 'lre_token_needed', 'lre_token_save', 'lre_claim_text', 'lre_claim_literal', 'lre_claim_param', 'lre_claim_number'];
 
   test.each(PUBLIC)('%s is in the file once and in the guide', (name) => {
     expect((full.match(new RegExp('^static (?:int|void) ' + name + '\\(', 'gm')) || []).length).toBe(1);
@@ -331,6 +335,20 @@ describe('for scripts written by hand: the whole file, lre_key_file and the guid
   test('a native script that calls no helper gets no file; a built-in script still gets only what it calls', () => {
     expect(V.lreHelpersFor('web_url("x", LAST);', { engine: 'native' })).toBe('');
     expect(V.lreHelpersFor(HELPERS.lre_pkce)).not.toContain('static int lre_dpop(');
+  });
+
+  test('the token functions keep their state in parameters (one per Vuser) and capture without stopping the next request', () => {
+    const block = full.slice(full.indexOf('static int lre_token_needed('));
+    expect(block).not.toMatch(/\bstatic (?:long|char) /);
+    expect(block.match(/web_reg_save_param_json\([^;]*"NotFound=Warning"/g)).toHaveLength(2);
+    expect(block).toContain('web_get_int_property(HTTP_INFO_RETURN_CODE) != 200');
+  });
+
+  test.each([['builtin'], ['auto']])('engine %s: the token functions are defined and say to choose Native', (engine) => {
+    const c = V.lreHelpersFor('lre_token_needed(); lre_token_save();', { engine });
+    expect((c.match(/^static int lre_token_(needed|save)\(/gm) || []).length).toBe(2);
+    expect(c).toContain('lre: the token functions need the Native signing choice');
+    expect(V.lreHelpersFor(HELPERS.lre_jwt, { engine })).not.toContain('lre_token_');
   });
 
   test.each([['builtin'], ['auto']])('engine %s: a call to lre_key_file is defined and says to choose Native', (engine) => {

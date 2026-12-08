@@ -12,6 +12,7 @@ const b64j = (s) => JSON.parse(Buffer.from(s, 'base64url').toString('utf8'));
 /**
  * opts.clients { clientId: { kid: publicKeyObject } }
  * opts.skew (seconds, 60), opts.maxLife (seconds an assertion may live, 900)
+ * opts.expiresIn (600): the lifetime the token endpoint answers with
  * opts.delayMs (0): every answer waits this long, so a run lasts as long as a real one (the renewal test)
  * stats.timeline: [seconds since the first request, path, status] for every answer
  * opts.allowAssertionReuse (false): accept the same client assertion again. The primary JWT of a script is renewed every nine minutes and is
@@ -103,7 +104,7 @@ function create(opts) {
         const tok = crypto.randomBytes(24).toString('hex');
         bound.set(tok, r.jkt);
         stats.token.ok++;
-        return send(200, { access_token: tok, token_type: 'DPoP', expires_in: 600 });
+        return send(200, { access_token: tok, token_type: 'DPoP', expires_in: opts.expiresIn || 600 });
       }
       if (u.pathname.startsWith('/api/')) {
         const a = String(req.headers['authorization'] || '').split(' ');

@@ -595,12 +595,17 @@ static int lre_jwt_expiry(void)
     // key files need the native engine: the built-in path says so instead of leaving the call undefined
     ['key_file', [], '\nstatic int lre_key_file(const char *key_param, const char *file, const char *password)\n{\n' +
       '    lr_error_message("lre: key files need the Native signing choice");\n    return -1;\n}\n'],
+    // the token functions are for Native signing: the built-in path signs with script steps that must not come between
+    // their captures and the token request
+    ['token', [], '\nstatic int lre_token_needed(void)\n{\n    lr_error_message("lre: the token functions need the Native signing choice");\n    return 1;\n}\n' +
+      '\nstatic int lre_token_save(void)\n{\n    return -1;\n}\n'],
   ];
   // the public name of each helper and the part that holds it
   var LRE_NAMES = {
     lre_ensure: 'core', lre_dpop: 'dpop', lre_jwt: 'jwt', lre_jwt_every_call: 'jwt_every', lre_claim_text: 'claims', lre_claim_literal: 'claims',
     lre_claim_param: 'claims', lre_claim_number: 'claims', lre_jwt_claims: 'jwt_claims', lre_jwt_claims_every_call: 'jwt_claims_every', lre_pkce: 'pkce', lre_jwt_expiry: 'jwt_expiry',
-    lre_key_file: 'key_file' // native engine only (LRE_ONLY_PARTS.o_key_file); the generators never write this call
+    lre_key_file: 'key_file', // native engine only (LRE_ONLY_PARTS.o_key_file); the generators never write this call
+    lre_token_needed: 'token', lre_token_save: 'token' // native engine only (LRE_ONLY_PARTS.o_token); the generators never write these calls
   };
   var LRE_HEAD = '/* lre_ helpers: JWT (PS256), DPoP and PKCE through lre-utils.js (guide: LRE-HELPERS-GUIDE).\n' +
     '   They load lre-utils.js when this iteration\'s JavaScript engine lacks it, start the DPoP key, and return 0 or -1\n' +
@@ -1546,6 +1551,41 @@ static int lre_key_file(const char *key_param, const char *file, const char *pas
     return 0;
 }
 `,
+    o_token: String.raw`/* ---- access token: lre_token_needed() before your token request, lre_token_save() after it ---- */
+static int lre_token_needed(void)
+{
+    char *v;
+    long at, life, early;
+    v = lr_eval_string("{_lre_token_at}");
+    at = v[0] == '{' ? 0 : atol(v);
+    v = lr_eval_string("{_lre_token_life}");
+    life = v[0] == '{' ? 0 : atol(v);
+    early = life > 120 ? 60 : life / 2;
+    if (at != 0 && (long)time(NULL) - at < life - early) return 0;
+    lr_save_string("", "access_token");
+    lr_save_string("", "_lre_token_expires_in");
+    web_reg_save_param_json("ParamName=access_token", "QueryString=$.access_token", "NotFound=Warning", LAST);
+    web_reg_save_param_json("ParamName=_lre_token_expires_in", "QueryString=$.expires_in", "NotFound=Warning", LAST);
+    return 1;
+}
+
+static int lre_token_save(void)
+{
+    char *v;
+    long life;
+    v = lr_eval_string("{access_token}");
+    if (web_get_int_property(HTTP_INFO_RETURN_CODE) != 200 || v[0] == 0 || v[0] == '{') {
+        lr_save_string("0", "_lre_token_at");
+        lr_error_message("lre: the token request gave no access token");
+        return -1;
+    }
+    life = atol(lr_eval_string("{_lre_token_expires_in}"));
+    if (life <= 0) life = 600;
+    lr_param_sprintf("_lre_token_life", "%ld", life);
+    lr_param_sprintf("_lre_token_at", "%ld", (long)time(NULL));
+    return 0;
+}
+`,
     o_ensure: String.raw`static int lre_ensure(int need_key) { return lre_need() ? 0 : -1; }
 `,
     o_dpop: String.raw`static int lre_dpop(const char *out_param, const char *url, const char *method, const char *access_token)
@@ -1613,10 +1653,12 @@ static int lre_key_file(const char *key_param, const char *file, const char *pas
     lre_jwt_claims_every_call: ['ncore', 'ntime', 'nrsa', 'nclaims', 'o_jwt_claims_every'],
     lre_pkce: ['ncore', 'npkce', 'o_pkce'],
     lre_jwt_expiry: ['ncore', 'ntime', 'nexpiry', 'o_expiry'],
-    lre_key_file: ['ncore', 'nrsa', 'o_key_file']
+    lre_key_file: ['ncore', 'nrsa', 'o_key_file'],
+    lre_token_needed: ['ncore', 'o_token'],
+    lre_token_save: ['ncore', 'o_token']
   };
   var LRE_ONLY_ORDER = ['ncore', 'ntime', 'nrsa', 'njwt', 'nclaims', 'nec', 'npkce', 'nexpiry', 'oneed', 'o_key_file', 'o_ensure', 'o_dpop', 'o_jwt', 'o_jwt_every',
-    'o_jwt_claims', 'o_jwt_claims_every', 'o_pkce', 'o_expiry'];
+    'o_jwt_claims', 'o_jwt_claims_every', 'o_pkce', 'o_expiry', 'o_token'];
   var LRE_HEAD_ONLY = '/* lre_ helpers: JWT (PS256), DPoP and PKCE (guide: LRE-HELPERS-GUIDE).\n' +
     '   They sign with the OpenSSL library the product already installs (libcrypto-3), loaded once for the Vuser. Nothing else is needed.\n' +
     '   They return 0 or -1 after one lr_error_message that never holds a key, token or proof. {name} in an argument\n' +

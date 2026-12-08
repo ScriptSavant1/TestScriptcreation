@@ -54,6 +54,44 @@
 
 <h2>Functions</h2>
 
+<h3 id="lre_token_needed">lre_token_needed and lre_token_save: reuse the access token</h3>
+<pre><code>int lre_token_needed(void);
+int lre_token_save(void);</code></pre>
+<p>Write your token request <b>once</b>, in a function in <code>globals.h</code> below the include. Call <code>lre_token_needed</code> before it and <code>lre_token_save</code> after it. Your claims and your request go in between.</p>
+<pre><code>int get_token()
+{
+    if (!lre_token_needed()) return 0;          /* still valid: nothing happens */
+
+    /* your claims */
+    lre_claim_text("iss", "{client_id}");
+    lre_claim_text("sub", "{client_id}");
+    lre_claim_text("aud", "https://auth.example.com/token");
+    if (lre_jwt_claims_every_call("jwt", "my-key-id", "private_key") != 0) return -1;
+
+    /* your token request */
+    web_submit_data("token",
+        "Action=https://auth.example.com/token",
+        "Method=POST",
+        "Mode=HTTP",
+        ITEMDATA,
+        "Name=grant_type", "Value=client_credentials", ENDITEM,
+        "Name=client_assertion_type", "Value=urn:ietf:params:oauth:client-assertion-type:jwt-bearer", ENDITEM,
+        "Name=client_assertion", "Value={jwt}", ENDITEM,
+        LAST);
+
+    return lre_token_save();
+}</code></pre>
+<p>Call <code>get_token();</code> in <code>vuser_init</code> after the key is loaded, and at the start of <code>Action</code>:</p>
+<pre><code>if (get_token() != 0) lr_exit(LR_EXIT_ITERATION_AND_CONTINUE, LR_FAIL);
+/* your requests, sending {access_token} */</code></pre>
+<ul>
+  <li>The response must be JSON with <code>access_token</code>. The token is saved in the parameter <code>access_token</code>.</li>
+  <li>A new one is fetched 60 seconds before <code>expires_in</code> runs out (half way for a lifetime of two minutes or less; 600 seconds is assumed when there is no <code>expires_in</code>).</li>
+  <li>One token for each script. If an iteration is very long, call <code>get_token();</code> again before a late request.</li>
+  <li>The token request then runs far less often than the iterations, so its transaction has fewer passes. That is expected.</li>
+  <li>Native signing only.</li>
+</ul>
+
 <h3 id="lre_key_file">lre_key_file: read a signing key from a file</h3>
 <pre><code>int lre_key_file(const char *key_param, const char *file, const char *password);</code></pre>
 <table>

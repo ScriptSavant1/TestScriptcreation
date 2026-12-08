@@ -6,6 +6,15 @@ All notable changes, newest first. "Not released yet" lists changes in the curre
 
 ### Script generation
 
+#### VuGen converter: the access token is reused
+
+- With Native signing, a collection whose first request fetches the token (`client_credentials` with the JWT, with or without DPoP, answered with `access_token`) writes that request once, as `get_token()` in `globals.h`. `vuser_init` and the top of `Action` call it; it sends the request only when the token is about to run out, so the script makes far fewer token requests than before.
+- Unchanged: Built-in signing, DevWeb, the token request alone, other grant types, more than one token request, a token saved under another name, and a token request using values that change between iterations.
+
+#### lre_helpers.h: reuse the access token with two calls
+
+- `lre_token_needed()` before the token request and `lre_token_save()` after it: the token is kept for each Vuser and fetched again shortly before `expires_in` runs out. For hand-written scripts (Native signing); also used by the converter (above). Guide: the downloadable signing guide.
+
 #### Native signing: lre_helpers.h has every function
 
 - A script with JWT, DPoP or PKCE and Native signing gets the complete `lre_helpers.h` (converters and Script Studio), so a call added by hand, such as `lre_key_file`, works. Before, the file held only the functions the generated script called. Built-in signing is unchanged.

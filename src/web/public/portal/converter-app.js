@@ -81,7 +81,16 @@
   function dirOf(p) { var i = p.lastIndexOf("/"); return i < 0 ? "" : p.slice(0, i); }
   function baseOf(p) { return p.slice(p.lastIndexOf("/") + 1); }
   // the main script of a request: its folder's / thread group's in a multi-script ZIP
+  // the script of a request; the token request that is written once, as get_token(), is shown in the globals.h beside it
   function fileOf(files, r) {
+    var f = mainFileOf(files, r);
+    if (f && r && r.tx && !codeRange(f.text, r.tx)) {
+      var dir = dirOf(f.path), g = (files || []).filter(function (x) { return x.path === (dir ? dir + "/" : "") + "globals.h"; })[0];
+      if (g && codeRange(g.text, r.tx)) return g;
+    }
+    return f;
+  }
+  function mainFileOf(files, r) {
     var m = mainFiles(files), norm = function (s) { return String(s || "").toLowerCase().replace(/[^a-z0-9]/g, ""); };
     if (!r) return m[0] || null;
     var own = m.filter(function (f) { return norm(dirOf(f.path)) === norm(r.group); })[0];

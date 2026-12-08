@@ -1,4 +1,5 @@
 // The lre_ helpers with the native OpenSSL engine, on the REAL VuGen engine, against a strict local identity provider (lreidp.js).
+//   node lrenative.js [--token]     get_token() with lre_token_needed / lre_token_save: reuse, renewal, a refused request
 //   node lrenative.js [--keyfile]   a script written by hand with the whole lre_helpers.h and lre_key_file (password-protected key files)
 //   node lrenative.js [--minutes=15] [--builtin=3] [--auto=50] [--keep]   (modes: builtin, auto = native with the built-in fallback, native = native only, nolib, nolibnative)
 // The script is written by the real converter (a Postman collection: a token request with a client assertion and a DPoP proof, then an API
@@ -105,7 +106,7 @@ function scriptDir(src, mode, libraryName) {
   }
   return dir;
 }
-function runEngine(dir, out, port, iters) {
+function runEngine(dir, out, port, iters, continueOnError = 1) {
   fs.rmSync(out, { recursive: true, force: true });
   fs.mkdirSync(path.join(out, 'engine'), { recursive: true });      // the engine shows a dialog when its output folder is missing
   const w = path.join(out, 'script'); fs.mkdirSync(w, { recursive: true });
@@ -114,10 +115,11 @@ function runEngine(dir, out, port, iters) {
   const set = (k, v) => { const re = new RegExp('^' + k + '=.*$', 'm'); cfg = re.test(cfg) ? cfg.replace(re, k + '=' + v) : cfg; };
   set('ProxyUseProxy', '1'); set('ProxyUseProxyServer', '1'); set('ProxyUseSame', '1'); set('ProxyUseBrowser', '0'); set('ProxyUseAutoConfigScript', '0'); set('ProxyBypass', '');
   set('ProxyHTTPHost', '127.0.0.1'); set('ProxyHTTPPort', String(port)); set('ProxyHTTPSHost', '127.0.0.1'); set('ProxyHTTPSPort', String(port));
-  set('NumOfIterations', String(iters)); set('ContinueOnError', '1'); set('ProxyNoLocal', '0');
+  set('NumOfIterations', String(iters)); set('ContinueOnError', String(continueOnError)); set('ProxyNoLocal', '0');
   fs.writeFileSync(path.join(w, 'default.cfg'), cfg);
   const usp = path.join(w, 'default.usp');
-  if (fs.existsSync(usp)) fs.writeFileSync(usp, fs.readFileSync(usp, 'utf8').replace(/^RunLogicNumOfIterations="\d+"/gm, 'RunLogicNumOfIterations="' + iters + '"'));
+  // the iterations of the Action only: vuser_init and vuser_end run once, as in VuGen
+  if (fs.existsSync(usp)) fs.writeFileSync(usp, fs.readFileSync(usp, 'utf8').split('[').map((part) => (part.startsWith('RunLogicRunRoot]') ? part.replace(/RunLogicNumOfIterations="[0-9]+"/, 'RunLogicNumOfIterations="' + iters + '"') : part)).join('['));
   const usr = fs.readdirSync(w).find((f) => f.endsWith('.usr'));
   return new Promise((res) => {
     const p = spawn(MDRV, ['-usr', path.join(w, usr), '-out', path.join(out, 'engine')], { stdio: 'ignore', cwd: w });
@@ -179,7 +181,7 @@ async function uploadedFiles(check) {
   await runEngine(out, run, port, 2);
   await idp.close();
   const text = fs.existsSync(path.join(run, 'engine', 'output.txt')) ? fs.readFileSync(path.join(run, 'engine', 'output.txt'), 'utf8') : '';
-  check('uploaded files: every token and API request accepted', idp.stats.token.ok === 2 && idp.stats.api.ok === 2 && idp.stats.token.bad === 0, { token: idp.stats.token, api: idp.stats.api, why: idp.stats.reasons });
+  check('uploaded files: every token and API request accepted', idp.stats.token.ok === 1 && idp.stats.api.ok === 2 && idp.stats.token.bad === 0, { token: idp.stats.token, api: idp.stats.api, why: idp.stats.reasons });
   check('uploaded files: the transport certificate was set', /web_set_certificate_ex was successful/.test(text));
   const devweb = await uploadedFilesDevWeb(check, up, k.publicKey, Converter);
   return { tokenRequests: idp.stats.token, apiRequests: idp.stats.api, devweb };
@@ -282,7 +284,79 @@ async function keyFiles() {
   process.exit(failures.length ? 1 : 0);
 }
 
+// --token: the token request written once in globals.h, as a user writes it with the downloaded lre_helpers.h. The token is fetched in
+// vuser_init, reused, and fetched again when due (a 4 s token is renewed after 2 s); a refused request is reported and never reused.
+async function tokenReuse() {
+  const src = convert(), failures = [], report = {}, iters = 8;
+  const check = (name, ok, detail) => { if (!ok) failures.push(name + (detail !== undefined ? ' ' + JSON.stringify(detail) : '')); };
+  const other = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 }).publicKey;
+  const globals = '#ifndef _GLOBALS_H\n#define _GLOBALS_H\n\n#include "lrun.h"\n#include "web_api.h"\n#include "lrw_custom_body.h"\n\n#include "lre_helpers.h"\n\n' +
+    'int get_token()\n{\n    if (!lre_token_needed()) return 0;\n' +
+    '    if (lre_jwt_every_call("jwt", "my-client", "' + TOKEN_URL + '", "read", "kid-1", "private_key") != 0) return -1;\n' +
+    '    lre_dpop("_proof", "' + TOKEN_URL + '", "POST", "");\n    web_add_header("DPoP", "{_proof}");\n' +
+    '    web_submit_data("token", "Action=' + TOKEN_URL + '", "Method=POST", "Mode=HTTP", ITEMDATA,\n' +
+    '        "Name=grant_type", "Value=client_credentials", ENDITEM,\n' +
+    '        "Name=client_assertion_type", "Value=urn:ietf:params:oauth:client-assertion-type:jwt-bearer", ENDITEM,\n' +
+    '        "Name=client_assertion", "Value={jwt}", ENDITEM, LAST);\n    return lre_token_save();\n}\n\n#endif\n';
+  const action = 'Action()\n{\n    if (get_token() != 0) lr_exit(LR_EXIT_ITERATION_AND_CONTINUE, LR_FAIL);\n' +
+    '    lre_dpop("_proof", "' + API_URL + '", "GET", "{access_token}");\n    web_add_header("Authorization", "DPoP {access_token}");\n    web_add_header("DPoP", "{_proof}");\n' +
+    '    web_url("items", "URL=' + API_URL + '", "Mode=HTTP", LAST);\n    return 0;\n}\n';
+  // [name, the server's key is the right one, continue on error, a new user each iteration]
+  for (const [name, good, coe, newUser] of [['good', true, 1, true], ['sameUser', true, 1, false], ['refusedStops', false, 0, true], ['refusedGoesOn', false, 1, true]]) {
+    const idp = create({ clients: { 'my-client': { 'kid-1': good ? crypto.createPublicKey(rsa.publicKey) : other } }, expiresIn: 4, delayMs: 700 });
+    const port = await idp.listen(), dir = scriptDir(src, 'native');
+    fs.writeFileSync(path.join(dir, 'lre_helpers.h'), V.lreFullHelpers());
+    fs.writeFileSync(path.join(dir, 'signing.pem'), rsa.privateKey);
+    fs.writeFileSync(path.join(dir, 'globals.h'), globals);
+    fs.writeFileSync(path.join(dir, 'vuser_init.c'), 'vuser_init()\n{\n    lre_key_file("private_key", "signing.pem", "");\n    get_token();\n    return 0;\n}\n');
+    fs.writeFileSync(path.join(dir, 'Action.c'), action);
+    const cfg = path.join(dir, 'default.cfg');
+    let text = fs.readFileSync(cfg, 'utf8');
+    if (!newUser) text = text.replace(/^ResetContext=1/m, 'ResetContext=0');
+    check(name + ': the new-user setting is as asked', new RegExp('^ResetContext=' + (newUser ? 1 : 0), 'm').test(text));
+    fs.writeFileSync(cfg, text);
+    const out = path.join(tmp, 'token-' + name);
+    await runEngine(dir, out, port, iters, coe);
+    await idp.close();
+    const log = fs.existsSync(path.join(out, 'engine', 'output.txt')) ? fs.readFileSync(path.join(out, 'engine', 'output.txt'), 'utf8') : '';
+    const done = (log.match(/Ending iteration \d+/g) || []).length;
+    const inits = (log.match(/Starting action vuser_init/g) || []).length;
+    check(name + ': vuser_init ran once', inits === 1, inits);
+    report[name] = { iterations: done, tokenRequests: idp.stats.token, apiRequests: idp.stats.api, refused: idp.stats.reasons };
+    if (good) {
+      check(name + ': every iteration ran, every request accepted', done === iters && idp.stats.api.ok === iters && idp.stats.token.bad === 0 && idp.stats.api.bad === 0, report[name]);
+      check(name + ': the token was reused and also renewed', idp.stats.token.ok > 1 && idp.stats.token.ok < iters, idp.stats.token);
+    } else {
+      check(name + ': no business request was sent without a token', idp.stats.api.ok === 0 && idp.stats.api.bad === 0 && idp.stats.token.ok === 0, report[name]);
+      if (coe) check(name + ': the error line, and the next iteration asks again', /lre: the token request gave no access token/.test(log) && idp.stats.token.bad === iters + 1, report[name]);
+    }
+  }
+  const out = path.join(tmp, 'token-converted');
+  const Converter = require(path.join(ROOT, 'src/tools/collection-converter/index.js'));
+  const log0 = console.log, warn0 = console.warn; console.log = () => {}; console.warn = () => {};
+  try {
+    await new Converter({ inputFile: path.join(tmp, 'coll.json'), environmentFile: path.join(tmp, 'env.json'), outputDir: out, protocol: 'web-http', logLevel: 'error', lreEngine: 'native' }).convert();
+  } finally { console.log = log0; console.warn = warn0; }
+  check('converted: get_token() is in globals.h', /int get_token\(\)/.test(fs.readFileSync(path.join(out, 'globals.h'), 'utf8')));
+  for (const [name, newUser] of [['converted', true], ['convertedSameUser', false]]) {
+    const idp = create({ clients, expiresIn: 4, delayMs: 700 }), port = await idp.listen(), dir = path.join(tmp, name);
+    fs.rmSync(dir, { recursive: true, force: true }); fs.cpSync(out, dir, { recursive: true });
+    const cfg = path.join(dir, 'default.cfg');
+    if (!newUser) fs.writeFileSync(cfg, fs.readFileSync(cfg, 'utf8').replace(/^ResetContext=1/m, 'ResetContext=0'));
+    const run = path.join(tmp, name + '-out');
+    await runEngine(dir, run, port, iters);
+    await idp.close();
+    report[name] = { tokenRequests: idp.stats.token, apiRequests: idp.stats.api, refused: idp.stats.reasons };
+    check(name + ': every API call accepted, nothing refused', idp.stats.api.ok === iters && idp.stats.api.bad === 0 && idp.stats.token.bad === 0, report[name]);
+    check(name + ': the token was reused and also renewed', idp.stats.token.ok > 1 && idp.stats.token.ok < iters, idp.stats.token);
+  }
+  console.log(JSON.stringify(Object.assign(report, { failures }), null, 1));
+  if (!arg.keep) fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); else console.log('kept: ' + tmp);
+  process.exit(failures.length ? 1 : 0);
+}
+
 (async () => {
+  if (arg.token) return tokenReuse();
   if (arg.keyfile) return keyFiles();
   if (arg.minutes) return renewal(+arg.minutes);
   const failures = [];
