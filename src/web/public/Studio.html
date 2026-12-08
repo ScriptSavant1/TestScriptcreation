@@ -66,6 +66,7 @@
       <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
       <symbol id="i-edit" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></symbol>
       <symbol id="i-ungroup" viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></symbol>
+      <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/></symbol>
       <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
       <symbol id="i-panel" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/><path d="m16 10-2 2 2 2"/></symbol>
       <symbol id="i-fold" viewBox="0 0 24 24"><path d="m7 15 5-5 5 5"/><path d="M7 20h10"/></symbol>
@@ -138,7 +139,7 @@
             </section>
           </div>
 
-          <div class="ss-links"><button type="button" class="ss-linkb" id="ss-how-btn">The four steps</button><button type="button" class="ss-linkb" id="ss-guide-btn">How to record your journey</button></div>
+          <div class="ss-links"><button type="button" class="ss-linkb" id="ss-sample" title="Open a made-up recording of a small web shop, to try the four steps">Try a sample recording</button><button type="button" class="ss-linkb" id="ss-how-btn">The four steps</button><button type="button" class="ss-linkb" id="ss-guide-btn">How to record your journey</button></div>
         </div>
       </div>
 
@@ -197,7 +198,7 @@
             </div></span>
           <button class="ds-btn" type="button" id="ss-open-another" title="Open another recording; this one stays until the new file is read"><svg class="i"><use href="#i-up"/></svg><span class="ss-wide">Open another</span></button>
           <button class="ds-btn" type="button" id="ss-hx" hidden aria-label="Open in HAR Explorer" title="Open this recording in the HAR Explorer: every request in detail, and where each value comes from — Continue in Script Studio brings you back to this work"><svg class="i"><use href="#i-search"/></svg><span class="ss-wide">Open in HAR Explorer</span></button>
-          <button class="ds-btn" type="button" id="ss-wm" hidden title="Open this script in the Workload Modeller: work out the Vusers, pacing and load generators"><svg class="i"><use href="#i-chart"/></svg><span class="ss-wide">Plan the load</span></button>
+          <button class="ds-btn" type="button" id="ss-wm" hidden title="Open this script in the Workload Modeller: work out the Vusers, pacing and load generators"><svg class="i"><use href="#i-chart"/></svg><span class="ss-wide">Workload Modeller</span></button>
           <span class="ss-split">
             <button class="ds-btn ds-btn-primary" type="button" id="ss-dl" title="Project ZIP: the script files plus the project files (.usr, .prm …)"><svg class="i"><use href="#i-down"/></svg>Download ZIP</button>
             <button class="ds-btn ds-btn-primary" type="button" id="ss-dl-more" aria-haspopup="true" aria-expanded="false" aria-label="Ready to download? A list of things worth a look first" title="Ready to download?"><span class="ss-badge ss-badge-inv" id="ss-ready-n" hidden></span><svg class="i"><use href="#i-chev"/></svg></button>
@@ -215,12 +216,12 @@
           </ol>
           </nav>
           <div class="ss-signin" id="ss-signin">
-            <label for="ss-signin-type">Windows sign-in</label>
+            <label for="ss-signin-type">Sign-in</label>
             <select class="ss-field" id="ss-signin-type">
-              <option value="">Auto</option>
-              <option value="kerberos">Kerberos</option>
-              <option value="ntlm">NTLM</option>
-              <option value="none">None</option>
+              <option value="">Auto detect</option>
+              <option value="kerberos">Kerberos (Windows)</option>
+              <option value="ntlm">NTLM (Windows)</option>
+              <option value="none">No Windows sign-in</option>
             </select>
             <input class="ss-field" id="ss-signin-host" type="text" spellcheck="false" autocomplete="off" aria-label="Sign-in server" placeholder="Sign-in server" hidden />
           </div>
@@ -287,7 +288,12 @@
               </span>
               <button class="ds-btn ds-btn-xs ds-btn-ghost ss-icon" type="button" data-hide="req" title="Hide this panel (the others get the space)" aria-label="Hide the request panel"><svg class="i"><use href="#i-panel"/></svg></button>
             </div>
-            <div class="ss-pane-tools"><label class="ss-search"><svg class="i"><use href="#i-search"/></svg><input class="ss-field" id="ss-q" type="search" placeholder="Filter by address, e.g. /api, login" aria-label="Filter requests by address" /></label><button class="ds-btn ds-btn-sm ds-btn-ghost ss-icon" type="button" id="ss-find" aria-label="Find a value" title="Look up any value: where it comes from and every request that sends it back"><svg class="i"><use href="#i-search"/></svg></button><button class="ds-btn ds-btn-sm ds-btn-ghost ss-icon" type="button" id="ss-showout" aria-label="Show left-out" aria-pressed="false" title="Show the requests that are left out, faded, with the reason"><svg class="i"><use href="#i-eye"/></svg></button><button class="ds-btn ds-btn-sm ds-btn-ghost ss-icon" type="button" id="ss-fold-all" aria-label="Collapse all" title="Fold or unfold every transaction"><svg class="i"><use href="#i-fold"/></svg></button></div>
+            <div class="ss-pane-tools"><label class="ss-search"><svg class="i"><use href="#i-search"/></svg><input class="ss-field" id="ss-q" type="search" placeholder="Filter by address, e.g. /api, login" aria-label="Filter requests by address" /></label><button class="ds-btn ds-btn-sm ds-btn-ghost ss-icon" type="button" id="ss-find" aria-label="Find a value" title="Look up any value: where it comes from and every request that sends it back"><svg class="i"><use href="#i-search"/></svg></button><button class="ds-btn ds-btn-sm ds-btn-ghost ss-icon" type="button" id="ss-fold-all" aria-label="Collapse all" title="Fold or unfold every transaction"><svg class="i"><use href="#i-fold"/></svg></button></div>
+            <div class="ss-view" role="group" aria-label="What the list shows">
+              <span class="ss-seg" id="ss-show"><button type="button" data-show-req="in" aria-pressed="true" title="The requests of the script; the left-out ones are behind each transaction's count">In the script</button><button type="button" id="ss-showout" data-show-req="all" aria-pressed="false" title="Every recorded request, the left-out ones too">All</button><button type="button" data-show-req="out" aria-pressed="false" title="Only the requests that are not in the script">Left out</button></span>
+              <select class="ss-field" id="ss-fm" aria-label="Method" title="Show one method (the script does not change)"></select>
+              <select class="ss-field" id="ss-fs" aria-label="Status" title="Show one kind of status (the script does not change)"></select>
+            </div>
             <div class="ss-rq-head" aria-hidden="true"><span></span><span>#</span><span>Method</span><span>Address</span><span>Status</span><span class="ss-num">Time</span><span class="ss-tlh">Timeline</span></div>
             <div class="ss-pane-b ss-reqs" id="ss-reqs" tabindex="0" role="list" aria-label="Requests in the recording"><div class="ss-reqs-in" id="ss-reqs-in"></div></div>
             <div class="ss-selbar" id="ss-selbar" hidden><b id="ss-sel-n">0 selected</b><span class="ss-muted">Esc to stop</span><button class="ds-btn ds-btn-sm" type="button" id="ss-sel-clear">Cancel</button><button class="ds-btn ds-btn-sm ds-btn-primary" type="button" id="ss-sel-group"><svg class="i"><use href="#i-plus"/></svg>Create transaction</button></div>
@@ -479,6 +485,7 @@
                 <tbody id="ss-td-body"></tbody>
               </table></div>
               <p class="ss-muted ss-td-files" id="ss-td-files"></p>
+              <div class="ss-td-prev" id="ss-td-prev"></div>
               <!-- the engine's own list (kept for the engine; the table above replaces it on this page) -->
               <div class="corr-panel" id="param-panel" style="display: none">
                 <div class="corr-panel-hdr" onclick="toggleParamPanel()">
@@ -496,6 +503,7 @@
         <section class="ss-done" id="ss-done" aria-labelledby="ss-done-h" hidden>
           <div class="ss-card ss-done-card">
             <div class="ss-done-top"><h2 id="ss-done-h">Review and download</h2><p class="ss-muted">Check what the script has, then download it. The download is never blocked.</p></div>
+            <div class="ss-done-list" id="ss-done-list"></div>
             <div class="ss-done-tiles" id="ss-done-tiles"></div>
             <div class="ss-done-cols">
               <div class="ss-done-main">
@@ -503,7 +511,6 @@
                   <h3 id="ss-done-sh">Script</h3>
                   <dl class="ss-done-sum" id="ss-done-sum"></dl>
                 </section>
-                <div class="ss-done-list" id="ss-done-list"></div>
               </div>
               <section class="ss-done-box" aria-labelledby="ss-done-fh">
                 <h3 id="ss-done-fh">Files in the ZIP</h3>
@@ -517,7 +524,7 @@
                   <button type="button" data-done-fmt="webhttp" aria-pressed="false">Web HTTP/HTML</button>
                   <button type="button" data-done-fmt="devweb" aria-pressed="false">DevWeb</button>
                 </span></span>
-              <button class="ds-btn ds-btn-lg" type="button" id="ss-done-wm" hidden title="Open this script in the Workload Modeller: work out the Vusers, pacing and load generators"><svg class="i"><use href="#i-chart"/></svg>Plan the load in Workload Modeller</button>
+              <button class="ds-btn ds-btn-lg" type="button" id="ss-done-wm" hidden title="Open this script in the Workload Modeller: work out the Vusers, pacing and load generators"><svg class="i"><use href="#i-chart"/></svg>Workload Modeller</button>
               <button class="ds-btn ds-btn-primary ds-btn-lg" type="button" id="ss-done-dl"><svg class="i"><use href="#i-down"/></svg><span id="ss-done-dl-t">Download ZIP</span></button>
             </div>
           </div>

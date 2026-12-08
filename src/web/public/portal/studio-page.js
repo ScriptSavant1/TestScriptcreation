@@ -154,7 +154,7 @@
   SS.inScript = function (e) { return !e.filtered && (typeof shouldIncludeEntry !== "function" || shouldIncludeEntry(e, S.bgDecisions) || SS.setup(e)); };
 
   // ── file bar ──
-  var AUTH = { kerberos: "Kerberos", ntlm: "NTLM", negotiate: "Negotiate", basic: "Basic", digest: "Digest", bearer: "Bearer", saml: "SAML" };
+  var AUTH = { kerberos: "Kerberos", ntlm: "NTLM", negotiate: "Negotiate", basic: "Basic", digest: "Digest", bearer: "Bearer token", saml: "SAML" };
   // where the transactions come from — the HAR Explorer's rule (har-explorer-model.js): START / END bookmarks first,
   // then the pages of a PerfX CDP Recorder file, then the page loads of any other HAR
   function sourceLabel(es, har, pages) {
@@ -181,10 +181,17 @@
 
   // ── Windows sign-in: Auto (what the recording proves) / Kerberos / NTLM / None, per recording (S.signIn). A change
   //    reads the recording again, so the script, run-time settings and parameters all follow from the one choice ──
+  // a made-up recording, to try the tool with no file of one's own (not counted as a use)
+  $("#ss-sample").addEventListener("click", function () {
+    fetch("samples/sample-recording.json").then(function (r) { if (!r.ok) throw new Error(r.status); return r.blob(); })
+      .then(function (b) { loadFile(new File([b], "sample_shop.har", { type: "application/json" }), 1); S._usageSent = true; })
+      .catch(function () { showToast("The sample recording could not be loaded.", "warning", 4000); });
+  });
   var signType = $("#ss-signin-type"), signHost = $("#ss-signin-host");
   function signInShow() {
     var c = S.signIn, win = c && c.type !== "none", found = S.authFound;
     signType.value = c ? c.type : "";
+    signType.options[0].textContent = found ? "Detected: " + (AUTH[found.type] || found.type) : "Nothing detected";
     signHost.hidden = !win;
     if (win && document.activeElement !== signHost) signHost.value = (S.auth && S.auth.hostKey) || c.host || "";
     signType.title = win
@@ -356,14 +363,20 @@
     var tk = SS.corrTicked ? SS.corrTicked() : 0;
     if (tk) out.push({ warn: true, text: plural(tk, "value") + " ticked in Correlate but not added to the script yet", go: "corr" });
     if (S.harWarning) out.push({ warn: true, text: "The recording has a note — read it before you run the script", go: "notice" });
+    var bad = failedNow();
+    if (bad.length) out.push({ warn: true, text: plural(bad.length, "request") + " in the script failed when recorded (" + bad.slice(0, 3).map(function (e) { return "#" + e.id + " " + e.status; }).join(", ") + (bad.length > 3 ? " …" : "") + ") — check before you run it", go: "fail" });
+    var one = window.TestData ? TestData.oneRowFiles(S.params, _paramFile) : { one: [], all: 0 };
+    var oneAll = one.all && one.one.length === one.all;
+    if (one.one.length) out.push({ warn: true, text: (oneAll ? "The test data has one row" : one.one.join(", ") + (S.format === "devweb" ? ".csv" : ".dat") + (one.one.length > 1 ? " have" : " has") + " one row") + " — every user sends the same values", go: "data" });
     var bg = (SS.bgSummary || []).length;
     if (bg) out.push({ text: plural(bg, "background endpoint") + " (repeated by the page) — left out unless you choose otherwise", go: "bg" });
     var p = (S.params || []).length;
-    out.push({ text: p ? plural(p, "test data parameter") + " — fill the data file for many users" : "No test data parameters (no typed values found)", go: "data" });
+    if (!oneAll) out.push({ text: p ? plural(p, "test data parameter") + " — fill the data file for many users" : "No test data parameters (no typed values found)", go: "data" });
     var hp = S.hostParams && S.hostParams.keys ? S.hostParams.keys.length : 0;
     if (hp) out.push({ text: plural(hp, "server parameter") + " (" + S.hostParams.keys.slice(0, 2).map(function (k) { return S.hostParams.map[k]; }).join(", ") + (hp > 2 ? " …" : "") + ") — rename in Domains", go: "dom" });
     return out;
   }
+  function failedNow() { return window.TestData ? TestData.failedRequests(S.entries1, SS.inScript) : []; }
   function badges() {
     $("#ss-data-empty").hidden = !!(S.params || []).length;
     var warn = readyItems().filter(function (i) { return i.warn; }).length;
@@ -397,6 +410,7 @@
     if (to === "dl") $("#ss-dl").click();
     else if (to === "corr" || to === "data") tab(to);
     else if (to === "bg") openBg(false);
+    else if (to === "fail") { var f = failedNow()[0]; tab("script"); if (f && window.SSW) SSW.openDetails(f.id); }
     else if (to === "notice") { hiddenWarn = null; notices(); popOpen("ss-note-pop"); }
     else if (to === "dom") { tab("script"); if (window.SSW) SSW.showPane("dom", true); }
   }

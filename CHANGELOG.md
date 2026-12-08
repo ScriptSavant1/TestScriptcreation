@@ -6,6 +6,38 @@ All notable changes, newest first. "Not released yet" lists changes in the curre
 
 ### Portal
 
+#### Script Studio: warnings before the download
+
+- "Ready to download?" and step 4 now warn about requests in the script that failed (4xx / 5xx) when recorded, and a data file with only one row. The download is never blocked.
+- On step 4 the warnings are at the top.
+
+#### Script Studio: the values beside the correlation editor
+
+- On a wide screen (1400 px and more) the editor lists the values on the left, in the order of the table, with what is ticked, skipped or in the script. A click opens one.
+
+#### Script Studio: request views, data preview, sample recording
+
+- Above the request list: **In the script / All / Left out** (was an eye button), and method and status filters. They change what is shown, never the script.
+- Test data shows the first rows of each data file, and says when a file has one row only.
+- **Try a sample recording** on the start page.
+- Fixed: selecting a section of a JSON response in Add manual correlation did not make a list.
+
+#### The button to the Workload Modeller is named after it
+
+- **Plan the load** in Script Studio and the converters is now **Workload Modeller**.
+
+#### Script Studio: clearer sign-in, values and test data
+
+- **Sign-in** names what was detected; the choices are Kerberos, NTLM and No Windows sign-in. The scripts are unchanged.
+- Test data: a password is hidden until **Show**.
+- Correlation editor: the code is under the response, with **Copy**; Add manual correlation opens on the first request with values.
+- The values table says where a value is read from, in plain words.
+
+#### Script Studio: a calmer Correlate table, and Download always in sight
+
+- Each value has **Review** (or **Open**) and a **⋯** menu with the other actions: Generate a UUID, Skip / Put back, Take out, List options (was Options). Names and values read as text; a name shows its box when pointed at or clicked.
+- Step 4: the format choice and the Download button stay at the bottom of the window, however long the page is.
+
 #### Help brought up to date
 
 - Help covers access token reuse, Windows sign-in, the Download step and which signing choice uses lre-utils.dat.

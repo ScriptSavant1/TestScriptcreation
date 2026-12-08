@@ -107,7 +107,7 @@ async function walk(b, url, w, h) {
     if (gone) await p.locator('#ss-cr-body [data-edit]').first().click(); else await p.locator('#corr-list [data-ci-edit]').first().click();
     await wait(200); is('its Edit / Open opens the editor', await ev(() => SSE.isOpen())); await ev(() => SSE.close()); await wait(150);
     await open(); const s0 = await code(), n0 = await names();
-    if (gone) await p.locator('#ss-cr-body [data-out]').first().click(); else await p.locator('#corr-list [data-ci-out]').first().click();
+    if (gone) { const more = p.locator('#ss-cr-body tr:has([data-out]) .ss-cr-more').first(); if (await more.count()) await more.click(); await p.locator('#ss-cr-body [data-out]').first().click(); } else await p.locator('#corr-list [data-ci-out]').first().click();
     await idle(); is('Take out / Remove: one value fewer', (await names()).split(' ').length === n0.split(' ').length - 1); is('Take out / Remove: the script changes', (await code()) !== s0);
     await click('#ss-undo'); await idle(); is('Undo: the script as before', (await code()) === s0); is('Undo: the values', await names());
   });

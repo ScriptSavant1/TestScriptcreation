@@ -15,7 +15,14 @@
   var F = { q: "", type: "", conf: "", show: "review" };
   var tickedFor = null;   // the candidate list whose High values were ticked for the user
   var KIND = { jwt: "Sign-in token (JWT)", uuid: "Id (UUID)", hex: "Token (hex)", token: "Token", array: "List of values", list: "List of values", json: "JSON value", xml: "XML value", html: "HTML value", text: "Text", unknown: "Value" };
-  function kind(c) { return KIND[c.valueType] || (c.valueType ? String(c.valueType).charAt(0).toUpperCase() + String(c.valueType).slice(1) : "Value"); }
+  function kind(c) {
+    var w = "";
+    try {
+      if (window.StudioEdit && c.source && !c._browser) { var e = S.entries1[c.source.entryIdx]; w = StudioEdit.whatItIs(c, advisorToCorrelation(Object.assign({}, c)), e && e.respBody); }
+    } catch (x) { w = ""; }
+    return w || typeName(c);
+  }
+  function typeName(c) { return KIND[c.valueType] || (c.valueType ? String(c.valueType).charAt(0).toUpperCase() + String(c.valueType).slice(1) : "Value"); }
   function tag(c) {
     return c._edit && !c._applied ? "Changed by you" : c._engineCorr ? (c._fixed ? "Made while it runs" : "Found by Studio") : c._more ? "Repeated value" : c._explorer ? "From HAR Explorer" : c._paste ? "From Paste & Detect" : c._manual ? "Manual" : c._arrayReconstruct ? "Array rebuild" : c._select ? "Options of a select" : c._selectAll ? "List" : "";
   }
@@ -40,7 +47,7 @@
     if (F.show === "review" && (c._applied || c.status === "skipped")) return false;
     if (F.show === "script" && !c._applied) return false;
     if (F.show === "skipped" && c.status !== "skipped") return false;
-    if (F.type && c.valueType !== F.type) return false;
+    if (F.type && kind(c) !== F.type) return false;
     if (F.conf && (F.conf === "high") !== (c.confidence === "high")) return false;
     if (F.q) {
       var src = c.source && S.entries1 && S.entries1[c.source.entryIdx];
@@ -96,8 +103,11 @@
     var canGen = !c._applied && g.every(function (x) { return advisorCanGenerate(x) && x.status !== "skipped"; }), allGen = canGen && g.every(function (x) { return x._gen; });
     if (allGen) made = false;
     var newEach = made || canGen || g.every(function (x) { return x._gen; });   // the wording: a new value each time, not renewed by the server
-    var act = (canGen ? genBtn(allGen, 'data-ggen="' + gid + '"', g.length) : "") + '<button type="button" class="ds-btn ds-btn-sm" data-gexp="' + gid + '" aria-expanded="' + open + '">' + (open ? "Hide the " : "Show the ") + g.length + "</button>" +
-      (c._applied ? '<span class="ss-cr-in"><svg class="i"><use href="#i-ok"/></svg>In the script</span>' : '<button type="button" class="ds-btn ds-btn-sm" data-gskip="' + gid + '" title="Skip every renewal">Skip all</button>');
+    var extra = (canGen ? genBtn(allGen, 'data-ggen="' + gid + '"', g.length) : "") +
+      (c._applied ? "" : '<button type="button" class="ds-btn ds-btn-sm" data-gskip="' + gid + '" title="Skip every renewal">Skip all</button>');
+    var act = (c._applied ? '<span class="ss-cr-in"><svg class="i"><use href="#i-ok"/></svg>In the script</span>' : "") +
+      '<button type="button" class="ds-btn ds-btn-sm" data-gexp="' + gid + '" aria-expanded="' + open + '">' + (open ? "Hide the " : "Show the ") + g.length + "</button>" +
+      (extra ? more("g-" + gid, c.varName, extra) : "");
     return '<tr class="ss-cr-row ss-cr-grp' + (ticked === g.length && !c._applied ? " is-tick" : "") + (c._applied ? " is-in" : "") + '" data-gid="' + gid + '">' +
       '<td class="ss-cr-c0"><input type="checkbox" class="ss-cb" data-gtick' + (ticked === g.length ? " checked" : "") + (ticked && ticked < g.length ? " data-mixed" : "") + (c._applied || made ? " disabled" : "") + ' aria-label="Add every renewal of ' + esc(c.varName) + ' to the script"' + (made ? ' title="Made in the browser: nothing to read it from"' : "") + " /></td>" +
       '<td><input class="ss-field ss-cr-name" data-gname value="' + esc(c.varName) + '" spellcheck="false" aria-label="Name of ' + esc(c.varName) + '"' + (c._applied ? " disabled" : "") + " /></td>" +
@@ -121,6 +131,13 @@
     });
   }
 
+  // the row's other actions, behind one button: a popover, so the table never cuts it off
+  function more(key, name, items) {
+    var id = esc("ss-rm-" + key);
+    return '<button type="button" class="ds-btn ds-btn-sm ds-btn-ghost ss-cr-more" popovertarget="' + id + '" aria-label="More actions for ' + esc(name) + '" title="More actions"><svg class="i"><use href="#i-more"/></svg></button>' +
+      '<div class="ss-cr-pop" id="' + id + '" popover>' + items + "</div>";
+  }
+
   function row(c, member) {
     var v = String(c.value == null ? "" : c.value), pv = String(c.preview || v);
     var cls = "ss-cr-row" + (member ? " is-member" : "") + (c._applied ? " is-in" : "") + (c.status === "skipped" ? " is-skip" : "") + (c.status === "accepted" && !c._applied ? " is-tick" : "");
@@ -133,8 +150,10 @@
       : c.status === "skipped" ? '<button type="button" class="ds-btn ds-btn-sm" data-skip="' + esc(c.id) + '" title="Back to the list to review"><svg class="i"><use href="#i-reset"/></svg>Put back</button>'
       : '<button type="button" class="ds-btn ds-btn-sm" data-skip="' + esc(c.id) + '" title="Not a value to correlate: hide it from the list">Skip</button>';
     if (!c._applied && c.status !== "skipped" && advisorCanGenerate(c)) act = genBtn(c._gen, 'data-gen="' + esc(c.id) + '"', 1) + act;
-    act = '<button type="button" class="ds-btn ds-btn-sm ss-btn-accent" data-edit="' + esc(c.id) + '" title="Open it: how it is read, the response, every place it is sent back"><svg class="i"><use href="#i-' + (c._applied ? "eye" : "edit") + '"/></svg>' + (c._applied ? "Open" : "Review") + "</button>" + act;
-    if (c._arrayReconstruct || c._selectAll) act += '<button type="button" class="ds-btn ds-btn-sm" data-opts="' + esc(c.id) + '" title="The list options (every value or one at random, or how it is rebuilt): in the editor">Options</button>';
+    if (c._arrayReconstruct || c._selectAll) act += '<button type="button" class="ds-btn ds-btn-sm" data-opts="' + esc(c.id) + '" title="The list options (every value or one at random, or how it is rebuilt): in the editor">List options</button>';
+    var state = c._applied ? '<span class="ss-cr-in"><svg class="i"><use href="#i-ok"/></svg>In the script</span>' : "";
+    if (c._applied) act = act.replace(state, "");
+    act = state + '<button type="button" class="ds-btn ds-btn-sm ss-btn-accent" data-edit="' + esc(c.id) + '" title="Open it: how it is read, the response, every place it is sent back"><svg class="i"><use href="#i-' + (c._applied ? "eye" : "edit") + '"/></svg>' + (c._applied ? "Open" : "Review") + "</button>" + more("r-" + c.id, c.varName, act);
     return '<tr class="' + cls + '" data-id="' + esc(c.id) + '">' +
       '<td class="ss-cr-c0"><input type="checkbox" class="ss-cb" data-tick' + (c.status === "accepted" || c._applied ? " checked" : "") + (c._applied || !advisorCanAccept(c) ? " disabled" : "") + ' aria-label="Add ' + esc(c.varName) + ' to the script"' + (advisorCanAccept(c) ? "" : ' title="Made in the browser: nothing to read it from"') + " /></td>" +
       '<td><input class="ss-field ss-cr-name" data-name value="' + esc(c.varName) + '" spellcheck="false" aria-label="Name of ' + esc(c.varName) + '"' + (c._applied ? " disabled title=\"In the script: the name is fixed\"" : "") + " /></td>" +
@@ -152,8 +171,8 @@
     }
     // the Type list: the types of this reading
     var sel = $("#ss-cr-type"), types = [];
-    cs.forEach(function (c) { if (c.valueType && types.indexOf(c.valueType) === -1) types.push(c.valueType); });
-    var want = '<option value="">Every type</option>' + types.map(function (t) { return '<option value="' + esc(t) + '">' + esc(KIND[t] || t) + "</option>"; }).join("");
+    cs.forEach(function (c) { var k = kind(c); if (types.indexOf(k) === -1) types.push(k); });
+    var want = '<option value="">Every type</option>' + types.map(function (t) { return '<option value="' + esc(t) + '">' + esc(t) + "</option>"; }).join("");
     if (sel.innerHTML !== want) { sel.innerHTML = want; sel.value = types.indexOf(F.type) !== -1 ? F.type : ""; F.type = sel.value; }
     names();
     var rows = cs.filter(shown);
@@ -282,7 +301,7 @@
     b = e.target.closest("[data-uses]");
     if (b) { advisorShowUses(b.getAttribute("data-uses")); return; }
     b = e.target.closest("[data-opts]");
-    if (!b && !e.target.closest("button, input, a, select")) { var tr = e.target.closest(".ss-cr-row"); if (tr && window.SSE && !window.getSelection().toString()) SSE.open(tr.getAttribute("data-id") || (G[tr.getAttribute("data-gid")] || [])[0]); return; }
+    if (!b && !e.target.closest("button, input, a, select, [popover]")) { var tr = e.target.closest(".ss-cr-row"); if (tr && window.SSE && !window.getSelection().toString()) SSE.open(tr.getAttribute("data-id") || (G[tr.getAttribute("data-gid")] || [])[0]); return; }
     if (b) { if (window.SSE) SSE.open(b.getAttribute("data-opts")); }
   });
   $("#ss-cr-q").addEventListener("input", function () { F.q = this.value.trim(); render(); });
@@ -371,6 +390,17 @@
     render();
     if (typeof showToast === "function") showToast(n ? plural(n, "more value") + " suggested as Medium, not ticked: tick the ones that change for each user." : "No other value is sent by a response and sent back later.", n ? "success" : "info", 5000);
   });
+
+  // a row's menu opens under its button (above it near the bottom of the window); scrolling closes it
+  body.addEventListener("toggle", function (e) {
+    var m = e.target; if (!m.classList || !m.classList.contains("ss-cr-pop") || e.newState !== "open") return;
+    var b = body.querySelector('[popovertarget="' + CSS.escape(m.id) + '"]'); if (!b) return;
+    var r = b.getBoundingClientRect(), h = m.offsetHeight, de = document.documentElement;
+    m.style.top = Math.max(8, r.bottom + 4 + h > de.clientHeight ? r.top - h - 4 : r.bottom + 4) + "px";
+    m.style.left = Math.max(8, r.right - m.offsetWidth) + "px";
+    var first = m.querySelector("button"); if (first) first.focus();
+  }, true);
+  $("#ss-cr-wrap").addEventListener("scroll", function () { var m = body.querySelector(".ss-cr-pop:popover-open"); if (m) m.hidePopover(); });
 
   // names menu
   var nb = $("#ss-cr-names"), nm = $("#ss-cr-names-m");

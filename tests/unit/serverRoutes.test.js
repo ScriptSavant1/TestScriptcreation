@@ -96,6 +96,7 @@ describe("files the pages load", () => {
     ["/portal/shell.js", /javascript/],
     ["/shared/vugen-codegen.js", /javascript/],
     ["/DevWebSdk.d.ts", /./],
+    ["/samples/sample-recording.json", /application\/json/],
     ["/ra/zip.js", /javascript/],
     ["/ra/engine/analyse.js", /javascript/],
     ["/ra/report/format.js", /javascript/],

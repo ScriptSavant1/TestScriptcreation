@@ -323,6 +323,22 @@
   function laterValues(entries, i, idx) {
     return valuesOf(entries[i]).filter(function (v) { return idx.later(v.value, i); });
   }
+  // "What it is" in the table, in plain words, from how the value is read; "" keeps the value's type (a token, a
+  // UUID, a list). ext = { extractorType, extractorConfig }, body = the response it is read from
+  function whatItIs(c, ext, body) {
+    if (!c || !ext || c._selectAll || c._arrayReconstruct || c._select || /^(jwt|uuid|list|array)$/.test(c.valueType)) return "";
+    var t = ext.extractorType, cfg = ext.extractorConfig || {};
+    if (t === "cookie") return "A cookie";
+    if (t === "boundary_header") {
+      var m = /^\s*([A-Za-z][A-Za-z0-9-]*)\s*:/.exec(String(cfg.lb || cfg.leftBoundary || ""));
+      if (!m) return "A response header";
+      return m[1].toLowerCase() === "set-cookie" ? "A cookie" : "The " + m[1] + " header";
+    }
+    if (t === "jsonpath") return "A value in JSON";
+    if (t === "xpath") return "A value in XML";
+    var v = String(c.value || ""), hidden = String(body || "").match(/<input\b[^>]*\btype\s*=\s*["']?hidden\b[^>]*>/gi) || [];
+    return v && hidden.some(function (tag) { return tag.indexOf(v) !== -1; }) ? "A hidden form field" : "";
+  }
   // Test (Correlate): one correlation checked against the recording — what it reads from its response, how many
   // matches its boundaries / pattern have, and for every place it is sent back whether that request sent the value read;
   // with a second recording, what it reads from the same response there (a value worth correlating changes).
@@ -436,7 +452,7 @@
     }
     return out;
   }
-  return { picksOf: picksOf, check: check, checkText: checkText, sameReq: sameReq, jget: jget, jnodes: jnodes, listValues: listValues, jsonAll: jsonAll, boundAll: boundAll, regexAll: regexAll, attrPattern: attrPattern, listFrom: listFrom, readWith: readWith, headersWith: headersWith, fromSelection: fromSelection, compile: compile, rx: rx, readable: readable, nameBefore: nameBefore, nameOfXpath: nameOfXpath, valuesOf: valuesOf, sentIndex: sentIndex, laterValues: laterValues };
+  return { picksOf: picksOf, check: check, checkText: checkText, sameReq: sameReq, jget: jget, jnodes: jnodes, listValues: listValues, jsonAll: jsonAll, boundAll: boundAll, regexAll: regexAll, attrPattern: attrPattern, listFrom: listFrom, readWith: readWith, headersWith: headersWith, fromSelection: fromSelection, compile: compile, rx: rx, readable: readable, nameBefore: nameBefore, nameOfXpath: nameOfXpath, valuesOf: valuesOf, sentIndex: sentIndex, laterValues: laterValues, whatItIs: whatItIs };
 });
 
 (function () {
@@ -454,6 +470,7 @@
       '<button type="button" class="ds-btn ds-btn-sm ds-btn-ghost ss-icon" id="ss-ed-prev" title="Previous value" aria-label="Previous value"><svg class="i" style="transform:rotate(180deg)"><use href="#i-chev"/></svg></button>' +
       '<button type="button" class="ds-btn ds-btn-sm ds-btn-ghost ss-icon" id="ss-ed-next" title="Next value" aria-label="Next value"><svg class="i"><use href="#i-chev"/></svg></button>' +
     "</div>" +
+    '<div class="ss-ed-main"><nav class="ss-ed-nav" id="ss-ed-nav" aria-label="Values" hidden></nav>' +
     '<div class="ss-ed-cols" id="ss-ed-cols">' +
       '<div class="ss-ed-left" id="ss-ed-left">' +
         '<button type="button" class="ss-ed-rail" data-ed-show="left" title="Show how it is read"><svg class="i"><use href="#i-panel"/></svg>How it is read</button>' +
@@ -483,7 +500,6 @@
         '<div class="ss-ed-sec"><span class="ss-ed-num">3</span><label class="ss-fld" for="ss-ed-name">Name in the script</label></div>' +
         '<input class="ss-field ss-ed-name" id="ss-ed-name" spellcheck="false" autocomplete="off" />' +
         '<p class="ss-ed-err" id="ss-ed-nerr" hidden></p>' +
-        '<span class="ss-fld">The code</span><pre class="ss-ed-code" id="ss-ed-code"></pre>' +
         '<div class="ss-ed-act"><button type="button" class="ds-btn ds-btn-primary" id="ss-ed-accept"><svg class="i"><use href="#i-ok"/></svg><span id="ss-ed-accept-t">Accept &amp; next</span></button>' +
           '<button type="button" class="ds-btn ss-btn-accent" id="ss-ed-keep" hidden title="Keep this value and choose another one; add them all at once"><svg class="i"><use href="#i-plus"/></svg>Keep, pick another</button>' +
           '<button type="button" class="ds-btn" id="ss-ed-skip">Skip</button>' +
@@ -503,10 +519,11 @@
         '<div class="ss-ed-hdrs" id="ss-ed-hdrs" hidden></div>' +
         '<div class="ss-ed-empty" id="ss-ed-empty" hidden><p id="ss-ed-empty-t">This response is empty in the recording (the browser did not keep it).</p><button type="button" class="ds-btn ds-btn-sm" id="ss-ed-paste"><svg class="i"><use href="#i-paste"/></svg>Paste the response</button></div>' +
         '<div class="ss-ed-pick" id="ss-ed-pick" hidden><svg class="i"><use href="#i-left"/></svg><b>Choose a request on the left</b><span>Its response opens here, with the values sent back later marked. Click one to correlate it.</span></div>' +
+        '<div class="ss-ed-codebox" id="ss-ed-codebox"><div class="ss-ed-codeh"><b>The code</b><button type="button" class="ds-btn ds-btn-xs" id="ss-ed-copy"><svg class="i"><use href="#i-copy"/></svg><span>Copy</span></button></div><pre class="ss-ed-code" id="ss-ed-code"></pre></div>' +
         '<div class="ss-ed-rh ss-ed-sb"><b>Sent back in</b><span class="ss-muted" id="ss-ed-n"></span></div>' +
         '<ul class="ss-ed-uses" id="ss-ed-uses"></ul>' +
       "</div>" +
-    "</div>";
+    "</div></div>";
   tab.appendChild(box);
 
   // the two panels (how it is read · the response): drag the bar between them (or its arrow keys) to resize, hide one
@@ -518,11 +535,21 @@
     if (EP.edHide.left && EP.edHide.right) EP.edHide.right = false;
     edCols.classList.toggle("no-left", !!EP.edHide.left);
     edCols.classList.toggle("no-right", !!EP.edHide.right);
+    // the code stays in sight when the response is hidden: under the name, where it is read
+    var cb = $("#ss-ed-codebox");
+    if (EP.edHide.right) $("#ss-ed-left").insertBefore(cb, $("#ss-ed-left").querySelector(".ss-ed-act")); else $("#ss-ed-right").insertBefore(cb, $("#ss-ed-right").querySelector(".ss-ed-sb"));
     if (EP.edW) edCols.style.setProperty("--ss-edl", EP.edW + "px"); else edCols.style.removeProperty("--ss-edl");
     edRs.setAttribute("aria-valuemin", String(MINL));
     edRs.setAttribute("aria-valuemax", String(edMax()));
     edRs.setAttribute("aria-valuenow", String(Math.round($("#ss-ed-left").getBoundingClientRect().width)));
   }
+  $("#ss-ed-copy").addEventListener("click", function () {
+    var l = this.lastChild, text = $("#ss-ed-code").textContent;
+    function done(t) { l.textContent = t; setTimeout(function () { l.textContent = "Copy"; }, 1500); }
+    // a server on plain http has no clipboard API: select the code, so Ctrl+C takes it
+    if (!navigator.clipboard) { getSelection().selectAllChildren($("#ss-ed-code")); done("Press Ctrl+C"); return; }
+    navigator.clipboard.writeText(text).then(function () { done("Copied"); }, function () { getSelection().selectAllChildren($("#ss-ed-code")); done("Press Ctrl+C"); });
+  });
   function edSetW(w) { EP.edW = Math.max(MINL, Math.min(edMax(), Math.round(w))); edLayout(); }
   edCols.addEventListener("click", function (e) {
     var hb = e.target.closest("[data-ed-hide]"), sb = e.target.closest("[data-ed-show]"), s;
@@ -679,6 +706,7 @@
   function add(from) {
     adding = true; nameTyped = false; cur = "new"; draft = null; kind = "auto"; rview = "body"; tray = []; listSt = null;
     nc = { id: "new", value: "", preview: "", valueType: "token", confidence: "high", varName: "", usages: [], status: "accepted", _manual: true, source: null };
+    if (from == null) (S.entries1 || []).some(function (e, i) { if (e.isMarker || e.filtered || !later(i).length) return false; from = i; return true; });
     srcIdx = from != null && entry(from) ? from : null;
     $("#ss-ed-srcq").value = "";
     if (srcIdx != null) nc.source = { entryIdx: srcIdx, url: typeof _advShortUrl === "function" ? _advShortUrl(entry(srcIdx)) : "", jsonPath: null };
@@ -752,6 +780,22 @@
   }
   function free(n) { n = n || "value"; if (!taken(n)) return n; for (var i = 2; i < 999; i++) if (!taken(n + "_" + i)) return n + "_" + i; return n; }
 
+  // the values of the table (its filter, its order) beside the editor, on wide screens: a click opens one
+  function values(list) {
+    var nav = $("#ss-ed-nav"), top = nav.scrollTop, had = nav.contains(document.activeElement);
+    nav.hidden = list.length < 2;
+    nav.innerHTML = nav.hidden ? "" : list.map(function (id) {
+      var c = cand(id); if (!c) return "";
+      var st = c._applied ? ["in", "In the script"] : c.status === "skipped" ? ["skip", "Skipped"] : c.status === "accepted" ? ["tick", "Ticked"] : ["open", "To review"];
+      return '<button type="button" data-val="' + esc(id) + '" class="is-' + st[0] + '" title="' + esc(c.varName) + " — " + st[1] + '"' + (id === cur ? ' aria-current="true"' : "") + "><i></i><span>" + esc(c.varName) + '</span><span class="ss-vh">' + st[1] + "</span></button>";
+    }).join("");
+    nav.scrollTop = top;
+    var on = nav.querySelector("[aria-current]"); if (!on) return;
+    if (on.offsetTop < nav.scrollTop || on.offsetTop + on.offsetHeight > nav.scrollTop + nav.clientHeight) nav.scrollTop = on.offsetTop - 40;
+    if (had) on.focus();
+  }
+  box.addEventListener("click", function (e) { var b = e.target.closest("#ss-ed-nav [data-val]"); if (!b || b.getAttribute("data-val") === String(cur)) return; open(b.getAttribute("data-val")); var on = $("#ss-ed-nav [aria-current]"); if (on) on.focus(); });   // the keyboard stays in the list
+
   function draw() {
     var c = cand(cur); if (!c) { close(); return; }
     var lock = locked(c), us = c.usages || [], list = window.SSC && !adding ? SSC.list() : [], at = list.indexOf(cur);
@@ -760,6 +804,7 @@
     $("#ss-ed-pos").textContent = at >= 0 ? (at + 1) + " of " + list.length : "";
     $("#ss-ed-prev").hidden = $("#ss-ed-next").hidden = adding;
     $("#ss-ed-prev").disabled = at <= 0; $("#ss-ed-next").disabled = at < 0 || at >= list.length - 1;
+    values(list);
     $("#ss-ed-back").lastChild.textContent = adding ? "Cancel" : "Back to the list";
     // why, in plain words
     var why;
@@ -887,6 +932,7 @@
   }
   function code(c) {
     var s = "";
+    $("#ss-ed-codebox").hidden = adding && !draft;   // nothing to show before a value is chosen
     try {
       if (adding && !draft) throw new Error("none");
       if (!adding && kind === "auto" && c._browser && !c._gen) { $("#ss-ed-code").textContent = "// Made in the browser: not added to the script."; return; }
@@ -1224,7 +1270,7 @@
         .filter(function (x) { return x.at >= at && x.at < at + s.length; }).sort(function (p, q) { return p.at - q.at; });
       if (inside.length < 2) {
         // a JSON section: the first value inside it that is one of a list (its path has [n])
-        var js = E.valuesOf(entry(srcIdx)).filter(function (x) { return x.kind === "json" && /[d+]/.test(x.where); })
+        var js = E.valuesOf(entry(srcIdx)).filter(function (x) { return x.kind === "json" && /\[\d+\]/.test(x.where); })
           .map(function (x) { return { v: x.value, at: body.indexOf(JSON.stringify(x.value).slice(1, -1), at) }; })
           .filter(function (x) { return x.at >= at && x.at < at + s.length; }).sort(function (p, q) { return p.at - q.at; });
         if (!js.length) return false;

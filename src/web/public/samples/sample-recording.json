@@ -1,0 +1,656 @@
+{
+ "log": {
+  "version": "1.2",
+  "creator": {
+   "name": "sample",
+   "version": "1"
+  },
+  "pages": [
+   {
+    "id": "p1",
+    "title": "Home",
+    "startedDateTime": "2026-01-15T10:00:00.000Z",
+    "pageTimings": {}
+   },
+   {
+    "id": "p2",
+    "title": "Sign in",
+    "startedDateTime": "2026-01-15T10:00:00.000Z",
+    "pageTimings": {}
+   },
+   {
+    "id": "p3",
+    "title": "Products",
+    "startedDateTime": "2026-01-15T10:00:00.000Z",
+    "pageTimings": {}
+   },
+   {
+    "id": "p4",
+    "title": "Order",
+    "startedDateTime": "2026-01-15T10:00:00.000Z",
+    "pageTimings": {}
+   }
+  ],
+  "entries": [
+   {
+    "pageref": "p1",
+    "startedDateTime": "2026-01-15T10:00:00.000Z",
+    "time": 60,
+    "request": {
+     "method": "GET",
+     "url": "https://shop.example.com/",
+     "httpVersion": "HTTP/1.1",
+     "cookies": [],
+     "queryString": [],
+     "headersSize": -1,
+     "bodySize": -1,
+     "headers": [
+      {
+       "name": "User-Agent",
+       "value": "Mozilla/5.0 (Sample recording)"
+      }
+     ]
+    },
+    "response": {
+     "status": 200,
+     "statusText": "",
+     "httpVersion": "HTTP/1.1",
+     "cookies": [],
+     "redirectURL": "",
+     "headersSize": -1,
+     "bodySize": 55,
+     "headers": [
+      {
+       "name": "Content-Type",
+       "value": "text/html"
+      }
+     ],
+     "content": {
+      "size": 55,
+      "mimeType": "text/html",
+      "text": "<html><body><a href=\"/signin\">Sign in</a></body></html>"
+     }
+    },
+    "cache": {},
+    "timings": {
+     "send": 1,
+     "wait": 50,
+     "receive": 5
+    }
+   },
+   {
+    "pageref": "p1",
+    "startedDateTime": "2026-01-15T10:00:00.000Z",
+    "time": 60,
+    "request": {
+     "method": "GET",
+     "url": "https://shop.example.com/assets/site.css",
+     "httpVersion": "HTTP/1.1",
+     "cookies": [],
+     "queryString": [],
+     "headersSize": -1,
+     "bodySize": -1,
+     "headers": [
+      {
+       "name": "User-Agent",
+       "value": "Mozilla/5.0 (Sample recording)"
+      }
+     ]
+    },
+    "response": {
+     "status": 200,
+     "statusText": "",
+     "httpVersion": "HTTP/1.1",
+     "cookies": [],
+     "redirectURL": "",
+     "headersSize": -1,
+     "bodySize": 55,
+     "headers": [
+      {
+       "name": "Content-Type",
+       "value": "text/css"
+      }
+     ],
+     "content": {
+      "size": 0,
+      "mimeType": "text/css",
+      "text": ""
+     }
+    },
+    "cache": {},
+    "timings": {
+     "send": 1,
+     "wait": 50,
+     "receive": 5
+    }
+   },
+   {
+    "pageref": "p2",
+    "startedDateTime": "2026-01-15T10:00:09.000Z",
+    "time": 77,
+    "request": {
+     "method": "GET",
+     "url": "https://shop.example.com/signin",
+     "httpVersion": "HTTP/1.1",
+     "cookies": [],
+     "queryString": [],
+     "headersSize": -1,
+     "bodySize": -1,
+     "headers": [
+      {
+       "name": "User-Agent",
+       "value": "Mozilla/5.0 (Sample recording)"
+      }
+     ]
+    },
+    "response": {
+     "status": 200,
+     "statusText": "",
+     "httpVersion": "HTTP/1.1",
+     "cookies": [],
+     "redirectURL": "",
+     "headersSize": -1,
+     "bodySize": 194,
+     "headers": [
+      {
+       "name": "Content-Type",
+       "value": "text/html"
+      }
+     ],
+     "content": {
+      "size": 194,
+      "mimeType": "text/html",
+      "text": "<html><body><form method=\"post\" action=\"/signin\"><input type=\"hidden\" name=\"csrf\" value=\"8f3a9c1e7b24d05a6c91\"><input name=\"username\"><input name=\"password\" type=\"password\"></form></body></html>"
+     }
+    },
+    "cache": {},
+    "timings": {
+     "send": 1,
+     "wait": 50,
+     "receive": 5
+    }
+   },
+   {
+    "pageref": "p2",
+    "startedDateTime": "2026-01-15T10:00:18.000Z",
+    "time": 94,
+    "request": {
+     "method": "POST",
+     "url": "https://shop.example.com/signin",
+     "httpVersion": "HTTP/1.1",
+     "cookies": [],
+     "queryString": [],
+     "headersSize": -1,
+     "bodySize": -1,
+     "headers": [
+      {
+       "name": "User-Agent",
+       "value": "Mozilla/5.0 (Sample recording)"
+      },
+      {
+       "name": "Content-Type",
+       "value": "application/x-www-form-urlencoded"
+      }
+     ],
+     "postData": {
+      "mimeType": "application/x-www-form-urlencoded",
+      "text": "csrf=8f3a9c1e7b24d05a6c91&username=sample.user&password=Sample-Pass-1",
+      "params": [
+       {
+        "name": "csrf",
+        "value": "8f3a9c1e7b24d05a6c91"
+       },
+       {
+        "name": "username",
+        "value": "sample.user"
+       },
+       {
+        "name": "password",
+        "value": "Sample-Pass-1"
+       }
+      ]
+     }
+    },
+    "response": {
+     "status": 302,
+     "statusText": "",
+     "httpVersion": "HTTP/1.1",
+     "cookies": [],
+     "redirectURL": "",
+     "headersSize": -1,
+     "bodySize": 0,
+     "headers": [
+      {
+       "name": "Content-Type",
+       "value": "text/html"
+      },
+      {
+       "name": "Location",
+       "value": "https://shop.example.com/account"
+      }
+     ],
+     "content": {
+      "size": 0,
+      "mimeType": "text/html",
+      "text": ""
+     }
+    },
+    "cache": {},
+    "timings": {
+     "send": 1,
+     "wait": 50,
+     "receive": 5
+    }
+   },
+   {
+    "pageref": "p2",
+    "startedDateTime": "2026-01-15T10:00:27.000Z",
+    "time": 111,
+    "request": {
+     "method": "GET",
+     "url": "https://shop.example.com/account",
+     "httpVersion": "HTTP/1.1",
+     "cookies": [],
+     "queryString": [],
+     "headersSize": -1,
+     "bodySize": -1,
+     "headers": [
+      {
+       "name": "User-Agent",
+       "value": "Mozilla/5.0 (Sample recording)"
+      }
+     ]
+    },
+    "response": {
+     "status": 200,
+     "statusText": "",
+     "httpVersion": "HTTP/1.1",
+     "cookies": [],
+     "redirectURL": "",
+     "headersSize": -1,
+     "bodySize": 33,
+     "headers": [
+      {
+       "name": "Content-Type",
+       "value": "text/html"
+      }
+     ],
+     "content": {
+      "size": 33,
+      "mimeType": "text/html",
+      "text": "<html><body>Welcome</body></html>"
+     }
+    },
+    "cache": {},
+    "timings": {
+     "send": 1,
+     "wait": 50,
+     "receive": 5
+    }
+   },
+   {
+    "pageref": "p2",
+    "startedDateTime": "2026-01-15T10:00:36.000Z",
+    "time": 128,
+    "request": {
+     "method": "OPTIONS",
+     "url": "https://api.example.com/session",
+     "httpVersion": "HTTP/1.1",
+     "cookies": [],
+     "queryString": [],
+     "headersSize": -1,
+     "bodySize": -1,
+     "headers": [
+      {
+       "name": "User-Agent",
+       "value": "Mozilla/5.0 (Sample recording)"
+      }
+     ]
+    },
+    "response": {
+     "status": 204,
+     "statusText": "",
+     "httpVersion": "HTTP/1.1",
+     "cookies": [],
+     "redirectURL": "",
+     "headersSize": -1,
+     "bodySize": 141,
+     "headers": [
+      {
+       "name": "Content-Type",
+       "value": "text/plain"
+      }
+     ],
+     "content": {
+      "size": 0,
+      "mimeType": "text/plain",
+      "text": ""
+     }
+    },
+    "cache": {},
+    "timings": {
+     "send": 1,
+     "wait": 50,
+     "receive": 5
+    }
+   },
+   {
+    "pageref": "p2",
+    "startedDateTime": "2026-01-15T10:00:36.000Z",
+    "time": 128,
+    "request": {
+     "method": "POST",
+     "url": "https://api.example.com/session",
+     "httpVersion": "HTTP/1.1",
+     "cookies": [],
+     "queryString": [],
+     "headersSize": -1,
+     "bodySize": -1,
+     "headers": [
+      {
+       "name": "User-Agent",
+       "value": "Mozilla/5.0 (Sample recording)"
+      },
+      {
+       "name": "Content-Type",
+       "value": "application/json"
+      }
+     ],
+     "postData": {
+      "mimeType": "application/json",
+      "text": "{\"client\":\"web\"}"
+     }
+    },
+    "response": {
+     "status": 200,
+     "statusText": "",
+     "httpVersion": "HTTP/1.1",
+     "cookies": [],
+     "redirectURL": "",
+     "headersSize": -1,
+     "bodySize": 141,
+     "headers": [
+      {
+       "name": "Content-Type",
+       "value": "application/json"
+      }
+     ],
+     "content": {
+      "size": 141,
+      "mimeType": "application/json",
+      "text": "{\"access_token\": \"eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJzYW1wbGUtdXNlciIsImV4cCI6MTc5MjAwMDAwMH0.c2FtcGxlLXNpZ25hdHVyZS1vbmx5\", \"expires_in\": 3600}"
+     }
+    },
+    "cache": {},
+    "timings": {
+     "send": 1,
+     "wait": 50,
+     "receive": 5
+    }
+   },
+   {
+    "pageref": "p3",
+    "startedDateTime": "2026-01-15T10:00:45.000Z",
+    "time": 145,
+    "request": {
+     "method": "GET",
+     "url": "https://api.example.com/products?category=tents",
+     "httpVersion": "HTTP/1.1",
+     "cookies": [],
+     "queryString": [
+      {
+       "name": "category",
+       "value": "tents"
+      }
+     ],
+     "headersSize": -1,
+     "bodySize": -1,
+     "headers": [
+      {
+       "name": "User-Agent",
+       "value": "Mozilla/5.0 (Sample recording)"
+      },
+      {
+       "name": "Authorization",
+       "value": "Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJzYW1wbGUtdXNlciIsImV4cCI6MTc5MjAwMDAwMH0.c2FtcGxlLXNpZ25hdHVyZS1vbmx5"
+      }
+     ]
+    },
+    "response": {
+     "status": 200,
+     "statusText": "",
+     "httpVersion": "HTTP/1.1",
+     "cookies": [],
+     "redirectURL": "",
+     "headersSize": -1,
+     "bodySize": 99,
+     "headers": [
+      {
+       "name": "Content-Type",
+       "value": "application/json"
+      }
+     ],
+     "content": {
+      "size": 99,
+      "mimeType": "application/json",
+      "text": "{\"items\": [{\"productId\": \"PRD-48213\", \"name\": \"Tent\"}, {\"productId\": \"PRD-59377\", \"name\": \"Tarp\"}]}"
+     }
+    },
+    "cache": {},
+    "timings": {
+     "send": 1,
+     "wait": 50,
+     "receive": 5
+    }
+   },
+   {
+    "pageref": "p3",
+    "startedDateTime": "2026-01-15T10:01:54.000Z",
+    "time": 162,
+    "request": {
+     "method": "GET",
+     "url": "https://api.example.com/products/PRD-48213",
+     "httpVersion": "HTTP/1.1",
+     "cookies": [],
+     "queryString": [],
+     "headersSize": -1,
+     "bodySize": -1,
+     "headers": [
+      {
+       "name": "User-Agent",
+       "value": "Mozilla/5.0 (Sample recording)"
+      },
+      {
+       "name": "Authorization",
+       "value": "Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJzYW1wbGUtdXNlciIsImV4cCI6MTc5MjAwMDAwMH0.c2FtcGxlLXNpZ25hdHVyZS1vbmx5"
+      }
+     ]
+    },
+    "response": {
+     "status": 200,
+     "statusText": "",
+     "httpVersion": "HTTP/1.1",
+     "cookies": [],
+     "redirectURL": "",
+     "headersSize": -1,
+     "bodySize": 54,
+     "headers": [
+      {
+       "name": "Content-Type",
+       "value": "application/json"
+      }
+     ],
+     "content": {
+      "size": 54,
+      "mimeType": "application/json",
+      "text": "{\"productId\": \"PRD-48213\", \"stockRef\": \"STK-7c1e90a4\"}"
+     }
+    },
+    "cache": {},
+    "timings": {
+     "send": 1,
+     "wait": 50,
+     "receive": 5
+    }
+   },
+   {
+    "pageref": "p3",
+    "startedDateTime": "2026-01-15T10:01:03.000Z",
+    "time": 179,
+    "request": {
+     "method": "GET",
+     "url": "https://api.example.com/recommendations",
+     "httpVersion": "HTTP/1.1",
+     "cookies": [],
+     "queryString": [],
+     "headersSize": -1,
+     "bodySize": -1,
+     "headers": [
+      {
+       "name": "User-Agent",
+       "value": "Mozilla/5.0 (Sample recording)"
+      },
+      {
+       "name": "Authorization",
+       "value": "Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJzYW1wbGUtdXNlciIsImV4cCI6MTc5MjAwMDAwMH0.c2FtcGxlLXNpZ25hdHVyZS1vbmx5"
+      }
+     ]
+    },
+    "response": {
+     "status": 404,
+     "statusText": "",
+     "httpVersion": "HTTP/1.1",
+     "cookies": [],
+     "redirectURL": "",
+     "headersSize": -1,
+     "bodySize": 21,
+     "headers": [
+      {
+       "name": "Content-Type",
+       "value": "application/json"
+      }
+     ],
+     "content": {
+      "size": 21,
+      "mimeType": "application/json",
+      "text": "{\"error\":\"not found\"}"
+     }
+    },
+    "cache": {},
+    "timings": {
+     "send": 1,
+     "wait": 50,
+     "receive": 5
+    }
+   },
+   {
+    "pageref": "p4",
+    "startedDateTime": "2026-01-15T10:01:12.000Z",
+    "time": 196,
+    "request": {
+     "method": "POST",
+     "url": "https://api.example.com/orders",
+     "httpVersion": "HTTP/1.1",
+     "cookies": [],
+     "queryString": [],
+     "headersSize": -1,
+     "bodySize": -1,
+     "headers": [
+      {
+       "name": "User-Agent",
+       "value": "Mozilla/5.0 (Sample recording)"
+      },
+      {
+       "name": "Authorization",
+       "value": "Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJzYW1wbGUtdXNlciIsImV4cCI6MTc5MjAwMDAwMH0.c2FtcGxlLXNpZ25hdHVyZS1vbmx5"
+      },
+      {
+       "name": "Content-Type",
+       "value": "application/json"
+      }
+     ],
+     "postData": {
+      "mimeType": "application/json",
+      "text": "{\"productId\":\"PRD-48213\",\"stockRef\":\"STK-7c1e90a4\",\"quantity\":1}"
+     }
+    },
+    "response": {
+     "status": 201,
+     "statusText": "",
+     "httpVersion": "HTTP/1.1",
+     "cookies": [],
+     "redirectURL": "",
+     "headersSize": -1,
+     "bodySize": 26,
+     "headers": [
+      {
+       "name": "Content-Type",
+       "value": "application/json"
+      }
+     ],
+     "content": {
+      "size": 26,
+      "mimeType": "application/json",
+      "text": "{\"orderId\":\"ORD-3f9a21c7\"}"
+     }
+    },
+    "cache": {},
+    "timings": {
+     "send": 1,
+     "wait": 50,
+     "receive": 5
+    }
+   },
+   {
+    "pageref": "p4",
+    "startedDateTime": "2026-01-15T10:01:21.000Z",
+    "time": 213,
+    "request": {
+     "method": "GET",
+     "url": "https://api.example.com/orders/ORD-3f9a21c7",
+     "httpVersion": "HTTP/1.1",
+     "cookies": [],
+     "queryString": [],
+     "headersSize": -1,
+     "bodySize": -1,
+     "headers": [
+      {
+       "name": "User-Agent",
+       "value": "Mozilla/5.0 (Sample recording)"
+      },
+      {
+       "name": "Authorization",
+       "value": "Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJzYW1wbGUtdXNlciIsImV4cCI6MTc5MjAwMDAwMH0.c2FtcGxlLXNpZ25hdHVyZS1vbmx5"
+      }
+     ]
+    },
+    "response": {
+     "status": 200,
+     "statusText": "",
+     "httpVersion": "HTTP/1.1",
+     "cookies": [],
+     "redirectURL": "",
+     "headersSize": -1,
+     "bodySize": 46,
+     "headers": [
+      {
+       "name": "Content-Type",
+       "value": "application/json"
+      }
+     ],
+     "content": {
+      "size": 46,
+      "mimeType": "application/json",
+      "text": "{\"orderId\":\"ORD-3f9a21c7\",\"state\":\"confirmed\"}"
+     }
+    },
+    "cache": {},
+    "timings": {
+     "send": 1,
+     "wait": 50,
+     "receive": 5
+    }
+   }
+  ]
+ }
+}

@@ -6,7 +6,7 @@
  *   rows: the values, one per user (Excel: download, fill many rows, upload); the first row is the recorded value
  * The generators (studio-codegen.js) write .prm / parameters.yml and the data files from those fields.
  *
- * UMD: window.TestData (pure functions: apply, usagesOf, nameError) — tests/unit/studioTestData.test.js. */
+ * UMD: window.TestData (pure functions: apply, usagesOf, nameError, oneRowFiles, failedRequests) — tests/unit/studioTestData.test.js. */
 (function (root, factory) {
   var api = factory();
   if (typeof module === "object" && module.exports) module.exports = api;
@@ -16,6 +16,10 @@
   var NAME_RE = /^[A-Za-z][A-Za-z0-9_]*$/;
   var SHARED = "collection_data";
 
+  // a parameter whose recorded value is not shown until asked for, by its name or the field that sends it
+  function isSecret(names) {
+    return [].concat(names).join(" ").replace(/([a-z0-9])([A-Z])/g, "$1 $2").toLowerCase().split(/[^a-z]+/).some(function (w) { return /^(pass|passcode|passphrase|pin|otp)$|(password|passwd|pwd|secret)$/.test(w); });
+  }
   function nameError(name, taken, from) {
     if (!name) return "Enter a parameter name.";
     if (!NAME_RE.test(name)) return "A parameter name starts with a letter and has letters, numbers and _ only.";
@@ -79,7 +83,24 @@
     return out;
   }
 
-  return { NAME_RE: NAME_RE, SHARED: SHARED, nameError: nameError, usagesOf: usagesOf, apply: apply };
+  // Two checks of "Ready to download?" and the Download step.
+  // data files with one row only: every user would send the same values
+  function oneRowFiles(params, fileOf) {
+    var rows = {};
+    (params || []).forEach(function (p) { var f = fileOf(p); rows[f] = Math.max(rows[f] || 1, p.rows ? p.rows.length : 1); });
+    return { one: Object.keys(rows).filter(function (f) { return rows[f] === 1; }), all: Object.keys(rows).length };
+  }
+  // requests of the script that answered 4xx / 5xx when recorded; a sign-in challenge (401 / 407 answered on a later try) is normal
+  function failedRequests(entries, used) {
+    var all = (entries || []).filter(function (e) { return !e.isMarker; });
+    return all.filter(function (e, i) {
+      if (!(e.status >= 400) || !used(e)) return false;
+      if (e.status !== 401 && e.status !== 407) return true;
+      return !all.slice(i + 1).some(function (x) { return x.method === e.method && x.url === e.url && x.status >= 200 && x.status < 400; });
+    });
+  }
+
+  return { oneRowFiles: oneRowFiles, failedRequests: failedRequests, isSecret: isSecret, NAME_RE: NAME_RE, SHARED: SHARED, nameError: nameError, usagesOf: usagesOf, apply: apply };
 });
 
 // ── the Test data tab (Script Studio page only) ──
@@ -141,6 +162,28 @@
   function sel(field, val, opts, label) {
     return '<select class="ss-field ss-sel" data-set="' + field + '" aria-label="' + label + '">' + opts.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === val ? " selected" : "") + ">" + o[1] + "</option>"; }).join("") + "</select>";
   }
+  var seen = {};   // the secret values the user asked to see, by parameter
+  function secretOf(p) { return !/^<enter_/.test(String(p.value)) && TestData.isSecret([p.csvKey, p.name || ""]); }
+  function value(p) {
+    var v = String(p.value), secret = secretOf(p), hide = secret && !seen[p.csvKey];
+    return '<code class="ss-td-val" title="' + (hide ? "Hidden" : esc(v)) + '">' + (hide ? "••••••••" : esc(v.length > 40 ? v.slice(0, 39) + "…" : v)) + "</code>" +
+      (secret ? '<button type="button" class="ds-btn ds-btn-xs ds-btn-ghost ss-td-eye" data-see aria-pressed="' + !hide + '" aria-label="' + (hide ? "Show" : "Hide") + " the value of " + esc(p.csvKey) + '">' + (hide ? "Show" : "Hide") + "</button>" : "");
+  }
+  // the first rows of each data file, as the ZIP will have them (a password stays hidden here too)
+  function preview(ps) {
+    var files = {};
+    ps.forEach(function (p) { var f = _paramFile(p); (files[f] = files[f] || []).push(p); });
+    var ext = S.format === "devweb" ? ".csv" : ".dat";
+    return Object.keys(files).map(function (f) {
+      var cols = files[f], n = Math.max.apply(null, cols.map(function (p) { return p.rows && p.rows.length ? p.rows.length : 1; })), body = "";
+      for (var r = 0; r < Math.min(n, 5); r++) body += "<tr>" + cols.map(function (p) {
+        var rs = p.rows && p.rows.length ? p.rows : [p.value], v = String(rs[Math.min(r, rs.length - 1)]);
+        return "<td>" + (secretOf(p) && !seen[p.csvKey] ? "••••••••" : esc(v.length > 40 ? v.slice(0, 39) + "…" : v)) + "</td>";
+      }).join("") + "</tr>";
+      return '<section><h3><code>' + esc(f + ext) + '</code> <span class="ss-muted">' + plural(n, "row") + (n > 5 ? ", first 5 shown" : n === 1 ? ": every user sends the same values. Download as Excel, add rows and upload it." : "") + "</span></h3>" +
+        '<div class="ss-td-scroll"><table><thead><tr>' + cols.map(function (p) { return "<th>" + esc(p.csvKey) + "</th>"; }).join("") + "</tr></thead><tbody>" + body + "</tbody></table></div></section>";
+    }).join("");
+  }
   function render() {
     var ps = S.params || [];
     var body = $("#ss-td-body");
@@ -150,7 +193,7 @@
       return '<tr data-i="' + i + '">' +
         '<td><input class="ss-field ss-td-name" value="' + esc(p.csvKey) + '" aria-label="Parameter name" spellcheck="false" autocomplete="off" maxlength="60">' +
           (p._added ? '<small class="ss-muted">added by you</small>' : "") + "</td>" +
-        '<td><code class="ss-td-val" title="' + esc(p.value) + '">' + esc(String(p.value).length > 40 ? String(p.value).slice(0, 39) + "…" : p.value) + "</code><small>" + where(p) + "</small></td>" +
+        "<td>" + value(p) + "<small>" + where(p) + "</small></td>" +
         "<td>" + sel("take", p.take || "sequential", [["sequential", "Next row"], ["random", "Random"], ["unique", "Unique"]], "Take value") + "</td>" +
         "<td>" + sel("update", p.update || "iteration", [["iteration", "Each run"], ["once", "Once"]], "Update") + "</td>" +
         "<td>" + sel("file", p.file ? "own" : "shared", [["shared", "Shared"], ["own", "Own file"]], "File") + "</td>" +
@@ -158,6 +201,7 @@
         '<td><button type="button" class="ds-btn ds-btn-xs ds-btn-ghost ss-icon" data-del aria-label="Remove the parameter ' + esc(p.csvKey) + '" title="Remove: the recorded value stays in the script"><svg class="i"><use href="#i-x"/></svg></button></td></tr>';
     }).join("");
     $("#ss-td-table").hidden = !ps.length;
+    $("#ss-td-prev").innerHTML = preview(ps);
     $("#ss-data-empty").hidden = !!ps.length;
     var files = typeof genParamDataFiles === "function" && ps.length ? Object.keys(genParamDataFiles()) : [];
     var ext = S.format === "devweb" ? ".csv" : ".dat";
@@ -197,6 +241,13 @@
   }
   tab.addEventListener("click", function (e) {
     var op = e.target.closest("[data-open]"); if (op && op.getAttribute("data-open") && window.SSW) { SSW.openDetails(+op.getAttribute("data-open")); return; }
+    var see = e.target.closest("[data-see]");
+    if (see) {
+      var i = +see.closest("tr").getAttribute("data-i"), q = (S.params || [])[i]; if (!q) return;
+      seen[q.csvKey] = !seen[q.csvKey]; render();
+      var again = $('#ss-td-body tr[data-i="' + i + '"] [data-see]'); if (again) again.focus();
+      return;
+    }
     var del = e.target.closest("[data-del]");
     if (del) {
       var p = (S.params || [])[+del.closest("tr").getAttribute("data-i")]; if (!p) return;

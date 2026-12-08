@@ -21,7 +21,7 @@
   function newFile() {
     if (SS.testDataNewFile) SS.testDataNewFile();
     if (typeof closeDet === "function" && D && detOpen()) closeDet();
-    W.log = []; W.sel = new Set(); W.last = null; W.folded = {}; W.openOut = {}; W.q = ""; W.cur = null;
+    W.log = []; W.sel = new Set(); W.last = null; W.folded = {}; W.openOut = {}; W.q = ""; W.m = ""; W.st = ""; W.onlyOut = false; W.cur = null;
     S.leaveOut = { ads: true, options: true }; S.leaveOutIds = new Set();
     S.signIn = null; S.signInSkip = false;
     var q = $("#ss-q"); if (q) q.value = "";
@@ -248,6 +248,23 @@
     });
     return out;
   }
+  function matches(e, q) {
+    return (!q || e.url.toLowerCase().indexOf(q) !== -1) && (!W.m || e.method === W.m) && (!W.st || String(e.status || "").charAt(0) === W.st) && (!W.onlyOut || !!e.filtered || isOut(e));
+  }
+  function narrowed() { return !!(W.q || W.m || W.st || W.onlyOut); }
+  var STATUS = { 2: "2xx success", 3: "3xx redirect", 4: "4xx client error", 5: "5xx server error" };
+  function viewBar() {
+    var ms = [], ss = [];
+    reqs().forEach(function (e) { var c = String(e.status || "").charAt(0); if (ms.indexOf(e.method) === -1) ms.push(e.method); if (STATUS[c] && ss.indexOf(c) === -1) ss.push(c); });
+    function fill(sel, first, list, text, now) {
+      var h = '<option value="">' + first + "</option>" + list.sort().map(function (v) { return '<option value="' + esc(v) + '">' + esc(text(v)) + "</option>"; }).join("");
+      if (sel._h !== h) { sel.innerHTML = h; sel._h = h; }
+      sel.value = now;
+    }
+    fill($("#ss-fm"), "All methods", ms, String, W.m); fill($("#ss-fs"), "All statuses", ss, function (v) { return STATUS[v]; }, W.st);
+    var now = W.onlyOut ? "out" : prefs.showOut ? "all" : "in";
+    $$("#ss-show [data-show-req]").forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-show-req") === now)); });
+  }
   function build() {
     var q = W.q.toLowerCase(), showOut = !!prefs.showOut, rows = [], y = 0;
     var gs = groups(), anyTxn = (S.txns || []).length > 0;
@@ -255,18 +272,18 @@
     reqs().forEach(function (e) { if (!e.startMs) return; if (!t0 || e.startMs < t0) t0 = e.startMs; if (e.startMs + (e.dur || 0) > t1) t1 = e.startMs + (e.dur || 0); });
     W.span = { t0: t0, len: Math.max(1, t1 - t0) };
     gs.forEach(function (g, gi) {
-      var items = q ? g.items.filter(function (e) { return e.url.toLowerCase().indexOf(q) !== -1; }) : g.items;
-      if (q && !items.length) return;
+      var items = narrowed() ? g.items.filter(function (e) { return matches(e, q); }) : g.items;
+      if (narrowed() && !items.length) return;
       var ins = items.filter(function (e) { return !isOut(e); }), outs = items.filter(function (e) { return e.filtered; });
       var key = g.txn || "";
       var folded = !!W.folded[key];
-      var openOut = showOut || W.openOut[gi] || !!q;
+      var openOut = showOut || W.openOut[gi] || narrowed();
       var by = {};
       outs.forEach(function (e) { var w = why(e); by[w] = (by[w] || 0) + 1; });
       var whyAll = Object.keys(by).map(function (w) { return by[w] + " " + w; }).join(", ");
       var head = anyTxn || g.txn;
       // a group with a header: its "n left out" is the header's own button (shows / hides them) — no extra line (2026-11-27)
-      if (head) { rows.push({ k: "h", g: g, gi: gi, key: key, n: ins.length, nOut: items.length - ins.length, outs: outs.length, open: !!W.openOut[gi], fixed: showOut || !!q, why: whyAll, folded: folded, y: y }); y += H.h; }
+      if (head) { rows.push({ k: "h", g: g, gi: gi, key: key, n: ins.length, nOut: items.length - ins.length, outs: outs.length, open: !!W.openOut[gi], fixed: showOut || narrowed(), why: whyAll, folded: folded, y: y }); y += H.h; }
       if (folded) return;
       items.forEach(function (e) {
         if (!e.filtered || openOut) { rows.push({ k: "r", e: e, y: y }); y += H.r; }
@@ -323,7 +340,7 @@
       if (r.y > bot) break;
       html += rowHtml(r);
     }
-    if (!W.rows.length) html = '<p class="ss-empty">' + (W.q ? "No request address contains “" + esc(W.q) + "”." : "No requests.") + "</p>";
+    if (!W.rows.length) html = '<p class="ss-empty">' + (W.q && !W.m && !W.st && !W.onlyOut ? "No request address contains “" + esc(W.q) + "”." : narrowed() ? "No request matches what the list is showing." : "No requests.") + "</p>";
     inner.innerHTML = html;
   }
   var raf = 0;
@@ -332,14 +349,21 @@
     build(); draw();
     var all = reqs(), ins = all.filter(function (e) { return !isOut(e); }).length;
     $("#ss-req-n").textContent = ins + " in the script · " + (all.length - ins) + " left out";
-    var so = $("#ss-showout"); so.setAttribute("aria-pressed", String(!!prefs.showOut));
-    so.title = prefs.showOut ? "Hide left-out" : "Show left-out"; so.setAttribute("aria-label", so.title);
+    viewBar();
     var anyFold = Object.keys(W.folded).some(function (k) { return W.folded[k]; });
     var fa = $("#ss-fold-all"); fa.title = anyFold ? "Expand all" : "Collapse all"; fa.setAttribute("aria-label", fa.title);
     selbar();
   }
   $("#ss-q").addEventListener("input", function () { W.q = this.value.trim(); box.scrollTop = 0; renderReqs(); });
-  $("#ss-showout").addEventListener("click", function () { prefs.showOut = !prefs.showOut; SS.save(); renderReqs(); });
+  $("#ss-show").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-show-req]"); if (!b) return;
+    var v = b.getAttribute("data-show-req");
+    W.onlyOut = v === "out";
+    if (v !== "out") { prefs.showOut = v === "all" && !(prefs.showOut && b.getAttribute("aria-pressed") === "true"); SS.save(); }   // All again: back to In the script
+    box.scrollTop = 0; renderReqs();
+  });
+  $("#ss-fm").addEventListener("change", function () { W.m = this.value; box.scrollTop = 0; renderReqs(); });
+  $("#ss-fs").addEventListener("change", function () { W.st = this.value; box.scrollTop = 0; renderReqs(); });
   $("#ss-fold-all").addEventListener("click", function () {
     var anyFold = Object.keys(W.folded).some(function (k) { return W.folded[k]; });
     W.folded = {};
