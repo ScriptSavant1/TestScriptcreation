@@ -26,6 +26,11 @@
     var s = String(text == null ? "" : text).replace(/[^A-Za-z0-9 _.-]/g, "_").replace(/\s+/g, " ").trim().slice(0, 60);
     return /[A-Za-z0-9]/.test(s) ? s : "";
   }
+  // the download is named as the title shows the script (the server names it only when the name was changed on the page)
+  function zipName(shown, fromServer) {
+    var s = cleanName(shown).replace(/ /g, "_");
+    return s ? s + ".zip" : fromServer || "loadrunner_script.zip";
+  }
   // the choices that make the script; what a new file starts with
   function freshChoices(prefs) {
     var p = prefs || {}, ok = function (v, list, d) { return list.indexOf(v) >= 0 ? v : d; };
@@ -266,7 +271,7 @@
     }
     return out + esc(l.slice(at));
   }
-  var api = { signingOf: signingOf, usesFor: usesFor, esc: esc, plural: plural, serverKey: serverKey, cleanName: cleanName, freshChoices: freshChoices, keepSettings: keepSettings, filterRequests: filterRequests, groupRequests: groupRequests, stateOf: stateOf, needed: needed, tgText: tgText, mainFiles: mainFiles, fileOf: fileOf, tabFiles: tabFiles, fileGroups: fileGroups, codeRange: codeRange, valueGroups: valueGroups, sourceOf: sourceOf, howOf: howOf, domainNames: domainNames, shortAddress: shortAddress, choiceFields: choiceFields, plainFields: plainFields, errorText: errorText, readAs: readAs, usesFor: usesFor, placeAdded: placeAdded, colorLine: colorLine };
+  var api = { zipName: zipName, signingOf: signingOf, usesFor: usesFor, esc: esc, plural: plural, serverKey: serverKey, cleanName: cleanName, freshChoices: freshChoices, keepSettings: keepSettings, filterRequests: filterRequests, groupRequests: groupRequests, stateOf: stateOf, needed: needed, tgText: tgText, mainFiles: mainFiles, fileOf: fileOf, tabFiles: tabFiles, fileGroups: fileGroups, codeRange: codeRange, valueGroups: valueGroups, sourceOf: sourceOf, howOf: howOf, domainNames: domainNames, shortAddress: shortAddress, choiceFields: choiceFields, plainFields: plainFields, errorText: errorText, readAs: readAs, usesFor: usesFor, placeAdded: placeAdded, colorLine: colorLine };
   if (typeof document === "undefined") return api;
 
   // ── the page ──
@@ -395,7 +400,7 @@
         return fetch(t.data.downloadUrl).then(function (r) {
           if (!r.ok) throw new Error("gone");
           var m = /filename="([^"]+)"/.exec(r.headers.get("content-disposition") || "");
-          return r.blob().then(function (b) { t.zip = new File([b], m ? m[1] : "loadrunner_script.zip", { type: "application/zip" }); return t.zip; });
+          return r.blob().then(function (b) { t.zip = new File([b], zipName(nameNow(kind), m && m[1]), { type: "application/zip" }); return t.zip; });
         });
       };
       return get().catch(function () { return convert(kind, true).then(function (ok) { if (!ok) throw new Error("not updated"); return get(); }); });
@@ -556,14 +561,11 @@
   }
   function drawState(kind) { var b = document.querySelector("#" + PANEL[kind] + " .cx-state"); if (b) b.outerHTML = stateHtml(kind); var x = $(PANEL[kind]); if (x && x._parts) x._parts[0][1] = ""; }
   function barHtml(kind) {
-    var t = T[kind], ck = checks(kind), tg = t.data.threadGroups || [], users = tg.reduce(function (a, x) { return a + (Number(x.virtualUsers) || 0); }, 0), sub = [];
-    if (kind === "pm") sub.push(t.files.env ? "with " + t.files.env.name : "no environment"); else sub.push(plural(tg.length, "thread group") + " · " + plural(users, "user"));
-    if (kind === "jmx" && t.files.csv.length) sub.push(plural(t.files.csv.length, "data file"));
-    if (t.files.cert.length) sub.push(plural(t.files.cert.length, "certificate"));
+    var t = T[kind], ck = checks(kind), tg = t.data.threadGroups || [], users = tg.reduce(function (a, x) { return a + (Number(x.virtualUsers) || 0); }, 0);
     return '<div class="cx-bar"><div class="cx-title">' +
       (t.naming ? '<form data-form="name"><input id="cx-name" maxlength="60" spellcheck="false" autocomplete="off" aria-label="Script name" value="' + esc(nameNow(kind)) + '"><button class="ds-btn ds-btn-sm ds-btn-primary">Save</button><button type="button" class="ds-btn ds-btn-sm" data-act="noname">Cancel</button></form>'
         : '<button type="button" class="cx-name" data-act="name" title="Rename the script: the name is given to the .usr file' + (t.c.mode === "multi" ? " of every script" : "") + ' and to the ZIP"><b>' + esc(nameNow(kind)) + "</b>" + i("pen") + "</button>") +
-      '<small title="' + esc(t.files.main.name) + '">from ' + esc(t.files.main.name) + " · " + esc(sub.join(" · ")) + '</small></div><button type="button" class="ds-btn" data-dlg="files" title="Change, add or remove files, or convert another">' + i("file") + "Files</button>" + stateHtml(kind) +
+      (kind === "jmx" ? "<small>" + plural(tg.length, "thread group") + " · " + plural(users, "user") + "</small>" : "") + '</div><button type="button" class="ds-btn" data-dlg="files" title="Change, add or remove files, or convert another">' + i("file") + "Files</button>" + stateHtml(kind) +
       '<span class="cx-grow"></span><button type="button" class="cx-icon" data-act="undo" aria-label="Undo" title="Undo the last change (Ctrl+Z)"' + (t.undo.length ? "" : " disabled") + ">" + i("undo") + '</button><button type="button" class="cx-icon" data-act="redo" aria-label="Redo" title="Redo (Ctrl+Y)"' + (t.redo.length ? "" : " disabled") + ">" + i("redo") + "</button>" +
       (window.PerfxShell ? '<button type="button" class="ds-btn" data-act="plan" aria-label="Plan the load" title="Open this script in the Workload Modeller: Vusers, pacing and load generators">' + i("chart") + '<span class="cx-w2">Plan the load</span></button>' : "") +
       '<span class="cx-split"><button type="button" class="ds-btn ds-btn-primary" data-act="dl">' + i("down") + 'Download ZIP</button><button type="button" class="ds-btn ds-btn-primary" data-dlg="check" aria-label="Ready to download? ' + (ck ? plural(ck, "thing") + " worth a look" : "Everything is fine") + '" title="Ready to download?">' + (ck ? "<em>" + ck + "</em>" : i("ok")) + i("chev") + "</button></span></div>" +

@@ -4,6 +4,20 @@ All notable changes, newest first. "Not released yet" lists changes in the curre
 
 ## Not released yet
 
+### Portal
+
+#### Help brought up to date
+
+- Help covers access token reuse, Windows sign-in, the Download step and which signing choice uses lre-utils.dat.
+
+#### No file names under the script name
+
+- Postman / Bruno, JMeter and Script Studio no longer repeat the opened files under the script name. The converters list them under Files; JMeter still shows its thread groups and users; Script Studio still shows requests, transactions and sign-in (the file name is in the tooltip of that line).
+
+#### Converters: the ZIP has the script's name
+
+- Postman / Bruno and JMeter: Download ZIP now names the file after the script name shown in the title. Before, it was `loadrunner_script.zip` unless the name had been changed on the page.
+
 ### Script generation
 
 #### VuGen converter: the access token is reused

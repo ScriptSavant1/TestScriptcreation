@@ -52,7 +52,7 @@ const ok = (name, c, more) => { n++; if (!c) fails++; if (!c || process.argv.inc
     await load('rich-shop.har');
     ok('two rows above the panels, and they fill the window', await p.evaluate(() => { const q = document.getElementById('ss-cols').getBoundingClientRect(); return q.top < 120 && Math.abs(q.bottom - innerHeight) < 4; }));
     ok('up to date, no Undo yet', /Up to date/.test(await txt('#ss-state')) && !(await p.locator('#ss-undo').isEnabled()) && !(await p.locator('#ss-redo').isEnabled()));
-    ok('what it was made from', /from rich-shop\.har · 8 of 21 requests · 4 transactions · Bearer/.test(await txt('#ss-from')), await txt('#ss-from'));
+    ok('what it was made from', /^8 of 21 requests · 4 transactions · Bearer/.test(await txt('#ss-from')), await txt('#ss-from'));
     ok('each step has its count', (await p.locator('#ss-steps em:visible').allInnerTexts()).length === 4);
 
     // name

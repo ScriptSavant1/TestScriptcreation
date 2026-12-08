@@ -18,7 +18,6 @@
  *   generators/advancedScriptGenerator.js   → DevWeb
  *   generators/webHttpScriptGenerator.js    → VuGen Web HTTP/HTML
  *
- * @see Docs/archive/plans/REARCHITECTURE-PLAN.md — Phase 2
  */
 
 // ─── Shared patterns ──────────────────────────────────────────────────────────

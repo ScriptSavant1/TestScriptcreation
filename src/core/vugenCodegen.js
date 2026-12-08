@@ -28,7 +28,6 @@
  *   generators/webHttpScriptGenerator.js  → _vugen.*
  *   web/public/VuGen-Script-Studio-app.js → VugenCodegen.*
  *
- * @see Docs/archive/plans/REARCHITECTURE-PLAN.md — Phase 3
  * @see https://admhelp.microfocus.com/vugen/en/26.1/help/function_reference/
  */
 

@@ -180,3 +180,11 @@ describe('JWT and DPoP signing choice (lre)', () => {
     }
   });
 });
+
+test('the download is named as the title shows the script', () => {
+  const App = require('../../src/web/public/portal/converter-app.js');
+  expect(App.zipName('JWT PS256 OAuth Flow - 20 API Example', 'loadrunner_script.zip')).toBe('JWT_PS256_OAuth_Flow_-_20_API_Example.zip');
+  expect(App.zipName('Shop flow', 'Shop_flow.zip')).toBe(require('../../src/core/scriptSettings').safeZipName('Shop flow'));
+  expect(App.zipName('a/b:c', '')).toBe(require('../../src/core/scriptSettings').safeZipName('a/b:c'));
+  expect(App.zipName('***', 'loadrunner_script.zip')).toBe('loadrunner_script.zip');
+});

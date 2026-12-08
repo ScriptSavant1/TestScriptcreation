@@ -166,11 +166,9 @@
   function fileBar() {
     var es = S.entries1 || [];
     var reqs = es.filter(function (e) { return !e.isMarker; });
-    $("#ss-file-name").textContent = S.har1Name || "";
-    $("#ss-file-name").title = S.har1Name || "";
     var src = S.isNetLog1 ? "NetLog file" : sourceLabel(es, S.har1, S.harPages);
-    if (S.har2) src += " · second recording: " + (S.har2Name || "") + " (diff mode)";
-    $("#ss-file-src").textContent = " · " + src; $("#ss-from").title = (S.har1Name || "") + " · " + src;
+    if (S.har2) src += " · with a second recording (diff mode)";
+    $("#ss-file-src").textContent = " · " + src; $("#ss-from").title = (S.har1Name || "") + (S.har2 ? " + " + (S.har2Name || "") : "") + " · " + src;
     $("#ss-k-in").textContent = reqs.filter(SS.inScript).length;
     $("#ss-k-all").textContent = reqs.length;
     var tx = (S.txns || []).length; $("#ss-k-tx").textContent = tx; $("#ss-k-txw").textContent = tx === 1 ? "transaction" : "transactions";

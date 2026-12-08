@@ -2,7 +2,7 @@
 
 /**
  * The converter (Postman / Bruno / JMeter into VuGen Web HTTP/HTML) writes the lre_ helper calls for JWT and DPoP (step C4 of
- * Docs/redesign/lre-helpers-design.md). Four synthetic collections go through the real command-line converter; then the calls it wrote
+ * Docs/technical/LRE-HELPERS-DESIGN.md). Four synthetic collections go through the real command-line converter; then the calls it wrote
  * into vuser_init.c and Action.c are CARRIED OUT, two iterations, with the helpers compiled with gcc and the JavaScript run on the real
  * lre-utils.js in an engine that is emptied at every iteration. What comes out is verified with Node's crypto:
  *

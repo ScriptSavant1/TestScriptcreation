@@ -2,7 +2,7 @@
 
 /**
  * The lre_ helpers (C, in shared/vugen-codegen.js as LRE_HELPERS_C) for JWT, DPoP and PKCE. Nothing in the generators
- * uses them yet (design: Docs/redesign/lre-helpers-design.md, step C1). These tests do three things:
+ * uses them yet (design: Docs/technical/LRE-HELPERS-DESIGN.md, step C1). These tests do three things:
  *
  *   1. read the C text and the lines the writers make (always run)
  *   2. compile the C text with gcc, and run the helpers against a stand-in for VuGen's C functions; the calls the

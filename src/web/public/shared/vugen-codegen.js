@@ -28,7 +28,6 @@
  *   generators/webHttpScriptGenerator.js  → _vugen.*
  *   web/public/VuGen-Script-Studio-app.js → VugenCodegen.*
  *
- * @see Docs/archive/plans/REARCHITECTURE-PLAN.md — Phase 3
  * @see https://admhelp.microfocus.com/vugen/en/26.1/help/function_reference/
  */
 
@@ -233,7 +232,7 @@
   // The C text goes into globals.h of a script that uses one of them (the converter and Script Studio both write it
   // from here); the call writers below give the lines a generator puts in Action. Every JavaScript name the helpers
   // use already exists in lre-utils.js, so old and new scripts work with the same library. Design:
-  // Docs/redesign/lre-helpers-design.md; proof: tests/unit/lreHelpersC.test.js (the C text is compiled, run against
+  // Docs/technical/LRE-HELPERS-DESIGN.md; proof: tests/unit/lreHelpersC.test.js (the C text is compiled, run against
   // the real library and compared with what the generators wrote before).
   var LRE_RAW = String.raw`/* ==================================================================
    lre_ helpers: JWT (PS256), DPoP and PKCE through lre-utils.js

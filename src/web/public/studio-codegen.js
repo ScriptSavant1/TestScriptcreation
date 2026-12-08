@@ -2899,7 +2899,7 @@ function genActionC(entries, correlations) {
       }
       const athArg = dk === "dpop" && tokenJs ? ", " + tokenJs : "";
       // lre_dpop(out, url with {params}, method, token): loads lre-utils.js and starts the key when this iteration's
-      // engine has not got them yet (shared/vugen-codegen.js, Docs/redesign/lre-helpers-design.md). The token is the
+      // engine has not got them yet (shared/vugen-codegen.js, Docs/technical/LRE-HELPERS-DESIGN.md). The token is the
       // parameter the request presents ({name}) or the recorded one; none for DPoP-PF and for the token request.
       const tokenArg = dk === "dpop" ? (authU ? "{" + authU.name + "}" : authM ? authM[1] : "") : "";
       const helperLine = VugenCodegen.lreDpopCall(resultParam, htuC, e.method, tokenArg, "\t");
