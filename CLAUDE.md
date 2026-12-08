@@ -179,7 +179,7 @@ Parity check on recordings: `regression-tests/tools/audit/hx-parity.js <files>` 
 HAR pages[]/pageref → synthetic isMarker entries injected by `_injectPagerefMarkers` in both Studio and the HAR reading engine's detectMarkers().
 The PerfX Chrome/Edge extension (`perfx-recorder-extension/`) was removed from the repo and its history — do not recreate it.
 
-### Workload Modeller (separate module — plan: workload-modeller/docs/IMPLEMENTATION-PLAN.md)
+### Workload Modeller (separate module — formulas: workload-modeller/docs/SPEC.md)
 | File | Purpose |
 |------|---------|
 | `workload-modeller/engine/workload-engine.js` | UMD `WorkloadEngine.model(input)` — every formula (TPS = Vusers × T ÷ pacing; auto pacing with headroom; ramp; schedule simulation; load generators with CPU and memory added up apart; checks with `gid` + `field`); `packPool` assigns scripts to machines → `res.machines` (LG1 …) and each group's `lgs` |
@@ -212,7 +212,7 @@ Proof: `developer-tools/tests/` and `regression-tests/tools/devtools/walk.js`.
 | File | Purpose |
 |------|---------|
 | `lre-results-analyser/README.md` | How to use (portal + CLI), methods, layout, validation steps |
-| `lre-results-analyser/docs/IMPLEMENTATION-PLAN.md` | Phases 0–6, outputs, architecture (browser-side, nothing uploaded) |
+| `lre-results-analyser/docs/TECHNICAL-DESIGN.md` | How the raw results are read and every figure calculated (browser-side, nothing uploaded) |
 | `lre-results-analyser/engine/*.js` | UMD engine (`LreRA.*`): parsers, eve decoder (transactions = sub-types 12586944/12586945/12619721, RT = end−start s; 762 = data points), txnames (internal id → name via sum_data graph), collector/hist, dat, insights, analyse (`analyse()`, `applySettings()`, `redact()`) |
 | `lre-results-analyser/report/*.js` | Shared by page + CLI: format, charts (ECharts options), xlsx, docx, html |
 | `lre-results-analyser/web/` | Page (`index.html`, `app.js`, `app.css`), `worker.js`, `zip.js` (ZIP64 streaming), `vendor/`. Header: one **Export** menu (`#btn-more` / `#menu-more`, every `[data-export]`; "Preparing…" on `#btn-more-l`). Transactions: SLA box beside the name only while `state.slaEdit` (**Set SLAs**, `#tx-sla-edit`) or once an SLA is set; Result / Apdex once one is set. Insights: tab count "n high", `[data-sev]` filters (`state.insFilter`). Charts: `#chart-jump` row; two columns from 1600 px. Proof for any page change: `regression-tests/tools/analyser/behave.js` (old vs new) + `audit/review.js --only=analyser` |

@@ -35,7 +35,7 @@ Windows (16 vCPU, 32 GB), or another machine. The list is `LG_TYPES` in `web/app
 | `engine/` | `workload-engine.js` (every formula) and `script-reader.js` (script ZIPs and HAR) — UMD, browser and Node |
 | `web/` | The page: `index.html`, `app.css`, `app.js` (model and screen), `excel.js` (Excel files), `page.js` (page behaviour) |
 | `tests/` | Jest tests (engine, review fixes, script reader) |
-| `docs/` | [User guide](docs/USER-GUIDE.md) (also every formula, with a worked example), [spec](docs/SPEC.md), [implementation plan](docs/IMPLEMENTATION-PLAN.md), [table and Excel plan](docs/TABLE-AND-EXCEL-PLAN.md) |
+| `docs/` | [User guide](docs/USER-GUIDE.md) (also every formula, with a worked example), [spec](docs/SPEC.md) |
 
 Shared with the rest of PerfX Studio, never copied: `portal/ds.css` (design system), `portal/frame-guard.js`,
 `portal/track.js`, and the Results Analyser's `web/zip.js` and `web/vendor/exceljs.min.js` (the Excel library is loaded

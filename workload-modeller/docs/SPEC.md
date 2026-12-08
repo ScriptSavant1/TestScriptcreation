@@ -1,7 +1,6 @@
 # Workload Modeller — calculation spec
 
 Status: built. Every formula is in `engine/workload-engine.js`; the page is `web/`; the script reader `engine/script-reader.js`.
-Nothing is in the portal yet; implementation starts after review.
 
 ## 1. The rule
 
@@ -349,7 +348,6 @@ All scripts at once: choose or drop any number of files; each script becomes (or
 
 ## 10. Implementation
 
-Built as its own module in PerfX Studio: the phases, the impact analysis and the measurements are in
-`IMPLEMENTATION-PLAN.md`; the Cards / Table views and the simpler Excel sheet (Part B) in `TABLE-AND-EXCEL-PLAN.md`.
+Built as its own module in PerfX Studio.
 Later ideas: "Use measured values" (response times and load-generator capacity from the Results Analyser), a Word
 summary, and applying pacing / think time to a script's runtime settings (default.cfg / rts.yml).

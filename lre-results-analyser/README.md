@@ -10,7 +10,6 @@ from the command line for runs of hundreds of GB.
 
 - User guide (admins, testers, non-technical readers): [docs/USER-GUIDE.md](docs/USER-GUIDE.md) · [docs/USER-GUIDE.html](docs/USER-GUIDE.html)
 - Technical design for developers (data flow, every calculation, granularity): [docs/TECHNICAL-DESIGN.md](docs/TECHNICAL-DESIGN.md)
-- Plan and phases: [docs/IMPLEMENTATION-PLAN.md](docs/IMPLEMENTATION-PLAN.md)
 - File formats: [docs/SPEC-file-formats.md](docs/SPEC-file-formats.md) and [docs/SPEC-RawData-eve-REVERSE-ENGINEERED.md](docs/SPEC-RawData-eve-REVERSE-ENGINEERED.md)
 
 **Status:** Phases 0–5 are built and validated against LRE Analysis on runs 59 and 2144 (see

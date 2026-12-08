@@ -324,7 +324,7 @@ Documentation inside the repository:
 | Bug tracker | [BUGS.md](BUGS.md), older versions in [BUGS-ARCHIVE.md](BUGS-ARCHIVE.md) |
 | CDP Recorder | [cdp-recorder/README.md](cdp-recorder/README.md) |
 | Results Analyser | [lre-results-analyser/README.md](lre-results-analyser/README.md), [user guide](lre-results-analyser/docs/USER-GUIDE.md) |
-| Workload Modeller | [workload-modeller/README.md](workload-modeller/README.md), [implementation plan](workload-modeller/docs/IMPLEMENTATION-PLAN.md) |
+| Workload Modeller | [workload-modeller/README.md](workload-modeller/README.md), [calculation spec](workload-modeller/docs/SPEC.md) |
 | Regression tests | [regression-tests/README.md](regression-tests/README.md) |
 
 The Help & guides section inside the portal is the authoritative user-facing help.
