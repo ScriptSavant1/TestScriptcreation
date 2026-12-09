@@ -324,13 +324,14 @@
   // already has, the built-in way as the fallback). Automatic is the default; a choice of Built-in is remembered per browser.
   // genLreHelpersH reads S.lreEngine (unset = built-in).
   function lreNow() { return prefs.lre === "builtin" ? "builtin" : "native"; }
+  function signingUsed() { return Object.keys(S.scripts || {}).some(function (k) { return /\blre_(dpop|jwt|pkce)\w*\s*\(/.test(String(S.scripts[k])); }); }
   function lreShow() {
     var v = lreNow(), w = $("#ss-lre-w");
     S.lreEngine = v === "native" ? "native" : undefined;
     if (!w) return;
     $$("#ss-lre [data-lre]").forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-lre") === v)); });
-    w.hidden = S.format === "devweb";
-    $("#ss-lre-note").textContent = v === "native"
+    w.hidden = S.format === "devweb" || !signingUsed();   // only a script that signs a JWT or a DPoP proof has something to choose
+    $("#ss-lre").title = $("#ss-lre-note").textContent = v === "native"
       ? "Signs with the OpenSSL library VuGen already has: much faster, and the script needs no extra file. Only matters for scripts that sign a JWT or a DPoP proof."
       : "Signs with the script's own JavaScript file (lre-utils.dat), as before. Slower, and the file has to be set up in VuGen.";
   }
@@ -361,7 +362,7 @@
     var pend = (S.advisorCandidates || []).filter(function (c) { return c.status === "pending"; }).length;
     if (pend) out.push({ warn: true, text: plural(pend, "correlation suggestion") + " not reviewed yet", go: "corr" });
     var tk = SS.corrTicked ? SS.corrTicked() : 0;
-    if (tk) out.push({ warn: true, text: plural(tk, "value") + " ticked in Correlate but not added to the script yet", go: "corr" });
+    if (tk) out.push({ warn: true, text: plural(tk, "value") + ((S.correlations || []).length ? " more" : "") + " ticked in Correlate but not added to the script yet", go: "corr" });   // "more": the ones Studio already put in the script are counted apart
     if (S.harWarning) out.push({ warn: true, text: "The recording has a note — read it before you run the script", go: "notice" });
     var bad = failedNow();
     if (bad.length) out.push({ warn: true, text: plural(bad.length, "request") + " in the script failed when recorded (" + bad.slice(0, 3).map(function (e) { return "#" + e.id + " " + e.status; }).join(", ") + (bad.length > 3 ? " …" : "") + ") — check before you run it", go: "fail" });
@@ -530,22 +531,23 @@
     var reqs = (S.entries1 || []).filter(function (e) { return !e.isMarker; });
     var corr = (S.correlations || []).filter(function (c) { return !c._suppressed; }).length;
     var params = (S.params || []).length;
+    var waiting = SS.corrTicked ? SS.corrTicked() : 0;
+    if (!waiting) waiting = (S.advisorCandidates || []).filter(function (c) { return c.status === "pending"; }).length;
+    var corrNote = corr ? "in the script" : waiting ? "none added yet" : "nothing to add";   // what still waits is the warning above
     var tiles = [["Requests", reqs.filter(SS.inScript).length, "of " + reqs.length + " recorded", 1],
       ["Transactions", (S.txns || []).length, "in the script", 1],
-      ["Correlations", corr, corr ? "captured while it runs" : "nothing is captured", 2],
+      ["Correlations", corr, corrNote, 2],
       ["Test data", params, params ? plural(params, "parameter").replace(/^\d+ /, "") : "no typed values", 3]];
     $("#ss-done-tiles").innerHTML = tiles.map(function (t) {
       return '<button type="button" class="ss-done-k" data-step-go="' + t[3] + '"><small>' + t[0] + "</small><b>" + t[1] + "</b><span>" + esc(t[2]) + "</span></button>";
     }).join("");
-    var edit = function (what, label) { return ' <button type="button" class="ds-btn ds-btn-sm ds-btn-ghost ss-icon" data-done-edit="' + what + '" aria-label="' + label + '" title="' + label + '"><svg class="i"><use href="#i-edit"/></svg></button>'; };
+    // the script's own choices in one line (the name, format and think time are changed in the bar above, once)
     var win = !!(S.auth && /^(kerberos|negotiate|ntlm)$/.test(S.auth.type));
-    var rows = [["Script name", esc(SS.scriptName()) + edit("name", "Rename the script")],
-      ["Format", S.format === "webhttp" ? "VuGen Web HTTP/HTML" : S.format === "devweb" ? "DevWeb" : "Both"],
-      ["Sign-in", S.auth ? esc((AUTH[S.auth.type] || S.auth.type) + (S.auth.chosen ? " (chosen by you)" : " (found in the recording)")) : "None"],
-      ["Think time", esc($("#ss-think-now").textContent) + edit("think", "Change the think time")],
-      ["Run-time settings", win ? "Integrated authentication on" : "Standard"]];
-    $("#ss-done-sum").innerHTML = rows.map(function (r) { return "<dt>" + r[0] + "</dt><dd>" + r[1] + "</dd>"; }).join("");
-    $$("#ss-done-fmt [data-done-fmt]").forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-done-fmt") === S.format)); });
+    var parts = ['<b>' + esc(SS.scriptName()) + '</b>', S.format === "webhttp" ? "VuGen Web HTTP/HTML" : S.format === "devweb" ? "DevWeb" : "Both formats",
+      "think time " + esc($("#ss-think-now").textContent), win ? "integrated authentication on" : "standard run-time settings"];
+    if (S.auth && !win) parts.splice(2, 0, "sign-in: " + esc(AUTH[S.auth.type] || S.auth.type));
+    $("#ss-done-sum").innerHTML = parts.join('<i aria-hidden="true">·</i>') +
+      ' <button type="button" class="ds-btn ds-btn-sm ds-btn-ghost" data-done-edit="think" title="Change the format and the think time"><svg class="i"><use href="#i-edit"/></svg>Change settings</button>';
     $("#ss-done-dl-t").textContent = "Download " + SS.scriptName() + ".zip";
   }
   var FILE_WHAT = { "Action.c": ["Script", "The script: transactions and requests"], "vuser_init.c": ["Script", "Runs once for each user, at the start"],
@@ -571,7 +573,7 @@
     $("#ss-done-fh").textContent = "Files in the ZIP · " + rows.length;
     $("#ss-done-files").innerHTML = rows.map(function (r) {
       var what = fileWhat(r[0]);
-      return '<li><button type="button" data-file="' + esc(r[1]) + '" title="Show ' + esc(r[0]) + '"><code>' + esc(r[0]) + '</code><em>' + what[0] + "</em><span>" + esc(what[1]) + '</span><svg class="i"><use href="#i-eye"/></svg></button></li>';
+      return '<li><button type="button" data-file="' + esc(r[1]) + '" title="Show ' + esc(r[0]) + '"><code>' + esc(r[0]) + '</code><svg class="i"><use href="#i-eye"/></svg><span>' + esc(what[1]) + '</span></button></li>';
     }).join("");
   }
   $("#ss-done-tiles").addEventListener("click", function (e) { var b = e.target.closest("[data-step-go]"); if (b) SS.step(+b.getAttribute("data-step-go")); });
@@ -584,10 +586,6 @@
     var b = e.target.closest("[data-done-edit]"); if (!b) return;
     e.stopPropagation();   // not a press outside the pop-up it opens
     $(b.getAttribute("data-done-edit") === "name" ? "#ss-name-btn" : "#ss-think-btn").click();
-  });
-  $("#ss-done-fmt").addEventListener("click", function (e) {
-    var b = e.target.closest("[data-done-fmt]"); if (!b) return;
-    $('#ss-fmt [data-fmt="' + b.getAttribute("data-done-fmt") + '"]').click();   // the one format switch
   });
   // step 4, right column: the script files with their code — the Script tab's own files (#code-tabs: each calls
   // switchTab(this, key)) read from the engine's S.scripts[key]; nothing is written to the engine

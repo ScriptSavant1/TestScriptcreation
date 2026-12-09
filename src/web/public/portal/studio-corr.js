@@ -252,7 +252,11 @@
     var high = all().filter(function (c) { return shown(c) && c.status === "pending" && c.confidence === "high"; }).length;
     $("#ss-cr-high").disabled = !high;
     $("#ss-cr-clear").disabled = !n;
+    // a short list needs no search, type or confidence filter, and one tick is cleared by unticking it
+    $("#ss-cr-tools").classList.toggle("ss-cr-few", all().length <= FEW);
+    $("#ss-cr-clear").hidden = n < 2;
   }
+  var FEW = 6;
 
   // ── the table's controls ──
   var body = $("#ss-cr-body");

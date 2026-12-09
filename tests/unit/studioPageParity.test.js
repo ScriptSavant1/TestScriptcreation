@@ -214,6 +214,30 @@ describe('Script Studio — steps fit the window', () => {
     expect(fn).toContain('S.scripts[doneKey]');
     expect(fn).not.toMatch(/S\.\w+\s*=[^=]/);
   });
+  test('step 4 says each fact once: one Download and one Workload Modeller (the footer), the format only in the settings pop-up', () => {
+    expect(css).toMatch(/body\.ss-step-4 :is\(#ss-filebar \.ss-split, #ss-wm\) \{ display: none; \}/);   // only on step 4: steps 1 to 3 keep the bar's Download
+    expect(css.match(/\.ss-split[^{]*\{ display: none/g)).toHaveLength(1);   // that rule is the only one that hides it
+    expect(html).not.toContain('id="ss-done-fmt"');
+    expect(html).toContain('id="ss-done-sum"');
+    expect(html.split('id="ss-dl"').length - 1).toBe(1);   // the bar's button stays in the page (the footer's one clicks it)
+    expect(page).toContain('none added yet');   // the Correlations tile; what still waits is the warning above it
+  });
+  test('quieter pages: defaults as plain text, one control group in the bar, a short Correlate list without filters', () => {
+    const td = read('portal/studio-testdata.js'), corr = read('portal/studio-corr.js');
+    expect(td).toContain('" is-set"');                                   // a changed choice keeps its full look
+    expect(css).toMatch(/\.ss-td tbody tr:not\(:hover\):not\(:focus-within\) \.ss-sel:not\(\.is-set\)/);
+    expect(css).toContain('@media (hover: hover) and (pointer: fine)');   // touch screens keep the full controls
+    expect(html).toContain('id="ss-td-one"');                             // the one-row note on the Test data step itself
+    const grp = html.slice(html.indexOf('class="ss-grp"'), html.indexOf('class="ss-split"'));
+    ['ss-open-another', 'ss-hx', 'ss-wm'].forEach((id) => expect(grp).toContain('id="' + id + '"'));
+    expect(corr).toContain('var FEW = 6;');
+    // sign-in and JWT / DPoP signing are in the step row, not hidden in the format and think time pop-up
+    const pop = html.slice(html.indexOf('id="ss-think-pop"'), html.indexOf('class="ss-grp"'));
+    const tools = html.slice(html.indexOf('id="ss-tools"'), html.indexOf('id="ss-signin-ask"'));
+    ['ss-signin-type', 'ss-lre-w'].forEach((id) => { expect(pop).not.toContain('id="' + id + '"'); expect(tools).toContain('id="' + id + '"'); });
+    expect(page).toContain('w.hidden = S.format === "devweb" || !signingUsed();');
+    expect(css).toMatch(/\.ss-corr-tools\.ss-cr-few :is\(\.ss-cr-q, #ss-cr-type, #ss-cr-conf, #ss-cr-high\)/);
+  });
 });
 
 // Plan the load in Workload Modeller: the same ZIP as Download ZIP, built with a collector (nothing downloaded) and

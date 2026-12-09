@@ -159,8 +159,10 @@
       '<span class="adv-where">' + esc(LOC[u[0].location] || u[0].location) + " " + esc(u[0].key || "") + "</span>" + (u.length > 1 ? ' <span class="ss-muted">+' + (u.length - 1) + " more</span>" : "") +
       (covered && by ? '<small class="ss-td-corr"><svg class="i"><use href="#i-info"/></svg>The script reads it from the page instead (correlation <code>' + esc(by) + "</code>): this parameter is not used. Remove it, or take the correlation out.</small>" : "");
   }
+  // a choice that is the default is drawn quiet (plain text until the row is hovered or focused): twelve rows of the same three
+  // words are noise; a choice the user changed keeps its full look
   function sel(field, val, opts, label) {
-    return '<select class="ss-field ss-sel" data-set="' + field + '" aria-label="' + label + '">' + opts.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === val ? " selected" : "") + ">" + o[1] + "</option>"; }).join("") + "</select>";
+    return '<select class="ss-field ss-sel' + (val === opts[0][0] ? "" : " is-set") + '" data-set="' + field + '" aria-label="' + label + '">' + opts.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === val ? " selected" : "") + ">" + o[1] + "</option>"; }).join("") + "</select>";
   }
   var seen = {};   // the secret values the user asked to see, by parameter
   function secretOf(p) { return !/^<enter_/.test(String(p.value)) && TestData.isSecret([p.csvKey, p.name || ""]); }
@@ -201,7 +203,10 @@
         '<td><button type="button" class="ds-btn ds-btn-xs ds-btn-ghost ss-icon" data-del aria-label="Remove the parameter ' + esc(p.csvKey) + '" title="Remove: the recorded value stays in the script"><svg class="i"><use href="#i-x"/></svg></button></td></tr>';
     }).join("");
     $("#ss-td-table").hidden = !ps.length;
-    $("#ss-td-prev").innerHTML = preview(ps);
+    var one = ps.length ? TestData.oneRowFiles(ps, _paramFile) : { one: [], all: 0 }, bar = $("#ss-td-one");
+    bar.hidden = !one.one.length;
+    bar.querySelector("span").textContent = (one.one.length === one.all ? "Every parameter has one row, so every user sends the same values." : plural(one.one.length, "data file") + " with one row only: its users send the same values.") + " Download as Excel, add a row for each user, then upload it.";
+    $("#ss-td-prev").innerHTML = one.all && one.one.length === one.all ? "" : preview(ps);   // one row everywhere: the table above already shows every value
     $("#ss-data-empty").hidden = !!ps.length;
     var files = typeof genParamDataFiles === "function" && ps.length ? Object.keys(genParamDataFiles()) : [];
     var ext = S.format === "devweb" ? ".csv" : ".dat";

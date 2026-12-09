@@ -162,7 +162,14 @@ describe('text', () => {
   });
 });
 
-describe('JWT and DPoP signing choice (lre)', () => {
+describe('JWT and DPoP signing choice (lre): shown beside Think time only for a script that signs', () => {
+  test('signsIn: lre_helpers.h among the files of the answer', () => {
+    expect(A.signsIn({ files: [{ path: 'Action.c' }, { path: 'lre_helpers.h' }] })).toBe(true);
+    expect(A.signsIn({ files: [{ path: 'sub/lre_helpers.h' }] })).toBe(true);
+    expect(A.signsIn({ files: [{ path: 'Action.c' }, { path: 'globals.h' }] })).toBe(false);
+    expect(A.signsIn({ files: [{ path: 'my_lre_helpers.h' }] })).toBe(false);
+    for (const v of [null, undefined, {}, { files: null }]) expect(A.signsIn(v)).toBe(false);
+  });
   test('native unless built-in is chosen; only the two known values are taken', () => {
     expect(A.freshChoices().lre).toBe('native');
     expect(A.freshChoices({ lre: 'builtin' }).lre).toBe('builtin');

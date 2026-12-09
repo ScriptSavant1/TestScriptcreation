@@ -155,8 +155,10 @@ const ok = (name, c, more) => { n++; if (!c) fails++; if (!c || process.argv.inc
     await p.locator('#ss-td-body [data-set=take]').first().selectOption('random'); await settle(); await undo('how a value is taken', s2);
     // ── download ──
     await click('#ss-steps [data-step="4"]'); await p.waitForTimeout(200); ok('Download fits the window', await p.evaluate(() => { const q = document.querySelector('.ss-done-card').getBoundingClientRect(); return q.bottom <= innerHeight + 1 || document.getElementById('ss-done').scrollHeight > document.getElementById('ss-done').clientHeight; })); ok('no Filters on the other steps', !(await vis('#ss-filters-btn')));
-    await click('#ss-dl-more'); ok('Ready to download?', await vis('#ss-ready')); await p.keyboard.press('Escape');
+    ok('step 4: one Download (the footer), none in the bar', !(await vis('#ss-dl')) && await vis('#ss-done-dl'));
     await click('#ss-steps [data-step="1"]'); await settle();
+    ok('steps 1 to 3 keep the Download in the bar', await vis('#ss-dl'));
+    await click('#ss-dl-more'); ok('Ready to download?', await vis('#ss-ready')); await p.keyboard.press('Escape');
 
     // ── another recording, notes ──
     await click('#ss-open-another'); ok('the open one is named', await vis('#ss-resume') && /rich-shop/.test(await txt('#ss-resume-name'))); await click('#ss-resume-go'); ok('back to it', await vis('#ss-cols'));

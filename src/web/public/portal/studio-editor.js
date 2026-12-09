@@ -802,13 +802,14 @@
     $("#ss-ed-h").textContent = adding ? (c.varName || "New correlation") : c.varName;
     $("#ss-ed-tag").textContent = adding ? "Manual" : c._applied ? (c._engineCorr ? (c._fixed ? "In the script · made while it runs" : "In the script · found by Studio") : c._gen ? "In the script · a new UUID" : "In the script") : c._gen ? "A new UUID" : isList(c) ? "List" : c._edit ? "Changed by you" : c._explorer ? "From HAR Explorer" : c._paste ? "From Paste & Detect" : c._manual ? "Manual" : "";
     $("#ss-ed-pos").textContent = at >= 0 ? (at + 1) + " of " + list.length : "";
-    $("#ss-ed-prev").hidden = $("#ss-ed-next").hidden = adding;
+    $("#ss-ed-prev").hidden = $("#ss-ed-next").hidden = adding || list.length < 2;   // one value: nothing to move to
+    if (list.length < 2) $("#ss-ed-pos").textContent = "";
     $("#ss-ed-prev").disabled = at <= 0; $("#ss-ed-next").disabled = at < 0 || at >= list.length - 1;
     values(list);
     $("#ss-ed-back").lastChild.textContent = adding ? "Cancel" : "Back to the list";
     // why, in plain words
     var why;
-    if (adding) why = "<b>Add a value yourself.</b> Choose the request whose response has it, then select the value on the right — or click one of the marked values. How it is read, its name and where it is sent back fill in.";
+    if (adding) why = "<b>Add a value yourself.</b> Choose the request, then select the value on the right (or click a marked one).";
     else {
       why = !us.length ? "<b>No later request sends this value back</b>, so there is nothing to correlate. Skip it."
         : editing && editing.id === c.id ? "<b>Changing it.</b> It is out of the script until you click <b>Save to the script</b>; <b>Cancel</b> puts it back as it was."
@@ -816,7 +817,7 @@
         : c._fixed && c._applied ? "<b>Made while the script runs.</b> The script creates this value itself (a PKCE code verifier or challenge, or a list it rebuilds) — it is not read from a response, so there is nothing to change here. Sent in " + plural(us.length, "place") + "; or " + '<button type="button" class="adv-req-link" id="ss-ed-out">take it out of the script</button> (Undo puts it back).'
         : c._applied ? "<b>This value is in the script.</b> It is read from the response below and sent back in " + plural(us.length, "place") + ". Click <b>Edit</b> to change how it is read, its name or its response; or " + '<button type="button" class="adv-req-link" id="ss-ed-out">take it out of the script</button> (Undo puts it back).'
         : c._browser && !c._gen ? "<b>Made in the browser.</b> No response sends this value before it is first sent — a script in the page made it (a hash, an id), so it is not read from a response. Sent in " + plural(us.length, "place") + ". Skip it; if you know a response that has it, choose it below and select the value."
-        : c.confidence === "high" ? "<b>An earlier response sends this value</b> and " + plural(us.length, "later place") + " send it back. A new user gets a new value, so the script must read it from the response each time."
+        : c.confidence === "high" ? "<b>An earlier response sends this value</b> and " + plural(us.length, "later place") + " send it back, so the script reads it from the response each time."
         : "<b>It looks like a " + esc(String(c.valueType || "token")) + "</b> by its shape, and " + plural(us.length, "later place") + " send it back. No earlier response was found that sends it: check the response, or use Can't find a value?";
       if (isList(c)) why += " It is a list: its options are below.";
     }

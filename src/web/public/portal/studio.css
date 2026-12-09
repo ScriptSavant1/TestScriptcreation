@@ -1370,8 +1370,9 @@ body:has(#ss-selbar:not([hidden])) #ss-step-next, body:has(#ss-name-f:not([hidde
 .ss-signin-ask:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px 8px; margin-left: auto; min-width: 0; font-size: var(--ds-fs-sm); font-weight: 600; }
 .ss-set-pop .ss-lbl { font-size: var(--ds-fs-sm); font-weight: 600; color: var(--ds-text); }
 .ss-set-pop #ss-fmt, .ss-set-pop #ss-lre { justify-self: start; }
-/* the JWT / DPoP signing choice (Web HTTP/HTML only): its label, buttons and note are rows of the pop-up's grid, like the ones above */
-.ss-set-pop #ss-lre-w:not([hidden]) { display: contents; }
+/* JWT / DPoP signing: in the step row beside Sign-in, shown only for a Web HTTP/HTML script that signs (studio-page.js lreShow) */
+.ss-tools > .ss-lre-w:not([hidden]) { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: var(--ds-fs-sm); font-weight: 600; }
+.ss-tools > .ss-signin ~ .ss-lre-w:not([hidden]) { margin-left: 4px; }
 /* row 2: the steps; Back / Next at its right end */
 #ss-tools > #ss-step-back:not([hidden]), #ss-tools > #ss-step-back[hidden] + #ss-step-next { margin-left: auto; }
 /* the request pop-up: Copy URL / Copy as cURL are in its title bar (the shared view's own pair, beside the summary, is hidden here) */
@@ -1402,14 +1403,11 @@ body:has(#ss-selbar:not([hidden])) #ss-step-next, body:has(#ss-name-f:not([hidde
 .ss-done-k:hover { border-color: var(--ds-accent-line); }
 .ss-done-k small, .ss-done-k span { font-size: var(--ds-fs-sm); color: var(--ds-text-2); }
 .ss-done-k b { font-size: 22px; font-weight: 700; line-height: 1.3; }
-.ss-done-cols { display: grid; grid-template-columns: minmax(300px, 1fr) minmax(0, 1.4fr); gap: 14px; align-items: start; }
-.ss-done-main { display: grid; gap: 10px; min-width: 0; }
 .ss-done-box { min-width: 0; padding: 12px 16px; border: 1px solid var(--ds-border); border-radius: var(--ds-r-tile); }
 .ss-done-box h3 { margin: 0 0 6px; font-size: var(--ds-fs); font-weight: 700; }
-.ss-done-sum { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0 20px; margin: 0; font-size: var(--ds-fs-sm); }
-.ss-done-sum dt, .ss-done-sum dd { display: flex; align-items: center; gap: 6px; min-height: 34px; margin: 0; }
-.ss-done-sum dt { color: var(--ds-text-2); }
-.ss-done-sum dd { font-weight: 600; overflow-wrap: anywhere; }
+.ss-done-sum { display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: center; margin: 0; font-size: var(--ds-fs-sm); color: var(--ds-text-2); }
+.ss-done-sum b { color: var(--ds-text); }
+.ss-done-sum i { font-style: normal; color: var(--ds-text-3); }
 .ss-done-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 6px; }
 .ss-done-list:empty { display: none; }
 @media (max-width: 500px) { .ss-done-list { grid-template-columns: minmax(0, 1fr); } }
@@ -1421,15 +1419,15 @@ body:has(#ss-selbar:not([hidden])) #ss-step-next, body:has(#ss-name-f:not([hidde
 .ss-done-i > span { flex: 1; min-width: 0; }
 .ss-done-go { flex: none; transform: rotate(180deg); color: var(--ds-text-3); }
 .ss-done-files { margin: 0; padding: 0; list-style: none; }
-.ss-done-files button { display: grid; grid-template-columns: minmax(150px, 1fr) 84px minmax(0, 1.4fr) 18px; gap: 10px; align-items: center; width: 100%; min-height: 36px; padding: 4px 6px; border: 0; border-bottom: 1px solid var(--ds-border); background: transparent; color: var(--ds-text); font: inherit; font-size: var(--ds-fs-sm); text-align: left; cursor: pointer; }
+.ss-done-files button { display: grid; grid-template-columns: minmax(150px, 240px) 18px minmax(0, 1fr); gap: 10px; align-items: center; width: 100%; min-height: 36px; padding: 4px 6px; border: 0; border-bottom: 1px solid var(--ds-border); background: transparent; color: var(--ds-text); font: inherit; font-size: var(--ds-fs-sm); text-align: left; cursor: pointer; }
 .ss-done-files button:hover { background: var(--ds-surface-2); }
 .ss-done-files code { padding: 0; border: 0; background: none; font-family: var(--ds-mono); font-size: 12px; font-weight: 600; overflow-wrap: anywhere; }
-.ss-done-files em { justify-self: start; padding: 1px 8px; border: 1px solid var(--ds-border); border-radius: var(--ds-r-sm); color: var(--ds-text-2); font-style: normal; font-size: 12px; }
 .ss-done-files span { color: var(--ds-text-2); }
 .ss-done-files svg.i { color: var(--ds-text-2); }
 .ss-done-more { margin: 8px 0 0; font-size: var(--ds-fs-sm); }
 .ss-done-foot { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: auto; padding-top: 12px; border-top: 1px solid var(--ds-border); }
-.ss-done-fmt { display: inline-flex; align-items: center; gap: 10px; margin-right: auto; font-size: var(--ds-fs-sm); }
+.ss-done-foot { justify-content: flex-end; }
+body.ss-step-4 :is(#ss-filebar .ss-split, #ss-wm) { display: none; }   /* the footer has both: one Download, one Workload Modeller */
 .ss-done-foot #ss-done-dl { max-width: 100%; overflow-wrap: anywhere; }
 .ss-file-dlg { width: min(1100px, 94vw); }
 .ss-file-dlg .ss-dlg-h { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding-top: 10px; padding-bottom: 10px; }
@@ -1439,8 +1437,7 @@ body:has(#ss-selbar:not([hidden])) #ss-step-next, body:has(#ss-name-f:not([hidde
 .ss-file-dlg .ss-dlg-b { padding: 0; }
 .ss-done-pre { height: 68vh; margin: 0; padding: 14px 16px; overflow: auto; tab-size: 4; border: 0; background: var(--ds-surface); font-family: var(--ds-mono); font-size: 12px; line-height: 1.6; white-space: pre; }
 .ss-done-pre:focus-visible { outline: 2px solid var(--ds-focus); outline-offset: -2px; }
-@media (max-width: 1000px) { .ss-done-cols { grid-template-columns: minmax(0, 1fr); } }
-@media (max-width: 760px) { .ss-done-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ss-done-files button { grid-template-columns: minmax(0, 1fr) 18px; } .ss-done-files em, .ss-done-files span { display: none; } }
+@media (max-width: 760px) { .ss-done-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ss-done-files button { grid-template-columns: minmax(0, 1fr) 18px; } .ss-done-files span { display: none; } }
 /* step 4: Download stays in sight, whatever the height of the window */
 .ss-done { padding-bottom: 0; }   /* no strip under the footer where the page would show through */
 .ss-done-card { margin-bottom: 12px; }
@@ -1455,6 +1452,22 @@ body:has(#ss-selbar:not([hidden])) #ss-step-next, body:has(#ss-name-f:not([hidde
 .ss-ed-right .ss-ed-body { margin-bottom: 6px; }
 @media (min-width: 1101px) { body.ss-step-wide #ss-ed .ss-ed-right > :is(.ss-ed-body, .ss-ed-hdrs) { flex-basis: 150px; min-height: 150px; } }
 .ss-td-eye { margin-left: 8px; }
+.ss-corr-tools.ss-cr-few :is(.ss-cr-q, #ss-cr-type, #ss-cr-conf, #ss-cr-high) { display: none; }
+#ss-cr-clear[hidden] { display: none; }
+/* Open another · Open in HAR Explorer · Workload Modeller read as ONE control beside the one main button (Download) */
+.ss-filebar > .ss-grp { flex: none; display: inline-flex; border: 1px solid var(--ds-border-2); border-radius: var(--ds-r-btn); background: var(--ds-surface); }
+.ss-grp > .ds-btn { border: 0; border-radius: 0; background: transparent; }
+.ss-grp > .ds-btn:first-child { border-radius: var(--ds-r-btn) 0 0 var(--ds-r-btn); }
+.ss-grp > .ds-btn:last-child { border-radius: 0 var(--ds-r-btn) var(--ds-r-btn) 0; }
+.ss-grp > .ds-btn:hover { background: var(--ds-accent-soft); }
+.ss-grp > .ds-btn:not([hidden]) ~ .ds-btn:not([hidden]) { border-left: 1px solid var(--ds-border-2); }
+.ss-td-one { display: flex; gap: 8px; align-items: center; margin: 0 0 8px; padding: 8px 12px; border-radius: var(--ds-r-tile); background: var(--ds-info-soft); color: var(--ds-text); font-size: var(--ds-fs-sm); }
+.ss-td-one[hidden] { display: none; }
+.ss-td-one svg.i { flex: none; color: var(--ds-info); }
+/* choices still at their default are plain text until the row is hovered or focused (a mouse; touch screens keep the full controls) */
+@media (hover: hover) and (pointer: fine) {
+  .ss-td tbody tr:not(:hover):not(:focus-within) .ss-sel:not(.is-set) { appearance: none; background-image: none; background-color: transparent; border-color: transparent; color: var(--ds-text-2); }
+}
 /* what the request list shows */
 .ss-view { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 0 10px 8px; }
 .ss-view .ss-field { width: auto; height: 30px; padding-top: 0; padding-bottom: 0; font-size: var(--ds-fs-sm); }
@@ -1483,3 +1496,5 @@ body:has(#ss-selbar:not([hidden])) #ss-step-next, body:has(#ss-name-f:not([hidde
   .ss-ed-nav .is-tick i { background: var(--ds-accent-text); border-color: var(--ds-accent-text); }
   .ss-ed-nav .is-skip { color: var(--ds-text-2); text-decoration: line-through; }
 }
+/* a tablet-wide bar wraps instead of cutting Download off (the title takes its own line, the buttons the next) */
+@media (max-width: 900px) { .ss-filebar { flex-wrap: wrap; } .ss-title { flex: 1 1 100%; } }
