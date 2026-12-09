@@ -114,10 +114,61 @@
   // DevWeb: a request with a resources list (the page's images, styles, scripts) or asking for HTML is a page
   const devwebIsPage = (c) => /\bresources\s*:/.test(c.text) || /["']?accept["']?\s*:\s*["'`][^"'`]*text\/html/i.test(c.text);
   const share = (pages, n) => (n ? Math.round(pages / n * 1000) / 1000 : null);
+  // The .c files that are the script. The project file (.usr) lists them under [Actions]; without one, VuGen's own generated
+  // files (combined_<name>.c and pre_cci.c repeat every action; they appear in a folder after a replay) are not the script.
+  function scriptFiles(files) {
+    const all = Object.keys(files).filter((f) => /\.c$/i.test(f));
+    const usr = Object.keys(files).find((f) => /\.usr$/i.test(f));
+    const sec = usr && (files[usr].match(/^\s*\[Actions\][^\n]*\n([\s\S]*?)(?=^\s*\[|(?![\s\S]))/mi) || [])[1];
+    const listed = new Set((sec || "").split(/\r?\n/).map((l) => (l.split("=")[1] || "").trim().toLowerCase()).filter(Boolean));
+    const own = listed.size ? all.filter((f) => listed.has(base(f).toLowerCase())) : [];
+    return own.length ? own : all.filter((f) => !/(^|\/)(combined_[^/]*|pre_cci)\.c$/i.test(f));
+  }
+  // The Run part of the run logic (default.usp): each action in it and how many times one iteration runs it (a block set to
+  // repeat multiplies its actions). A block that runs its actions in random order or by percentage cannot be turned into a
+  // count: those actions are counted once and the script gets a note. null = no usable run logic.
+  function runLogic(files) {
+    const usp = Object.keys(files).find((f) => /(^|\/)default\.usp$/i.test(f));
+    if (!usp) return null;
+    const secs = []; let cur = null;
+    files[usp].split(/\r?\n/).forEach((l) => {
+      if (/^\[.+\]\s*$/.test(l.trim())) { cur = {}; secs.push(cur); return; }
+      const kv = cur && l.match(/^\s*([^=]+?)\s*=\s*"?([^"]*?)"?\s*$/);
+      if (kv) cur[kv[1]] = kv[2];
+    });
+    const out = [];
+    const walk = (father, times, random, depth) => {
+      if (depth > 8) return;
+      secs.filter((x) => x.MercIniTreeFather === father && x.MercIniTreeSectionName).forEach((x) => {
+        if (x.RunLogicObjectKind === "Action") out.push({ name: x.Name || x.MercIniTreeSectionName, times, random });
+        else if (x.RunLogicObjectKind === "Group") {
+          const n = parseInt(x.RunLogicNumOfIterations, 10);
+          walk(x.MercIniTreeSectionName, times * (n > 0 ? n : 1), random || /random/i.test(x.RunLogicRunMode || ""), depth + 1);
+        }
+      });
+    };
+    walk("RunLogicRunRoot", 1, false, 0);
+    return out.length ? out : null;
+  }
   function readVugen(name, files) {
-    const action = [], init = [], end = [];
-    Object.keys(files).filter((f) => /\.c$/i.test(f)).forEach((f) => {
-      (/(^|\/)vuser_init\.c$/i.test(f) ? init : /(^|\/)vuser_end\.c$/i.test(f) ? end : action).push(stripC(files[f]));
+    const action = [], init = [], end = [], runNotes = [];
+    const usr = Object.keys(files).find((f) => /\.usr$/i.test(f));
+    const fileOfAction = {};                              // action name (lower case) -> its .c file name, from the project file
+    ((usr && (files[usr].match(/^\s*\[Actions\][^\n]*\n([\s\S]*?)(?=^\s*\[|(?![\s\S]))/mi) || [])[1]) || "").split(/\r?\n/).forEach((l) => {
+      const kv = l.split("="); if (kv.length > 1 && kv[0].trim()) fileOfAction[kv[0].trim().toLowerCase()] = kv[1].trim().toLowerCase();
+    });
+    const logic = runLogic(files), all = scriptFiles(files);
+    const runOf = (f) => logic && logic.find((x) => (fileOfAction[x.name.toLowerCase()] || x.name.toLowerCase() + ".c") === base(f).toLowerCase());
+    const useLogic = !!logic && all.some((f) => !/(^|\/)vuser_(init|end)\.c$/i.test(f) && runOf(f));
+    all.forEach((f) => {
+      if (/(^|\/)vuser_init\.c$/i.test(f)) { init.push(stripC(files[f])); return; }
+      if (/(^|\/)vuser_end\.c$/i.test(f)) { end.push(stripC(files[f])); return; }
+      const r = useLogic ? runOf(f) : null, text = stripC(files[f]);
+      if (useLogic && !r) { runNotes.push(`${base(f)} is not in the run logic, so it is not counted`); return; }
+      const times = r ? r.times : 1;
+      for (let k = 0; k < times; k++) action.push(text);
+      if (times > 1) runNotes.push(`the run logic repeats ${base(f)} ${times} times per iteration — counted ${times} times`);
+      if (r && r.random) runNotes.push(`the run logic runs ${base(f)} in random order or by percentage — counted once per iteration; correct the transaction count if needed`);
     });
     const a = action.join("\n"), i = init.join("\n");
     const START = /\blr_start_transaction\s*\(\s*"([^"]*)"/g, END = /\blr_end_transaction\s*\(\s*"([^"]*)"/g;
@@ -125,7 +176,7 @@
     const s = { name, protocol: "web", txPerIter: tx.length, txNames: uniq(tx), txList: tx.map((n) => ({ name: n })),
       initTx: uniq(names(START, i)), endTx: uniq(names(START, end.join("\n"))),
       nestedTx: action.length ? uniq([].concat(...action.map((c) => containers(events(START, c, true).concat(events(END, c, false)))))) : [],
-      requestsPerIter: count(VUGEN_REQ, a), notes: [] };
+      requestsPerIter: count(VUGEN_REQ, a), notes: [], runNotes };
     const consts = constants(Object.keys(files).filter((f) => /\.(c|h)$/i.test(f)).map((f) => stripC(files[f])).join("\n"));
     setPauses(s, pauses(PAUSE.vugenThink, a, consts, 1), pauses(PAUSE.vugenWait, a, consts, 1 / 1000));
     s.pages = requestCalls(VUGEN_REQ, a).filter(vugenIsPage).length; s.pageShare = share(s.pages, s.requestsPerIter);
@@ -204,6 +255,7 @@
     // s.brief: one short line for the import list; s.warnings: only what the user must look at; s.notes: everything
     s.warnings = []; s.warnCodes = [];
     const warn = (code, text) => { s.warnCodes.push(code); s.warnings.push(text); };
+    (s.runNotes || []).forEach((t) => warn("run-logic", t));
     if (!s.txPerIter) warn("no-tx", `no transaction found in ${where} — each request counts as one; correct it if needed`);
     if (s.initTx && s.initTx.length) warn("init-tx", `${short(s.initTx)} run${s.initTx.length === 1 ? "s" : ""} once per Vuser at the start (${where === "Action" ? "vuser_init" : "load.initialize"}), not counted`);
     if (s.endTx && s.endTx.length) warn("end-tx", `${short(s.endTx)} run${s.endTx.length === 1 ? "s" : ""} once per Vuser at the end (${where === "Action" ? "vuser_end" : "load.finalize"}), not counted`);

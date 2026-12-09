@@ -262,3 +262,66 @@ describe('HAR: transactions from the bookmarks, response time = the time request
     expect(s.thinkPerIter).toBe(19.7);
   });
 });
+
+describe('a VuGen folder after a replay', () => {
+  const action = 'Action(){ lr_start_transaction("01_A"); web_url("a","URL=https://example.com/a",LAST); lr_end_transaction("01_A", LR_AUTO); lr_start_transaction("02_B"); lr_end_transaction("02_B", LR_AUTO); return 0; }';
+  const generated = 'vuser_init(){ return 0; }\n' + action + '\nvuser_end(){ return 0; }';
+
+  test('the files VuGen generates (combined_*.c, pre_cci.c) are not counted again', () => {
+    const v = R.readVugen('Replayed', { 'Action.c': action, 'vuser_init.c': 'vuser_init(){ return 0; }', 'combined_Replayed.c': generated, 'pre_cci.c': generated });
+    expect(v.txPerIter).toBe(2);
+    expect(v.txNames).toEqual(['01_A', '02_B']);
+    expect(v.requestsPerIter).toBe(1);
+  });
+
+  test('the project file lists the actions: only those are read', () => {
+    const usr = '[General]\nType=Web\n[Actions]\nvuser_init=vuser_init.c\nAction=Action.c\nvuser_end=vuser_end.c\n[RunLogicFiles]\nDefault Profile=default.usp\n';
+    const v = R.readVugen('Listed', { 'Listed.usr': usr, 'Action.c': action, 'old_Action_copy.c': action, 'combined_Listed.c': generated });
+    expect(v.txPerIter).toBe(2);
+  });
+
+  test('a script with several actions in its project file keeps every one of them', () => {
+    const usr = '[Actions]\nvuser_init=vuser_init.c\nAction=Action.c\nSecond=Second.c\nvuser_end=vuser_end.c\n';
+    const v = R.readVugen('Two', { 'Two.usr': usr, 'Action.c': action, 'Second.c': 'Second(){ lr_start_transaction("03_C"); lr_end_transaction("03_C", LR_AUTO); return 0; }' });
+    expect(v.txNames).toEqual(['01_A', '02_B', '03_C']);
+  });
+});
+
+describe('the run logic of a VuGen script (default.usp)', () => {
+  const tx = (n) => `lr_start_transaction("${n}"); web_url("${n}","URL=https://example.com/${n}",LAST); lr_end_transaction("${n}", LR_AUTO);`;
+  const usr = '[Actions]\nvuser_init=vuser_init.c\nAction=Action.c\nSecond=Second.c\nvuser_end=vuser_end.c\n';
+  const sec = (name, father, kind, extra) => `[${father}:${name}]\nMercIniTreeFather="${father}"\nMercIniTreeSectionName="${name}"\nName="${name}"\nRunLogicObjectKind="${kind}"\n${extra || ''}`;
+  const usp = (...parts) => '[Profile Actions]\n[RunLogicRunRoot]\nMercIniTreeFather=""\nMercIniTreeSectionName="RunLogicRunRoot"\nRunLogicObjectKind="Group"\nRunLogicNumOfIterations="1"\n' + parts.join('');
+  const base = (u) => ({ 'S.usr': usr, 'Action.c': 'Action(){ ' + tx('01_A') + ' return 0; }', 'Second.c': 'Second(){ ' + tx('02_B') + ' return 0; }', 'default.usp': u });
+
+  test('both actions in the Run part: each runs once per iteration', () => {
+    const v = R.readVugen('S', base(usp(sec('Action', 'RunLogicRunRoot', 'Action'), sec('Second', 'RunLogicRunRoot', 'Action'))));
+    expect(v.txNames).toEqual(['01_A', '02_B']);
+    expect(v.txPerIter).toBe(2);
+  });
+
+  test('an action that is not in the run logic does not run, so it is not counted', () => {
+    const v = R.readVugen('S', base(usp(sec('Action', 'RunLogicRunRoot', 'Action'))));
+    expect(v.txNames).toEqual(['01_A']);
+    expect(v.warnings.join('\n')).toMatch(/Second\.c is not in the run logic/);
+  });
+
+  test('a block that repeats an action multiplies it', () => {
+    const v = R.readVugen('S', base(usp(sec('Action', 'RunLogicRunRoot', 'Action'),
+      sec('Loop', 'RunLogicRunRoot', 'Group', 'RunLogicNumOfIterations="3"\nRunLogicRunMode="Sequential"\n'), sec('Second', 'Loop', 'Action'))));
+    expect(v.txPerIter).toBe(4);
+    expect(v.requestsPerIter).toBe(4);
+    expect(v.warnCodes).toContain('run-logic');
+  });
+
+  test('random order or percentages cannot be counted: once, with a note', () => {
+    const v = R.readVugen('S', base(usp(sec('Rnd', 'RunLogicRunRoot', 'Group', 'RunLogicNumOfIterations="1"\nRunLogicRunMode="Random"\n'), sec('Action', 'Rnd', 'Action'), sec('Second', 'Rnd', 'Action'))));
+    expect(v.txPerIter).toBe(2);
+    expect(v.warnings.join('\n')).toMatch(/random order or by percentage/);
+  });
+
+  test('a run logic that names none of the files changes nothing', () => {
+    const v = R.readVugen('S', base(usp(sec('Other', 'RunLogicRunRoot', 'Action'))));
+    expect(v.txPerIter).toBe(2);
+  });
+});

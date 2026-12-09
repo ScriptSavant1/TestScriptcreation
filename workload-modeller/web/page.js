@@ -147,6 +147,7 @@ document.addEventListener("click", (e) => {
   $("#scripts-bar").scrollIntoView({ block: "start", behavior: "smooth" });
 });
 const WARN_MANY = { "no-tx": "had no transaction — each request was counted as one", "init-tx": "have start-up transactions (vuser_init / load.initialize) — run once per Vuser, not counted",
+  "run-logic": "have a run logic that changes how often an action runs — see the script's notes",
   "end-tx": "have closing transactions (vuser_end / load.finalize) — run once per Vuser, not counted",
   "nested-tx": "have transactions inside other transactions — all are counted, so the iteration time is on the high side",
   "think-ignored": "ignore their think time at replay — set “Think time” with “Overwrite all scripts” if LRE should use it", har: "came from HAR recordings — response times are one user's, a first estimate" };

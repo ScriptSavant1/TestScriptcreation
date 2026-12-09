@@ -6,6 +6,11 @@ All notable changes, newest first. "Not released yet" lists changes in the curre
 
 ### Portal
 
+#### Workload Modeller: a replayed VuGen script is no longer counted twice
+
+- Fill from scripts reads the actions listed in the script's project file, and ignores the files VuGen generates when a script is replayed (`combined_*.c`, `pre_cci.c`). Before, a script zipped after a replay showed every transaction twice, so the TPS plan used the wrong count per iteration.
+- It also reads the run logic (`default.usp`): an action that is not in the Run part is not counted, and a block set to repeat multiplies its actions. A block that runs its actions at random or by percentage is counted once, with a note on the script. Transactions in vuser_init and vuser_end are still listed, not counted (they run once per Vuser).
+
 #### Script Studio: warnings before the download
 
 - "Ready to download?" and step 4 now warn about requests in the script that failed (4xx / 5xx) when recorded, and a data file with only one row. The download is never blocked.
