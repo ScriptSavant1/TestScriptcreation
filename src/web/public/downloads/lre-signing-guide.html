@@ -106,10 +106,10 @@
   td:first-child { white-space: nowrap; }
   td.w { white-space: normal; }
 
-  .code { position: relative; margin: 12px 0; max-width: 860px; }
+  .code { position: relative; margin: 12px 0; max-width: 860px; padding-top: 30px; }
   pre { margin: 0; background: var(--code-bg); color: var(--code-text); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; overflow-x: auto; line-height: 1.55; font-size: 13.5px; tab-size: 4; }
   pre code { background: none; padding: 0; font-size: inherit; overflow-wrap: normal; }
-  .copy { position: absolute; top: 8px; right: 8px; font: inherit; font-size: 12px; font-weight: 600; color: var(--muted); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 3px 9px; cursor: pointer; }
+  .copy { position: absolute; top: 0; right: 0; font: inherit; font-size: 12px; font-weight: 600; color: var(--muted); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 3px 9px; cursor: pointer; }
   .copy:hover { color: var(--brand); border-color: var(--brand); }
 
   .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 0; padding: 0; list-style: none; max-width: none; }
@@ -202,12 +202,12 @@
     <li>The token is kept and signed again <b>30 seconds before its own <code>exp</code></b>, at most every 9 minutes. When the server's token response has <code>expires_in</code>, the request that sent the JWT reads it and the token is signed again earlier if the server's lifetime is shorter.</li>
     <li>Download the ZIP and run it.</li>
   </ol>
-  <div class="check"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><div><b>Check it worked.</b> The token request passes (HTTP 200) and the next request that sends the token is not refused with 401. The log has no line that starts with <code>lre:</code>. A problem is always one such line, and it never holds a key, a password or a token (see <a href="#errors">Error lines</a>).</div></div>
+  <div class="check"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><div><b>Check it worked.</b> The token request passes (HTTP 200) and the next request that sends the token is not refused with 401. In a <span class="tag">VuGen</span> script the log has no line that starts with <code>lre:</code>; a problem there is always one such line, and it never holds a key, a password or a token (see <a href="#errors">Error lines</a>).</div></div>
   </div>
 </section>
 
 <section class="case" id="case2">
-  <header><span class="num">2</span><h3>A <code>.pem</code> and a <code>.key</code> file instead of a secret</h3><span class="pill auto">Done for you</span></header>
+  <header><span class="num">2</span><h3>A <code>.pem</code> and a <code>.key</code> file instead of a secret</h3><span class="pill auto">You choose the file</span></header>
   <div class="body">
   <ol class="steps">
     <li>Decide what each file is for. A <b>certificate and its key</b> prove who is connecting (mutual TLS). A <b>private key</b> signs the JWT. They can be two different pairs; a token signed with the TLS key is refused with a signature error.</li>
@@ -215,7 +215,7 @@
     <li>If the signing key has a password, give it as <code>signing_key_password</code> (for the TLS key: <code>transport_key_password</code>). <span class="tag">VuGen</span> under Runtime Settings &rsaquo; Additional attributes. <span class="tag">DevWeb</span> as a user argument in <code>rts.yml</code>. It is read from there and never written into the script.</li>
     <li>Convert and download. The script reads the key file once for each Vuser: <code>lre_key_file</code> in <span class="tag">VuGen</span>, <code>useSigningKeyFile</code> in <span class="tag">DevWeb</span>. The key file is in the ZIP's file list.</li>
   </ol>
-  <div class="check"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><div><b>Check it worked.</b> No <code>lre: the key file … could not be opened</code> or <code>could not be read</code> line at start-up, and the token request passes. A signature error from the server usually means the wrong pair was used for signing.</div></div>
+  <div class="check"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><div><b>Check it worked.</b> In a <span class="tag">VuGen</span> script there is no <code>lre: the key file … could not be opened</code> or <code>could not be read</code> line at start-up, and the token request passes. A signature error from the server usually means the wrong pair was used for signing.</div></div>
   </div>
 </section>
 
@@ -224,8 +224,8 @@
   <div class="body">
   <ol class="steps">
     <li>Open the recording in <b>Script Studio</b>. There is nothing to choose: a <code>dpop</code> header is found, and PKCE is found from <code>code_challenge</code> and <code>code_verifier</code>.</li>
-    <li>The script writes one proof right before each request that carries it (<code>lre_dpop</code>, with the URL and method as sent) and a new <code>code_verifier</code> and <code>code_challenge</code> for each iteration (<code>lre_pkce</code>). Use <span class="tag">VuGen Web HTTP/HTML</span> for the signing helpers.</li>
-    <li><b>JWT / DPoP signing</b> in the step row lets you choose the built-in code or the product's OpenSSL library.</li>
+    <li>The script writes one proof right before each request that carries it (<code>lre_dpop</code>, with the URL and method as sent) and a new <code>code_verifier</code> and <code>code_challenge</code> for each iteration (<code>lre_pkce</code>) in <span class="tag">VuGen Web HTTP/HTML</span>. In <span class="tag">DevWeb</span> the script does the same with <code>dpop-helper.js</code>, which signs with Node's own crypto.</li>
+    <li><span class="tag">VuGen Web HTTP/HTML</span> only: <b>JWT / DPoP signing</b> in the step row lets you choose the built-in code or the product's OpenSSL library.</li>
     <li>Download and run.</li>
   </ol>
   <div class="check"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><div><b>Check it worked.</b> The requests that carry a proof are not refused with 401 (for example <code>invalid_dpop_proof</code>), and the sign-in step that uses PKCE completes. Proofs are never sent twice, so a replay error means a proof was reused.</div></div>
@@ -259,7 +259,7 @@
     <li>If the same token request runs in every iteration, write it once in a function and reuse the access token with <a href="#lre_token_needed"><code>lre_token_needed</code> and <code>lre_token_save</code></a>.</li>
     <li>See <a href="#example">A whole example</a> for the pieces in one script.</li>
   </ol>
-  <div class="check"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><div><b>Check it worked.</b> Every <code>lre_</code> call returns <code>0</code>; stop the iteration when one does not, for example <code>if (lre_jwt(...) != 0) lr_exit(LR_EXIT_ITERATION_AND_CONTINUE, LR_FAIL);</code>. Then run one Vuser: the token request passes and the log has no <code>lre:</code> line.</div></div>
+  <div class="check"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><div><b>Check it worked.</b> Every <code>lre_</code> call returns <code>0</code>; stop the iteration when one does not (the examples below show how). Then run one Vuser: the token request passes and the log has no <code>lre:</code> line.</div></div>
   </div>
 </section>
 

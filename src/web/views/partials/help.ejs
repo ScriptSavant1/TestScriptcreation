@@ -922,7 +922,7 @@
         <ol class="help-steps-list">
           <li>Open the recording in <strong>Script Studio</strong>. Nothing to choose: a <code>dpop</code> header is found, and PKCE is found from <code>code_challenge</code> and <code>code_verifier</code>.</li>
           <li>The script writes one proof right before each request that carries it (<code>lre_dpop</code>), with the URL and method as sent, and a fresh <code>code_verifier</code> and <code>code_challenge</code> for each iteration (<code>lre_pkce</code>).</li>
-          <li><strong>JWT / DPoP signing</strong> in the step row lets you choose the built-in code or the product's OpenSSL library.</li>
+          <li>In DevWeb the script does the same with <code>dpop-helper.js</code>. For VuGen Web HTTP/HTML only, <strong>JWT / DPoP signing</strong> in the step row lets you choose the built-in code or the product's OpenSSL library.</li>
         </ol>
 
         <h3 class="help-h3">Case 4. A recording where a page script built a JWT</h3>
@@ -946,7 +946,7 @@
           <li>If the same token request runs in every iteration, write it once and reuse the access token with <code>lre_token_needed</code> and <code>lre_token_save</code>.</li>
         </ol>
         <div class="help-callout help-callout-green">
-          <strong>Check it worked, in every case.</strong> Run one Vuser for one iteration first. The token request passes, the next request that sends the token is not refused with 401, and the log has no line that starts with <code>lre:</code>. A signature error from the server usually means the TLS key was used for signing, or the claims (<code>aud</code>, <code>iss</code>, <code>kid</code>) differ from what the server expects.
+          <strong>Check it worked, in every case.</strong> Run one Vuser for one iteration first. The token request passes, the next request that sends the token is not refused with 401, and, in a VuGen script, the log has no line that starts with <code>lre:</code>. A signature error from the server usually means the TLS key was used for signing, or the claims (<code>aud</code>, <code>iss</code>, <code>kid</code>) differ from what the server expects.
         </div>
         <ul class="help-list">
           <li><a href="<%= basePath %>/downloads/lre-helpers" download>Download lre_helpers.h</a> – every function in one file</li>
