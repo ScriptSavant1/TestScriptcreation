@@ -1,6 +1,8 @@
 // A small local identity provider and API, strict in the way real ones are, for proving the lre_ helpers (JWT, DPoP) on the real engine.
 //   token endpoint  POST /as/token.oauth2   client_credentials, a signed client assertion (PS256), a DPoP proof
 //   resource        ANY  /api/...           Authorization: DPoP <token> and a DPoP proof bound to the token (ath, key)
+//   PKCE            GET  /pkce/authorize    a one-time code bound to a code_challenge (S256 only; a challenge is never accepted twice)
+//                   POST /pkce/token        authorization_code + code_verifier whose SHA-256 is that challenge
 // It also answers as an HTTP proxy (request lines with the full address), which is how the script engine reaches it. Everything it
 // refuses is counted by reason in .stats. Used by lrenative.js; the same checks are made by Node on every token before it is accepted.
 'use strict';
@@ -21,9 +23,9 @@ const b64j = (s) => JSON.parse(Buffer.from(s, 'base64url').toString('utf8'));
  */
 function create(opts) {
   const skew = opts.skew === undefined ? 60 : opts.skew, maxLife = opts.maxLife || 900;
-  const stats = { token: { ok: 0, bad: 0 }, api: { ok: 0, bad: 0 }, reasons: {}, assertions: new Set(), jkts: new Set(), timeline: [] };
+  const stats = { token: { ok: 0, bad: 0 }, api: { ok: 0, bad: 0 }, pkce: { ok: 0, bad: 0 }, reasons: {}, assertions: new Set(), jkts: new Set(), challenges: new Set(), verifiers: new Set(), timeline: [] };
   let t0 = 0;
-  const seenAssertion = new Set(), seenProof = new Set(), bound = new Map();
+  const seenAssertion = new Set(), seenProof = new Set(), bound = new Map(), codes = new Map();
   const fail = (where, reason) => { stats[where].bad++; stats.reasons[reason] = (stats.reasons[reason] || 0) + 1; return { ok: false, error: reason }; };
 
   function checkAssertion(t, tokenUrl) {
@@ -106,6 +108,31 @@ function create(opts) {
         bound.set(tok, r.jkt);
         stats.token.ok++;
         return send(200, { access_token: tok, token_type: 'DPoP', expires_in: opts.expiresIn || 600 });
+      }
+      // PKCE (RFC 7636), strict: /pkce/authorize binds a one-time code to the challenge (S256 only, 43 characters of base64url);
+      // /pkce/token needs the code and a verifier (43 to 128 characters of the unreserved set) whose SHA-256 is that challenge.
+      if (u.pathname === '/pkce/authorize' && req.method === 'GET') {
+        const ch = u.searchParams.get('code_challenge'), m = u.searchParams.get('code_challenge_method');
+        if (m !== 'S256') return send(400, fail('pkce', 'pkce_method_not_s256'));
+        if (!/^[A-Za-z0-9_-]{43}$/.test(ch || '')) return send(400, fail('pkce', 'pkce_challenge_format'));
+        if (stats.challenges.has(ch)) return send(400, fail('pkce', 'pkce_challenge_reused'));
+        stats.challenges.add(ch);
+        const code = crypto.randomBytes(16).toString('hex');
+        codes.set(code, ch);
+        return send(200, { code });
+      }
+      if (u.pathname === '/pkce/token' && req.method === 'POST') {
+        const f = new URLSearchParams(body);
+        if (f.get('grant_type') !== 'authorization_code') return send(400, fail('pkce', 'unsupported_grant_type'));
+        const want = codes.get(f.get('code'));
+        if (!want) return send(400, fail('pkce', 'pkce_unknown_or_used_code'));
+        codes.delete(f.get('code'));
+        const v = f.get('code_verifier') || '';
+        if (!/^[A-Za-z0-9._~-]{43,128}$/.test(v)) return send(400, fail('pkce', 'pkce_verifier_format'));
+        if (sha(v) !== want) return send(400, fail('pkce', 'pkce_verifier_mismatch'));
+        stats.verifiers.add(v);
+        stats.pkce.ok++;
+        return send(200, { access_token: crypto.randomBytes(24).toString('hex'), token_type: 'Bearer', expires_in: 600 });
       }
       if (u.pathname.startsWith('/api/')) {
         const a = String(req.headers['authorization'] || '').split(' ');

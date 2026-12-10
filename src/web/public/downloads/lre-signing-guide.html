@@ -228,7 +228,7 @@
     <li><span class="tag">VuGen Web HTTP/HTML</span> only: <b>JWT / DPoP signing</b> in the step row lets you choose the built-in code or the product's OpenSSL library.</li>
     <li>Download and run.</li>
   </ol>
-  <div class="check"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><div><b>Check it worked.</b> The requests that carry a proof are not refused with 401 (for example <code>invalid_dpop_proof</code>), and the sign-in step that uses PKCE completes. Proofs are never sent twice, so a replay error means a proof was reused.</div></div>
+  <div class="check"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><div><b>Check it worked.</b> The requests that carry a proof are not refused with 401 (for example <code>invalid_dpop_proof</code>), and the PKCE code exchange is accepted. A refusal such as <code>invalid_grant</code> there means the verifier does not match the challenge that was sent earlier. Each iteration makes a new pair, and a proof is never sent twice, so a replay error means a proof was reused.</div></div>
   </div>
 </section>
 

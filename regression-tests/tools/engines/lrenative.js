@@ -1,6 +1,8 @@
 // The lre_ helpers with the native OpenSSL engine, on the REAL VuGen engine, against a strict local identity provider (lreidp.js).
 //   node lrenative.js [--token]     get_token() with lre_token_needed / lre_token_save: reuse, renewal, a refused request
 //   node lrenative.js [--studio]    Script Studio's "Sign a JWT": a script written by Studio's own generators signs a client assertion the page built
+//   node lrenative.js [--devweb]    Case 1 as a DevWeb script (secret in the environment) on the real DevWeb engine; a key that is not the registered one must be refused
+//   node lrenative.js [--pkce]      Case 3, PKCE: Script Studio's scripts for VuGen Web HTTP/HTML and for DevWeb, a new verifier / challenge pair in every iteration, strict provider
 //   node lrenative.js [--keyfile]   a script written by hand with the whole lre_helpers.h and lre_key_file (password-protected key files)
 //   node lrenative.js [--minutes=15] [--builtin=3] [--auto=50] [--keep]   (modes: builtin, auto = native with the built-in fallback, native = native only, nolib, nolibnative)
 // The script is written by the real converter (a Postman collection: a token request with a client assertion and a DPoP proof, then an API
@@ -10,7 +12,7 @@
 // Also run: the provider's own self-test with bad tokens (it must refuse each), and a run with the library made unloadable (the helpers must
 // fall back to the built-in path by themselves). Synthetic data only; the key is made for each run. Needs VuGen (Windows).
 'use strict';
-const fs = require('fs'), os = require('os'), path = require('path'), crypto = require('crypto'), { spawn, spawnSync } = require('child_process');
+const fs = require('fs'), os = require('os'), path = require('path'), crypto = require('crypto'), http = require('http'), { spawn, spawnSync } = require('child_process');
 const { create, sha } = require('./lreidp.js');
 const V = require('../../../src/web/public/shared/vugen-codegen.js');
 
@@ -299,7 +301,7 @@ function studioEngine() {
     '\nfunction regenerateFromAdvisor() {}\nfunction showToast() {}';
   // eslint-disable-next-line no-new-func
   return new Function('document', 'window', 'localStorage', code +
-    '\nreturn { S, genActionC, genVuserInit, genLreHelpersH, advisorScan, advisorToCorrelation, advisorSetSign, advisorSignDefaults };')(
+    '\nreturn { S, genActionC, genVuserInit, genLreHelpersH, genMainJS, genRtsYml, genCorrelationsJS, advisorScan, advisorToCorrelation, advisorSetSign, advisorSignDefaults };')(
     doc, { location: { pathname: '/converter/studio' }, addEventListener() {} }, { getItem: () => null, setItem() {} });
 }
 async function studioSign() {
@@ -416,7 +418,156 @@ async function tokenReuse() {
   process.exit(failures.length ? 1 : 0);
 }
 
+// ---------- DevWeb, on the real DevWeb engine ----------
+const DEVWEB = 'C:\\Program Files (x86)\\OpenText\\Virtual User Generator\\bin\\DevWeb\\DevWeb.exe';
+// copy a DevWeb script, point its rts.yml at the local provider (which answers as an HTTP proxy), run it, give back the text it printed
+function runDevWeb(dir, name, port, iters, userArgs) {
+  const w = path.join(tmp, name); fs.rmSync(w, { recursive: true, force: true }); fs.mkdirSync(w, { recursive: true });
+  for (const f of fs.readdirSync(dir)) if (fs.statSync(path.join(dir, f)).isFile()) fs.copyFileSync(path.join(dir, f), path.join(w, f));
+  const rtsFile = path.join(w, 'rts.yml');
+  const rts = fs.readFileSync(rtsFile, 'utf8').replace(/useProxy: false/, 'useProxy: true').replace(/proxyServer: (""|'')/, 'proxyServer: "127.0.0.1:' + port + '"')
+    .replace(/thinkTime:\s*\n\s*type: ["']asRecorded["']/, 'thinkTime:\n  type: "ignore"');
+  if (!/useProxy: true/.test(rts) || !rts.includes('127.0.0.1:' + port)) throw new Error('rts.yml was not pointed at the test provider');
+  fs.writeFileSync(rtsFile, rts);
+  return new Promise((res) => {
+    let t = '';
+    const p = spawn(DEVWEB, ['-mode=single', '-iterations=' + iters].concat(userArgs ? ['-userArgs=' + userArgs] : []).concat([w]));
+    p.stdout.on('data', (d) => { t += d; }); p.stderr.on('data', (d) => { t += d; });
+    const kill = setTimeout(() => p.kill(), 120000);
+    p.on('exit', () => { clearTimeout(kill); res(t); });
+    p.on('error', (e) => { clearTimeout(kill); res(String(e)); });
+  });
+}
+
+// --devweb: Case 1 as a DevWeb script. The converter reads the Postman collection (JWT signed by a page script, secret in the environment),
+// writes DevWeb; the provider verifies the PS256 client assertion and every DPoP proof. Then the same with a secret that is not the
+// registered key: the provider must refuse the assertion (the signature error the guide describes).
+async function devwebCase1() {
+  if (!fs.existsSync(DEVWEB)) { console.log('skipped: DevWeb is not installed'); return; }
+  const failures = [], report = {}, iters = 3;
+  const check = (name, ok, detail) => { if (!ok) failures.push(name + (detail !== undefined ? ' ' + JSON.stringify(detail) : '')); };
+  fs.writeFileSync(path.join(tmp, 'coll.json'), JSON.stringify(COLLECTION));
+  const convertWith = (secret, out) => {
+    fs.writeFileSync(path.join(tmp, 'env-' + path.basename(out) + '.json'), JSON.stringify({ name: 'env', values: ENV.values.map((v) => (v.key === 'secret' ? { key: 'secret', value: secret, enabled: true } : v)) }));
+    const r = spawnSync(process.execPath, [path.join(ROOT, 'src/cli.js'), 'convert', '-i', path.join(tmp, 'coll.json'), '-e', path.join(tmp, 'env-' + path.basename(out) + '.json'), '-o', out, '--protocol', 'devweb', '--log-level', 'error'], { encoding: 'utf8' });
+    if (r.status !== 0) throw new Error('the converter failed: ' + r.stderr);
+  };
+  const good = path.join(tmp, 'dw-good'); convertWith(rsa.privateKey, good);
+  check('the DevWeb script has the signing helper', fs.existsSync(path.join(good, 'jwt-helper.js')) && /jwt-helper/.test(fs.readFileSync(path.join(good, 'main.js'), 'utf8')));
+  check('no private key text in main.js', !/PRIVATE KEY-----/.test(fs.readFileSync(path.join(good, 'main.js'), 'utf8')));
+  for (const [label, dir, expectOk] of [['registered key', good, true], ['another key', (() => { const o = path.join(tmp, 'dw-bad'); convertWith(crypto.generateKeyPairSync('rsa', { modulusLength: 2048, privateKeyEncoding: { type: 'pkcs8', format: 'pem' }, publicKeyEncoding: { type: 'spki', format: 'pem' } }).privateKey, o); return o; })(), false]]) {
+    const idp = create({ clients, allowAssertionReuse: true }), port = await idp.listen();
+    const text = await runDevWeb(dir, 'dw-run-' + (expectOk ? 'good' : 'bad'), port, iters);
+    await idp.close();
+    report[label] = { tokenRequests: idp.stats.token, apiRequests: idp.stats.api, refused: idp.stats.reasons, distinctAssertions: idp.stats.assertions.size, distinctDpopKeys: idp.stats.jkts.size };
+    if (expectOk) {
+      check(label + ': every token request accepted (assertion and DPoP proof verified)', idp.stats.token.ok >= 1 && idp.stats.token.bad === 0, report[label]);
+      check(label + ': every API call accepted', idp.stats.api.ok === iters && idp.stats.api.bad === 0, report[label]);
+      check(label + ': nothing refused', Object.keys(idp.stats.reasons).length === 0, idp.stats.reasons);
+      check(label + ': no key in the output', !/PRIVATE KEY-----\s*\n?[A-Za-z0-9+/]{40}/.test(text));
+    } else {
+      check(label + ': the provider refuses the assertion with a signature error', idp.stats.token.ok === 0 && idp.stats.reasons.assertion_signature >= 1, report[label]);
+    }
+  }
+  console.log(JSON.stringify(Object.assign(report, { failures }), null, 1));
+  if (!arg.keep) fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); else console.log('kept: ' + tmp);
+  process.exit(failures.length ? 1 : 0);
+}
+
+// --pkce: Case 3, PKCE. Script Studio's own generators write the script for a recording of an authorization-code flow with PKCE
+// (/pkce/authorize?code_challenge=..., then /pkce/token with code, code_verifier), for VuGen Web HTTP/HTML and for DevWeb; both run on the
+// real engines. The provider binds each code to its challenge and checks verifier = SHA-256 preimage, so a pass means a fresh, valid pair in every
+// iteration. Then a replay of the recorded values is run through the provider to show it refuses them (so the script's fresh pair is the point).
+async function pkceRun() {
+  const failures = [], report = {}, iters = 3;
+  const check = (name, ok, detail) => { if (!ok) failures.push(name + (detail !== undefined ? ' ' + JSON.stringify(detail) : '')); };
+  const recVerifier = crypto.randomBytes(32).toString('base64url');                      // 43 characters
+  const recChallenge = sha(recVerifier), recCode = crypto.randomBytes(16).toString('hex');
+  const BASE = 'http://idp.test.local';
+  const AUTH = BASE + '/pkce/authorize?response_type=code&client_id=my-client&redirect_uri=https%3A%2F%2Fapp.example.com%2Fcb&code_challenge=' + recChallenge + '&code_challenge_method=S256';
+  const form = (t) => ({ mimeType: 'application/x-www-form-urlencoded', text: t, params: t.split('&').map((kv) => { const i = kv.indexOf('='); return { name: kv.slice(0, i), value: decodeURIComponent(kv.slice(i + 1)) }; }) });
+  const ent = (id, url, o) => Object.assign({ id, url, method: 'GET', status: 200, ct: 'application/json', dur: 50, startMs: id * 1000, reqHdrs: [], hdrsMap: {}, respHdrsMap: {}, body: null, referer: '', _resourceType: 'xhr', respBody: '{"ok":true}', isMarker: false, filtered: false }, o);
+  const entries = () => [
+    ent(1, AUTH, { respBody: JSON.stringify({ code: recCode }) }),
+    ent(2, BASE + '/pkce/token', { method: 'POST', reqHdrs: [{ name: 'Content-Type', value: 'application/x-www-form-urlencoded' }], hdrsMap: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: form('grant_type=authorization_code&client_id=my-client&redirect_uri=https%3A%2F%2Fapp.example.com%2Fcb&code=' + recCode + '&code_verifier=' + recVerifier),
+      respBody: JSON.stringify({ access_token: 'x', token_type: 'Bearer', expires_in: 600 }) }),
+  ];
+  const prepare = (format) => {
+    const E = studioEngine(), S = E.S;
+    Object.assign(S, { format, lreEngine: 'native', txns: [], params: [], correlations: [], hostNames: {}, entries1: entries(), hasPkce: true });
+    const log0 = console.log; console.log = () => {}; E.advisorScan(S.entries1, []); console.log = log0;
+    if (arg.dbg) console.error('CANDS', JSON.stringify((S.advisorCandidates || []).map((x) => [x.value && x.value.slice(0, 12), x.source, x.status, x._browser])));
+    const codeCand = (S.advisorCandidates || []).find((x) => x.value === recCode);
+    const pk = (name, role, loc, key, value, idx) => ({ name, sourceIdx: -1, extractorType: 'pkce', extractorConfig: { role }, usages: [{ reqIdx: idx, location: loc, key, tokenValue: value, originalValue: value }] });
+    S.correlations = [pk('pkce_challenge', 'challenge', 'query', 'code_challenge', recChallenge, 0), pk('pkce_verifier', 'verifier', 'body_form', 'code_verifier', recVerifier, 1)];
+    if (codeCand) S.correlations.push(E.advisorToCorrelation(codeCand));
+    return { E, S, found: !!codeCand };
+  };
+  const src = convert();
+
+  // ----- VuGen Web HTTP/HTML -----
+  {
+    const { E, S, found } = prepare('webhttp');
+    check('vugen: the authorization code is found as a correlation', found);
+    const action = E.genActionC(S.entries1, S.correlations), init = E.genVuserInit(), helpers = E.genLreHelpersH(action + init);
+    check('vugen: Action.c makes the pair with lre_pkce and does not send the recorded values', /lre_pkce\(\)/.test(action) && !action.includes(recVerifier) && !action.includes(recChallenge), action.split('\n').filter((l) => /pkce|code_/.test(l)).slice(0, 8));
+    const idp = create({ clients }), port = await idp.listen();
+    const dir = scriptDir(src, 'builtin');
+    for (const f of ['lre-utils.dat', 'lre-utils.js']) fs.rmSync(path.join(dir, f), { force: true });
+    fs.writeFileSync(path.join(dir, 'lre_helpers.h'), helpers); fs.writeFileSync(path.join(dir, 'Action.c'), action); fs.writeFileSync(path.join(dir, 'vuser_init.c'), init);
+    const out = path.join(tmp, 'pkce-vugen-out');
+    await runEngine(dir, out, port, iters);
+    await idp.close();
+    const log = fs.existsSync(path.join(out, 'engine', 'output.txt')) ? fs.readFileSync(path.join(out, 'engine', 'output.txt'), 'utf8') : '';
+    const done = (log.match(/Ending iteration \d+/g) || []).length;
+    report.vugen = { iterations: done, pkce: idp.stats.pkce, refused: idp.stats.reasons, distinctChallenges: idp.stats.challenges.size, distinctVerifiers: idp.stats.verifiers.size, logLines: (log.match(/lre: [^\n]*/g) || []).slice(0, 3) };
+    check('vugen: every iteration ran', done === iters, done);
+    check('vugen: every code exchange accepted (verifier matches the challenge)', idp.stats.pkce.ok === iters && idp.stats.pkce.bad === 0, report.vugen);
+    check('vugen: a new pair in every iteration', idp.stats.challenges.size === iters && idp.stats.verifiers.size === iters, report.vugen);
+    check('vugen: no lre: line in the log', !/lre: /.test(log));
+  }
+
+  // ----- DevWeb -----
+  if (fs.existsSync(DEVWEB)) {
+    const { E, S, found } = prepare('devweb');
+    check('devweb: the authorization code is found as a correlation', found);
+    const main = E.genMainJS(S.entries1, S.correlations);
+    check('devweb: main.js makes the pair and does not send the recorded values', /pkce_verifier/.test(main) && !main.includes(recVerifier) && !main.includes(recChallenge));
+    const dir = path.join(tmp, 'pkce-devweb-script'); fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'main.js'), main); fs.writeFileSync(path.join(dir, 'rts.yml'), E.genRtsYml(S.auth)); fs.writeFileSync(path.join(dir, 'correlations.js'), E.genCorrelationsJS(S.correlations));
+    const idp = create({ clients }), port = await idp.listen();
+    const text = await runDevWeb(dir, 'pkce-devweb-run', port, iters);
+    await idp.close();
+    report.devweb = { pkce: idp.stats.pkce, refused: idp.stats.reasons, distinctChallenges: idp.stats.challenges.size, distinctVerifiers: idp.stats.verifiers.size, errors: (text.match(/^.*(rror|xception).*$/gm) || []).slice(0, 4) };
+    check('devweb: every code exchange accepted (verifier matches the challenge)', idp.stats.pkce.ok === iters && idp.stats.pkce.bad === 0, report.devweb);
+    check('devweb: a new pair in every iteration', idp.stats.challenges.size === iters && idp.stats.verifiers.size === iters, report.devweb);
+  } else report.devweb = 'skipped: DevWeb is not installed';
+
+  // ----- the provider is strict: the recorded values, replayed, are refused -----
+  {
+    const idp = create({ clients }), port = await idp.listen();
+    const get = (p) => new Promise((res) => http.get({ host: '127.0.0.1', port, path: p, headers: { host: 'idp.test.local' } }, (r) => { let b = ''; r.on('data', (d) => { b += d; }); r.on('end', () => res({ status: r.statusCode, body: b })); }));
+    const post = (p, body) => new Promise((res) => { const q = http.request({ host: '127.0.0.1', port, path: p, method: 'POST', headers: { host: 'idp.test.local', 'content-type': 'application/x-www-form-urlencoded' } }, (r) => { let b = ''; r.on('data', (d) => { b += d; }); r.on('end', () => res({ status: r.statusCode, body: b })); }); q.end(body); });
+    const a = JSON.parse((await get('/pkce/authorize?code_challenge=' + recChallenge + '&code_challenge_method=S256')).body);
+    const again = await get('/pkce/authorize?code_challenge=' + recChallenge + '&code_challenge_method=S256');
+    const wrong = await post('/pkce/token', 'grant_type=authorization_code&code=' + a.code + '&code_verifier=' + crypto.randomBytes(32).toString('base64url'));
+    const reuse = await post('/pkce/token', 'grant_type=authorization_code&code=' + a.code + '&code_verifier=' + recVerifier);
+    const plain = await get('/pkce/authorize?code_challenge=' + recChallenge + '&code_challenge_method=plain');
+    await idp.close();
+    check('provider: a challenge used twice is refused', again.status === 400 && /challenge_reused/.test(again.body));
+    check('provider: a wrong verifier is refused', wrong.status === 400 && /verifier_mismatch/.test(wrong.body));
+    check('provider: a code is single use', reuse.status === 400 && /unknown_or_used_code/.test(reuse.body));
+    check('provider: method plain is refused', plain.status === 400 && /not_s256/.test(plain.body));
+  }
+  console.log(JSON.stringify(Object.assign(report, { failures }), null, 1));
+  if (!arg.keep) fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); else console.log('kept: ' + tmp);
+  process.exit(failures.length ? 1 : 0);
+}
+
 (async () => {
+  if (arg.devweb) return devwebCase1();
+  if (arg.pkce) return pkceRun();
   if (arg.token) return tokenReuse();
   if (arg.keyfile) return keyFiles();
   if (arg.studio) return studioSign();
