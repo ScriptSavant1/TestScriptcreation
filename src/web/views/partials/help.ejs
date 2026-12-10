@@ -940,10 +940,14 @@
 
         <h3 class="help-h3">Case 5. A script you write by hand</h3>
         <ol class="help-steps-list">
-          <li>Download <strong>lre_helpers.h</strong> and the guide below, copy the header into the script folder, and add <code>#include "lre_helpers.h"</code> to <code>globals.h</code>.</li>
+          <li>Download <strong>lre_helpers.h</strong> and the guide below, copy the header into the script folder, add it to Extra Files, and add <code>#include "lre_helpers.h"</code> to <code>globals.h</code>.</li>
           <li>Read the key once in <code>vuser_init</code> with <code>lre_key_file</code> (or keep it in a parameter).</li>
-          <li>Add the claims with <code>lre_claim_text</code> and its relatives, then call <code>lre_jwt_claims</code>; or use <code>lre_jwt</code>, <code>lre_dpop</code> and <code>lre_pkce</code> for the usual cases.</li>
+          <li>Make the token right before the request that sends it: add the claims with <code>lre_claim_text</code> and its relatives, then call <code>lre_jwt_claims</code>; or use <code>lre_jwt</code>, <code>lre_dpop</code> and <code>lre_pkce</code> for the usual cases. Send the result as <code>{name}</code>.</li>
+          <li>If the same token request runs in every iteration, write it once and reuse the access token with <code>lre_token_needed</code> and <code>lre_token_save</code>.</li>
         </ol>
+        <div class="help-callout help-callout-green">
+          <strong>Check it worked, in every case.</strong> Run one Vuser for one iteration first. The token request passes, the next request that sends the token is not refused with 401, and the log has no line that starts with <code>lre:</code>. A signature error from the server usually means the TLS key was used for signing, or the claims (<code>aud</code>, <code>iss</code>, <code>kid</code>) differ from what the server expects.
+        </div>
         <ul class="help-list">
           <li><a href="<%= basePath %>/downloads/lre-helpers" download>Download lre_helpers.h</a> – every function in one file</li>
           <li><a href="<%= basePath %>/downloads/lre-guide" download>Download the signing guide</a> – one page with every case above, each function, an example, and the error lines</li>

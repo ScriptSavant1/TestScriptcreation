@@ -3,97 +3,285 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
 <title>Signing in VuGen scripts: JWT, DPoP and PKCE</title>
 <style>
-  body { margin: 0; background: #fff; color: #1c2333; font: 15px/1.6 "Segoe UI", system-ui, sans-serif; }
-  main { max-width: 980px; margin: 0 auto; padding: 32px 20px 64px; }
-  h1 { font-size: 28px; margin: 0 0 8px; }
-  h2 { font-size: 21px; margin: 40px 0 10px; border-bottom: 2px solid #e6e1f5; padding-bottom: 4px; }
-  h3 { font-size: 16px; margin: 28px 0 6px; }
-  code, pre { font-family: "Cascadia Code", Consolas, monospace; font-size: 13px; }
-  code { background: #f2effb; padding: 1px 4px; border-radius: 4px; }
-  pre { background: #f6f5fb; border: 1px solid #e6e1f5; border-radius: 12px; padding: 14px 16px; overflow-x: auto; line-height: 1.5; }
-  pre code { background: none; padding: 0; }
-  table { border-collapse: collapse; width: 100%; margin: 8px 0 12px; }
-  th, td { border: 1px solid #e6e1f5; padding: 7px 10px; text-align: left; vertical-align: top; }
-  th { background: #f2effb; }
-  a { color: #5b34c4; }
+  :root {
+    --bg: #ffffff; --panel: #f7f5fd; --panel2: #efebfb; --line: #e2dcf3; --text: #1c2333; --muted: #56677f;
+    --brand: #5b34c4; --brand-soft: #ece6fb; --brand-text: #4a27a8; --ok: #0f7a4f; --ok-soft: #e3f5ec;
+    --warn: #8a5a00; --warn-soft: #fff4d9; --code-bg: #f4f2fb; --code-text: #1c2333; --shadow: 0 1px 2px rgba(28,35,51,.06), 0 4px 14px rgba(28,35,51,.05);
+  }
+  :root[data-theme="dark"] {
+    --bg: #0f1420; --panel: #161d2d; --panel2: #1d2640; --line: #2a3552; --text: #e6eaf3; --muted: #9aa8c2;
+    --brand: #a58bff; --brand-soft: #2a2250; --brand-text: #c7b8ff; --ok: #5fd6a0; --ok-soft: #12302a;
+    --warn: #f2c25b; --warn-soft: #33290f; --code-bg: #121a2b; --code-text: #e6eaf3; --shadow: none;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0f1420; --panel: #161d2d; --panel2: #1d2640; --line: #2a3552; --text: #e6eaf3; --muted: #9aa8c2;
+      --brand: #a58bff; --brand-soft: #2a2250; --brand-text: #c7b8ff; --ok: #5fd6a0; --ok-soft: #12302a;
+      --warn: #f2c25b; --warn-soft: #33290f; --code-bg: #121a2b; --code-text: #e6eaf3; --shadow: none;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; scroll-padding-top: 72px; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.65 "Segoe UI", system-ui, -apple-system, sans-serif; -webkit-text-size-adjust: 100%; }
+  a { color: var(--brand); }
+  b, strong { font-weight: 700; }
+  code, pre, kbd { font-family: "Cascadia Code", Consolas, "Courier New", monospace; font-size: .86em; }
+  code, pre { font-variant-ligatures: none; }
+  code { background: var(--code-bg); color: var(--code-text); padding: 1px 6px; border-radius: 6px; overflow-wrap: anywhere; }
+
+  .top { position: sticky; top: 0; z-index: 20; background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+  .top-in { max-width: 1240px; margin: 0 auto; padding: 10px 20px; display: flex; align-items: center; gap: 12px; }
+  .brand { font-weight: 700; color: var(--text); text-decoration: none; display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .brand svg { flex: none; color: var(--brand); }
+  .brand span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .grow { flex: 1; }
+  .btn { font: inherit; font-size: 14px; font-weight: 600; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 6px 12px; cursor: pointer; }
+  .btn:hover { border-color: var(--brand); }
+  .btn:focus-visible, a:focus-visible, summary:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
+
+  .wrap { max-width: 1240px; margin: 0 auto; padding: 0 20px 80px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 40px; }
+  nav.toc { display: none; }
+  @media (min-width: 1020px) {
+    .wrap { grid-template-columns: 230px minmax(0, 1fr); }
+    nav.toc { display: block; position: sticky; top: 76px; align-self: start; max-height: calc(100vh - 96px); overflow: auto; padding: 28px 0; }
+    .toc-m { display: none; }
+  }
+  nav.toc h2 { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 18px 0 6px; border: 0; padding: 0; }
+  nav.toc h2:first-child { margin-top: 0; }
+  nav.toc a { display: block; padding: 4px 10px; margin: 1px 0; border-radius: 8px; color: var(--text); text-decoration: none; font-size: 14.5px; border-left: 3px solid transparent; }
+  nav.toc a:hover { background: var(--panel); }
+  nav.toc a.on { background: var(--brand-soft); color: var(--brand-text); font-weight: 600; border-left-color: var(--brand); }
+  .toc-m { margin: 18px 0 0; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+  .toc-m summary { cursor: pointer; padding: 10px 14px; font-weight: 600; }
+  .toc-m div { padding: 0 8px 10px; display: grid; grid-template-columns: 1fr 1fr; gap: 2px 8px; }
+  .toc-m a { padding: 5px 8px; text-decoration: none; border-radius: 8px; font-size: 14.5px; }
+  .toc-m a:hover { background: var(--panel2); }
+
+  main { min-width: 0; padding-top: 28px; }
+  h1 { font-size: clamp(26px, 4.2vw, 38px); line-height: 1.15; margin: 0 0 12px; letter-spacing: -.01em; }
+  .lead { font-size: 18px; color: var(--muted); max-width: 760px; margin: 0 0 6px; }
+  h2 { font-size: 24px; margin: 52px 0 12px; padding-top: 4px; letter-spacing: -.005em; }
+  h2 .n { color: var(--muted); font-weight: 400; }
+  h3 { font-size: 18px; margin: 30px 0 8px; }
+  p { margin: 10px 0; max-width: 780px; }
+  ul, ol { max-width: 780px; padding-left: 24px; }
+  li { margin: 5px 0; }
+
+  .pick { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; margin: 16px 0 0; padding: 0; list-style: none; max-width: none; }
+  .pick li { margin: 0; }
+  .pick a { display: flex; flex-direction: column; gap: 6px; height: 100%; padding: 14px 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); text-decoration: none; color: var(--text); box-shadow: var(--shadow); transition: border-color .15s, transform .15s; }
+  .pick a:hover { border-color: var(--brand); transform: translateY(-1px); }
+  .pick .k { font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--brand-text); }
+  .pick .q { font-weight: 600; line-height: 1.35; }
+  .pick .a { font-size: 14px; color: var(--muted); margin-top: auto; }
+
+  .case { border: 1px solid var(--line); border-radius: 16px; background: var(--panel); margin: 22px 0; overflow: hidden; box-shadow: var(--shadow); }
+  .case > header { display: flex; align-items: center; gap: 12px; padding: 14px 18px; border-bottom: 1px solid var(--line); background: var(--panel2); flex-wrap: wrap; }
+  .case > header .num { flex: none; width: 34px; height: 34px; border-radius: 50%; background: var(--brand); color: #fff; display: grid; place-items: center; font-weight: 700; }
+  .case > header h3 { margin: 0; font-size: 18px; flex: 1; min-width: 200px; }
+  .case .body { padding: 6px 20px 18px; }
+  .pill { font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 999px; white-space: nowrap; }
+  .pill.auto { background: var(--ok-soft); color: var(--ok); }
+  .pill.hand { background: var(--warn-soft); color: var(--warn); }
+  .tag { font-size: 11.5px; font-weight: 700; padding: 1px 7px; border-radius: 6px; background: var(--brand-soft); color: var(--brand-text); white-space: nowrap; vertical-align: 1px; }
+
+  ol.steps { list-style: none; counter-reset: s; padding: 0; margin: 12px 0; }
+  ol.steps > li { counter-increment: s; position: relative; padding: 2px 0 2px 40px; margin: 12px 0; }
+  ol.steps > li::before { content: counter(s); position: absolute; left: 0; top: 1px; width: 27px; height: 27px; border-radius: 50%; background: var(--brand-soft); color: var(--brand-text); font-weight: 700; font-size: 14px; display: grid; place-items: center; }
+
+  .check { display: flex; gap: 12px; margin: 14px 0 6px; padding: 12px 14px; border-radius: 12px; background: var(--ok-soft); color: var(--text); border: 1px solid color-mix(in srgb, var(--ok) 35%, transparent); max-width: 780px; }
+  .check > svg { flex: none; color: var(--ok); margin-top: 3px; }
+  .check b { color: var(--ok); }
+  .note { margin: 14px 0; padding: 12px 14px; border-radius: 12px; background: var(--warn-soft); border: 1px solid color-mix(in srgb, var(--warn) 35%, transparent); max-width: 780px; }
+  .note b { color: var(--warn); }
+
+  .tw { overflow-x: auto; margin: 12px 0; border: 1px solid var(--line); border-radius: 12px; -webkit-overflow-scrolling: touch; }
+  table { border-collapse: collapse; width: 100%; min-width: 520px; font-size: 15px; }
+  th, td { padding: 9px 12px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
+  tr:last-child td { border-bottom: 0; }
+  th { background: var(--panel2); font-size: 13px; letter-spacing: .03em; text-transform: uppercase; color: var(--muted); }
+  td:first-child { white-space: nowrap; }
+  td.w { white-space: normal; }
+
+  .code { position: relative; margin: 12px 0; max-width: 860px; }
+  pre { margin: 0; background: var(--code-bg); color: var(--code-text); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; overflow-x: auto; line-height: 1.55; font-size: 13.5px; tab-size: 4; }
+  pre code { background: none; padding: 0; font-size: inherit; overflow-wrap: normal; }
+  .copy { position: absolute; top: 8px; right: 8px; font: inherit; font-size: 12px; font-weight: 600; color: var(--muted); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 3px 9px; cursor: pointer; }
+  .copy:hover { color: var(--brand); border-color: var(--brand); }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 0; padding: 0; list-style: none; max-width: none; }
+  .chips li { margin: 0; }
+  .chips a { display: block; padding: 4px 11px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); text-decoration: none; font-family: "Cascadia Code", Consolas, monospace; font-size: 13px; color: var(--text); }
+  .chips a:hover { border-color: var(--brand); color: var(--brand); }
+
+  .fn { border-top: 1px solid var(--line); margin-top: 30px; padding-top: 4px; }
+  footer { margin-top: 60px; color: var(--muted); font-size: 14px; }
+
+  @media (max-width: 600px) {
+    .wrap, .top-in { padding-left: 14px; padding-right: 14px; }
+    .case .body { padding: 4px 14px 14px; }
+    h2 { font-size: 21px; margin-top: 40px; }
+    .toc-m div { grid-template-columns: 1fr; }
+    table { min-width: 0; font-size: 13.5px; }
+    th, td { padding: 7px 8px; }
+    th { font-size: 11px; letter-spacing: 0; }
+    td:first-child { white-space: normal; overflow-wrap: anywhere; }
+  }
+  @media print {
+    .top, nav.toc, .toc-m, .copy { display: none; }
+    :root { --bg: #fff; --panel: #fff; --panel2: #f3f1fa; --text: #000; --line: #bbb; }
+    .case, .check, .note { box-shadow: none; break-inside: avoid; }
+    pre { white-space: pre-wrap; }
+  }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition: none !important; } }
 </style>
 </head>
 <body>
+
+<div class="top"><div class="top-in">
+  <a class="brand" href="#top">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="M10.8 12.2 20 3M16 7l3 3M14 9l2 2"/></svg>
+    <span>Signing in VuGen scripts</span>
+  </a>
+  <span class="grow"></span>
+  <button class="btn" id="theme" type="button" aria-label="Switch between light and dark">Dark</button>
+</div></div>
+
+<div class="wrap" id="top">
+
+<nav class="toc" aria-label="On this page">
+  <h2>Start</h2>
+  <a href="#start">What do you have?</a>
+  <h2>Your case</h2>
+  <a href="#case1">1. Collection, secret in the environment</a>
+  <a href="#case2">2. Collection, key in a file</a>
+  <a href="#case3">3. Recording with DPoP or PKCE</a>
+  <a href="#case4">4. Recording with a page-made JWT</a>
+  <a href="#case5">5. A script you write</a>
+  <h2>Reference</h2>
+  <a href="#setup">Set up</a>
+  <a href="#keys">Which key goes where</a>
+  <a href="#rules">Rules for every function</a>
+  <a href="#functions">Functions</a>
+  <a href="#example">A whole example</a>
+  <a href="#errors">Error lines</a>
+  <a href="#limits">Limits</a>
+</nav>
+
 <main>
-
 <h1>Signing in VuGen scripts: JWT, DPoP and PKCE</h1>
-<p>JWT (PS256), DPoP and PKCE in one C file, <code>lre_helpers.h</code>. The functions sign with the OpenSSL library that VuGen and the load generators already install, so there is nothing else to install and no other file to add.</p>
+<p class="lead">Some sign-ins need the script to make a token itself: a JWT signed with your private key, a DPoP proof for each request, or a PKCE code. The PerfX Studio tools write that for you in most cases. This guide tells you which case you are in, what to do, and how to check it worked.</p>
+<p>Everything is one C file, <code>lre_helpers.h</code>. It signs with the OpenSSL library that VuGen and the load generators already install, so there is nothing else to install.</p>
 
-<h2>Start here: what do you have?</h2>
-<p>Find your case. Cases 1 to 4 are done with the PerfX Studio tools and write the helper calls for you; case 5 and the rest of this guide are for a script you write yourself.</p>
-<table>
-  <tr><th>You have</th><th>What happens</th><th>Go to</th></tr>
-  <tr><td>A Postman, Bruno or JMeter file whose script signs a JWT, with the secret (private key text) in the environment</td><td>Detected and written for you</td><td><a href="#case1">Case 1</a></td></tr>
-  <tr><td>The same, but the key is in a <code>.pem</code> or <code>.key</code> file</td><td>You tell the converter which file signs</td><td><a href="#case2">Case 2</a></td></tr>
-  <tr><td>A recording (HAR) with DPoP headers or PKCE in the sign-in</td><td>Detected and written for you</td><td><a href="#case3">Case 3</a></td></tr>
-  <tr><td>A recording where a page script built a JWT (for example a <code>client_assertion</code>)</td><td>You choose <strong>Sign a JWT</strong> for that value in Correlate</td><td><a href="#case4">Case 4</a></td></tr>
-  <tr><td>A script you write by hand</td><td>One file to add, then call the functions</td><td><a href="#case5">Case 5</a></td></tr>
-</table>
+<details class="toc-m"><summary>On this page</summary><div>
+  <a href="#start">What do you have?</a><a href="#case1">Case 1</a><a href="#case2">Case 2</a><a href="#case3">Case 3</a><a href="#case4">Case 4</a><a href="#case5">Case 5</a>
+  <a href="#setup">Set up</a><a href="#keys">Which key</a><a href="#rules">Rules</a><a href="#functions">Functions</a><a href="#example">Example</a><a href="#errors">Error lines</a><a href="#limits">Limits</a>
+</div></details>
 
-<h3 id="case1">Case 1. A collection whose script signs a JWT (secret in the environment)</h3>
-<ol>
-  <li>On the Postman / Bruno or JMeter page, add the collection (or test plan) and its environment file. The environment holds the private key text, the client id and the other values the script reads.</li>
-  <li>Convert. The tool finds the signing code (jsrsasign, jose, JJWT, Nimbus and similar), reads the claims from the script and the environment, and writes the call: <code>lre_jwt_claims</code> in VuGen, <code>jwt-helper.js</code> in DevWeb.</li>
-  <li>The private key text goes into a parameter, so no key is written into the script.</li>
-  <li>The token is kept and signed again <strong>30 seconds before its own <code>exp</code></strong>, at most every 9 minutes. When the server's token response has <code>expires_in</code>, the request that sent the JWT reads it and the token is signed again earlier if the server's lifetime is shorter.</li>
-  <li>Run it. A problem is one line that starts with <code>lre:</code>; it never contains a key, a password or a token (see Error lines).</li>
-</ol>
+<h2 id="start">What do you have?</h2>
+<p>Pick the line that matches. Cases 1 to 4 use the PerfX Studio tools, which write the helper calls for you. Case 5 is for a script you write yourself.</p>
+<ul class="pick">
+  <li><a href="#case1"><span class="k">Case 1</span><span class="q">A Postman, Bruno or JMeter file that signs a JWT, with the secret (private key text) in the environment</span><span class="a">Detected and written for you</span></a></li>
+  <li><a href="#case2"><span class="k">Case 2</span><span class="q">The same, but the key is in a <code>.pem</code> or <code>.key</code> file</span><span class="a">You tell the converter which file signs</span></a></li>
+  <li><a href="#case3"><span class="k">Case 3</span><span class="q">A recording (HAR) with DPoP headers or PKCE in the sign-in</span><span class="a">Detected and written for you</span></a></li>
+  <li><a href="#case4"><span class="k">Case 4</span><span class="q">A recording where a page script built a JWT, for example a <code>client_assertion</code></span><span class="a">You choose Sign a JWT in Correlate</span></a></li>
+  <li><a href="#case5"><span class="k">Case 5</span><span class="q">A script you write by hand</span><span class="a">One file to add, then call the functions</span></a></li>
+</ul>
+<p>Before any long run, try one Vuser for one iteration in VuGen. Each case ends with a short <b>Check it worked</b> note.</p>
 
-<h3 id="case2">Case 2. A <code>.pem</code> and a <code>.key</code> file instead of a secret</h3>
-<ol>
-  <li>Decide what each file is for. A <strong>certificate and its key</strong> prove who is connecting (mutual TLS). A <strong>private key</strong> signs the JWT. They can be two different pairs; a token signed with the TLS key is refused with a signature error.</li>
-  <li>On the converter page choose <strong>Add files</strong>. A file with <code>sign</code> in its name is taken as the signing key; for any other name use <strong>Use as &rsaquo; Signing key (JWT)</strong>. The certificate pair is used as the client certificate.</li>
-  <li>If the signing key has a password, give it as <code>signing_key_password</code> (for the TLS key: <code>transport_key_password</code>): in VuGen under Runtime Settings &rsaquo; Additional attributes, in DevWeb as a user argument in <code>rts.yml</code>. It is read from there and never written into the script.</li>
-  <li>Convert and download. The script reads the key file once for each Vuser (<code>lre_key_file</code> in VuGen, <code>useSigningKeyFile</code> in DevWeb).</li>
-</ol>
+<section class="case" id="case1">
+  <header><span class="num">1</span><h3>A collection whose script signs a JWT (secret in the environment)</h3><span class="pill auto">Done for you</span></header>
+  <div class="body">
+  <ol class="steps">
+    <li>On the <b>Postman / Bruno</b> or <b>JMeter</b> page, add the collection (or test plan) and its environment file. The environment holds the private key text, the client id and the other values the script reads.</li>
+    <li>Choose the script format: <span class="tag">VuGen Web HTTP/HTML</span> or <span class="tag">DevWeb</span>, then convert. The tool finds the signing code (jsrsasign, jose, JJWT, Nimbus and similar), reads the claims from the script and the environment, and writes the call: <code>lre_jwt_claims</code> in VuGen, <code>jwt-helper.js</code> in DevWeb.</li>
+    <li>The private key text goes into a parameter, so no key is written into the script.</li>
+    <li>The token is kept and signed again <b>30 seconds before its own <code>exp</code></b>, at most every 9 minutes. When the server's token response has <code>expires_in</code>, the request that sent the JWT reads it and the token is signed again earlier if the server's lifetime is shorter.</li>
+    <li>Download the ZIP and run it.</li>
+  </ol>
+  <div class="check"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><div><b>Check it worked.</b> The token request passes (HTTP 200) and the next request that sends the token is not refused with 401. The log has no line that starts with <code>lre:</code>. A problem is always one such line, and it never holds a key, a password or a token (see <a href="#errors">Error lines</a>).</div></div>
+  </div>
+</section>
 
-<h3 id="case3">Case 3. A recording with DPoP or PKCE</h3>
-<ol>
-  <li>Open the recording in Script Studio. There is nothing to choose: a <code>dpop</code> header is found, and PKCE is found from <code>code_challenge</code> and <code>code_verifier</code>.</li>
-  <li>The script writes one proof right before each request that carries it (<code>lre_dpop</code>, with the URL and method as sent) and a new <code>code_verifier</code> and <code>code_challenge</code> for each iteration (<code>lre_pkce</code>).</li>
-  <li><strong>JWT / DPoP signing</strong> in the step row lets you choose the built-in code or the product's OpenSSL library.</li>
-</ol>
+<section class="case" id="case2">
+  <header><span class="num">2</span><h3>A <code>.pem</code> and a <code>.key</code> file instead of a secret</h3><span class="pill auto">Done for you</span></header>
+  <div class="body">
+  <ol class="steps">
+    <li>Decide what each file is for. A <b>certificate and its key</b> prove who is connecting (mutual TLS). A <b>private key</b> signs the JWT. They can be two different pairs; a token signed with the TLS key is refused with a signature error.</li>
+    <li>On the converter page choose <b>Add files</b>. A file with <code>sign</code> in its name is taken as the signing key; for any other name use <b>Use as &rsaquo; Signing key (JWT)</b>. The certificate pair is used as the client certificate.</li>
+    <li>If the signing key has a password, give it as <code>signing_key_password</code> (for the TLS key: <code>transport_key_password</code>). <span class="tag">VuGen</span> under Runtime Settings &rsaquo; Additional attributes. <span class="tag">DevWeb</span> as a user argument in <code>rts.yml</code>. It is read from there and never written into the script.</li>
+    <li>Convert and download. The script reads the key file once for each Vuser: <code>lre_key_file</code> in <span class="tag">VuGen</span>, <code>useSigningKeyFile</code> in <span class="tag">DevWeb</span>. The key file is in the ZIP's file list.</li>
+  </ol>
+  <div class="check"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><div><b>Check it worked.</b> No <code>lre: the key file … could not be opened</code> or <code>could not be read</code> line at start-up, and the token request passes. A signature error from the server usually means the wrong pair was used for signing.</div></div>
+  </div>
+</section>
 
-<h3 id="case4">Case 4. A recording where a page script built a JWT</h3>
-<p>A client assertion made by a page's own script is not in any response, so Studio cannot read it. In Correlate it shows as <strong>Made in the browser</strong> and cannot be ticked. Studio can have the script sign a new one instead (VuGen Web HTTP/HTML only):</p>
-<ol>
-  <li>Choose <strong>VuGen Web HTTP/HTML</strong> as the format. In Correlate press <strong>Review</strong> on the token's card.</li>
-  <li>Under <strong>How to read it</strong> choose <strong>Sign a JWT</strong>. The claims of the recorded token are filled in, one per line (<code>name = value</code>). Change them, add some, or use <code>{parameter}</code> inside a text. <code>iat</code>, <code>exp</code> and a new <code>jti</code> are added by the script.</li>
-  <li>Give the <strong>key id</strong> (<code>kid</code>) and the key: the <strong>name of a parameter</strong> that holds the private key text (create it in Test data), or the name of a <strong>key file</strong> (add it to the script's Extra Files; a password goes in Runtime Settings &rsaquo; Additional attributes as <code>signing_key_password</code>).</li>
-  <li>Accept. The script signs the token once, right before the first request that sends it, keeps it, and signs it again shortly before it expires. <strong>Sign a new token on every call</strong> signs each time.</li>
-  <li>Download. <code>lre_helpers.h</code> is in the ZIP with the other files.</li>
-</ol>
-<p>Studio never has your key: it writes the name of the parameter or the key file, and you supply the key. Test the script once against the sign-in server before a long run.</p>
+<section class="case" id="case3">
+  <header><span class="num">3</span><h3>A recording with DPoP or PKCE</h3><span class="pill auto">Done for you</span></header>
+  <div class="body">
+  <ol class="steps">
+    <li>Open the recording in <b>Script Studio</b>. There is nothing to choose: a <code>dpop</code> header is found, and PKCE is found from <code>code_challenge</code> and <code>code_verifier</code>.</li>
+    <li>The script writes one proof right before each request that carries it (<code>lre_dpop</code>, with the URL and method as sent) and a new <code>code_verifier</code> and <code>code_challenge</code> for each iteration (<code>lre_pkce</code>). Use <span class="tag">VuGen Web HTTP/HTML</span> for the signing helpers.</li>
+    <li><b>JWT / DPoP signing</b> in the step row lets you choose the built-in code or the product's OpenSSL library.</li>
+    <li>Download and run.</li>
+  </ol>
+  <div class="check"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><div><b>Check it worked.</b> The requests that carry a proof are not refused with 401 (for example <code>invalid_dpop_proof</code>), and the sign-in step that uses PKCE completes. Proofs are never sent twice, so a replay error means a proof was reused.</div></div>
+  </div>
+</section>
 
-<h3 id="case5">Case 5. A script you write by hand</h3>
-<p>Everything below: set up once, choose the key, then call the functions.</p>
+<section class="case" id="case4">
+  <header><span class="num">4</span><h3>A recording where a page script built a JWT</h3><span class="pill auto">Studio, with your choice</span></header>
+  <div class="body">
+  <p>A client assertion made by a page's own script is not in any response, so Studio cannot read it. In Correlate it shows as <b>Made in the browser</b> and cannot be ticked. Studio can have the script sign a new one instead. This works for <span class="tag">VuGen Web HTTP/HTML</span> only.</p>
+  <ol class="steps">
+    <li>Choose <b>VuGen Web HTTP/HTML</b> as the format. In Correlate press <b>Review</b> on the token's card.</li>
+    <li>Under <b>How to read it</b> choose <b>Sign a JWT</b>. The claims of the recorded token are filled in, one per line (<code>name = value</code>). Change them, add some, or use <code>{parameter}</code> inside a text. <code>iat</code>, <code>exp</code> and a new <code>jti</code> are added by the script.</li>
+    <li>Give the <b>key id</b> (<code>kid</code>) and the key: the <b>name of a parameter</b> that holds the private key text (create it in Test data), or the name of a <b>key file</b> (add it to the script's Extra Files; a password goes in Runtime Settings &rsaquo; Additional attributes as <code>signing_key_password</code>).</li>
+    <li>Accept. The script signs the token once, right before the first request that sends it, keeps it, and signs it again shortly before it expires. <b>Sign a new token on every call</b> signs each time.</li>
+    <li>Download. <code>lre_helpers.h</code> is in the ZIP with the other files.</li>
+  </ol>
+  <div class="note"><b>The key is yours.</b> Studio never has your key: it writes the name of the parameter or the key file, and you supply the key.</div>
+  <div class="check"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><div><b>Check it worked.</b> The request that sends the token is accepted by the sign-in server, and the log has no <code>lre: a JWT could not be made</code> line. If the server refuses the assertion, compare the claims with the recorded token: the <code>aud</code>, <code>iss</code> and <code>kid</code> must match what the server expects.</div></div>
+  </div>
+</section>
 
-<h2>Set up (once for each script)</h2>
-<ol>
+<section class="case" id="case5">
+  <header><span class="num">5</span><h3>A script you write by hand</h3><span class="pill hand">You write it</span></header>
+  <div class="body">
+  <ol class="steps">
+    <li>Download <code>lre_helpers.h</code> from the PerfX portal (Help &rsaquo; Signing &rsaquo; <b>Download lre_helpers.h</b>), copy it into the script folder and add it to Solution Explorer &rsaquo; Extra Files. See <a href="#setup">Set up</a>.</li>
+    <li>Add <code>#include "lre_helpers.h"</code> to <code>globals.h</code>, after the product's own includes.</li>
+    <li>Put each key where it belongs (<a href="#keys">Which key goes where</a>). A key in a file is read once in <code>vuser_init</code> with <a href="#lre_key_file"><code>lre_key_file</code></a>; key text is kept in a parameter.</li>
+    <li>Make the token right before the request that sends it. For your own claims add them with <code>lre_claim_text</code> and its relatives, then call <code>lre_jwt_claims</code>. For the usual client assertion use <code>lre_jwt</code>; for DPoP use <code>lre_dpop</code>; for PKCE use <code>lre_pkce</code>. Send the result as <code>{name}</code>.</li>
+    <li>If the same token request runs in every iteration, write it once in a function and reuse the access token with <a href="#lre_token_needed"><code>lre_token_needed</code> and <code>lre_token_save</code></a>.</li>
+    <li>See <a href="#example">A whole example</a> for the pieces in one script.</li>
+  </ol>
+  <div class="check"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><div><b>Check it worked.</b> Every <code>lre_</code> call returns <code>0</code>; stop the iteration when one does not, for example <code>if (lre_jwt(...) != 0) lr_exit(LR_EXIT_ITERATION_AND_CONTINUE, LR_FAIL);</code>. Then run one Vuser: the token request passes and the log has no <code>lre:</code> line.</div></div>
+  </div>
+</section>
+
+<h2 id="setup">Set up <span class="n">(once for each script)</span></h2>
+<ol class="steps">
   <li>Copy <code>lre_helpers.h</code> into the script folder. If the script already has one, replace it: the downloaded file has every function the generated one has.</li>
   <li>In <code>globals.h</code>, add <code>#include "lre_helpers.h"</code> after the product's own includes (a generated script already has the line).</li>
   <li>Add <code>lre_helpers.h</code> and any key files to the script: Solution Explorer &gt; Extra Files.</li>
 </ol>
 
-<h2>Which key goes where</h2>
+<h2 id="keys">Which key goes where</h2>
 <p>A test often has more than one key or certificate. They do different jobs.</p>
-<table>
+<div class="tw"><table>
   <tr><th>What you have</th><th>What it is for</th><th>How to use it</th></tr>
-  <tr><td>A private key as text (for example the <code>secret</code> value of a Postman environment file)</td><td>Signing the JWT</td><td>Keep it in a parameter and pass the parameter's name: <code>lre_jwt(..., "private_key")</code>. The key must not have a password.</td></tr>
-  <tr><td>A private key file, with or without a password (<code>.pem</code> or <code>.key</code>)</td><td>Signing the JWT</td><td><a href="#lre_key_file"><code>lre_key_file</code></a> once, then pass the same parameter name.</td></tr>
-  <tr><td>A client certificate and its key (<code>.pem</code>, <code>.crt</code> + <code>.key</code>)</td><td>Mutual TLS: proving who is connecting</td><td>VuGen's own <code>web_set_certificate_ex</code>. This does not sign anything for you.</td></tr>
-  <tr><td>A <code>.p12</code> or <code>.pfx</code> file</td><td>Usually mutual TLS</td><td><code>web_set_certificate_ex</code>. The lre_ functions read PEM keys only.</td></tr>
-</table>
+  <tr><td class="w">A private key as text (for example the <code>secret</code> value of a Postman environment file)</td><td class="w">Signing the JWT</td><td class="w">Keep it in a parameter and pass the parameter's name: <code>lre_jwt(..., "private_key")</code>. The key must not have a password.</td></tr>
+  <tr><td class="w">A private key file, with or without a password (<code>.pem</code> or <code>.key</code>)</td><td class="w">Signing the JWT</td><td class="w"><a href="#lre_key_file"><code>lre_key_file</code></a> once, then pass the same parameter name.</td></tr>
+  <tr><td class="w">A client certificate and its key (<code>.pem</code>, <code>.crt</code> + <code>.key</code>)</td><td class="w">Mutual TLS: proving who is connecting</td><td class="w">VuGen's own <code>web_set_certificate_ex</code>. This does not sign anything for you.</td></tr>
+  <tr><td class="w">A <code>.p12</code> or <code>.pfx</code> file</td><td class="w">Usually mutual TLS</td><td class="w"><code>web_set_certificate_ex</code>. The lre_ functions read PEM keys only.</td></tr>
+</table></div>
 <p>If the signing key and the TLS certificate are two different pairs, check which file is which before you run. A token signed with the TLS key is refused by the server with a signature error.</p>
 
-<h2>Rules for every function</h2>
+<h2 id="rules">Rules for every function</h2>
 <ul>
   <li>A function returns <code>0</code> when it worked and <code>-1</code> when it did not, after one error line that starts with <code>lre:</code>. Error lines never contain a key, a password, a token or a proof.</li>
   <li><code>{name}</code> in an argument means the value of the parameter <code>name</code>.</li>
@@ -101,13 +289,19 @@
   <li>The result is saved in a parameter, which you send as <code>{name}</code>.</li>
 </ul>
 
-<h2>Functions</h2>
+<h2 id="functions">Functions</h2>
+<ul class="chips">
+  <li><a href="#lre_token_needed">lre_token_needed</a></li><li><a href="#lre_token_needed">lre_token_save</a></li><li><a href="#lre_key_file">lre_key_file</a></li>
+  <li><a href="#lre_jwt">lre_jwt</a></li><li><a href="#lre_jwt_every_call">lre_jwt_every_call</a></li><li><a href="#lre_jwt_claims">lre_jwt_claims</a></li>
+  <li><a href="#lre_jwt_claims_every_call">lre_jwt_claims_every_call</a></li><li><a href="#lre_jwt_expiry">lre_jwt_expiry</a></li><li><a href="#lre_dpop">lre_dpop</a></li><li><a href="#lre_pkce">lre_pkce</a></li>
+</ul>
 
-<h3 id="lre_token_needed">lre_token_needed and lre_token_save: reuse the access token</h3>
-<pre><code>int lre_token_needed(void);
-int lre_token_save(void);</code></pre>
+<div class="fn" id="lre_token_needed">
+<h3>lre_token_needed and lre_token_save: reuse the access token</h3>
+<div class="code"><pre><code>int lre_token_needed(void);
+int lre_token_save(void);</code></pre></div>
 <p>Write your token request <b>once</b>, in a function in <code>globals.h</code> below the include. Call <code>lre_token_needed</code> before it and <code>lre_token_save</code> after it. Your claims and your request go in between.</p>
-<pre><code>int get_token()
+<div class="code"><pre><code>int get_token()
 {
     if (!lre_token_needed()) return 0;          /* still valid: nothing happens */
 
@@ -129,10 +323,10 @@ int lre_token_save(void);</code></pre>
         LAST);
 
     return lre_token_save();
-}</code></pre>
+}</code></pre></div>
 <p>Call <code>get_token();</code> in <code>vuser_init</code> after the key is loaded, and at the start of <code>Action</code>:</p>
-<pre><code>if (get_token() != 0) lr_exit(LR_EXIT_ITERATION_AND_CONTINUE, LR_FAIL);
-/* your requests, sending {access_token} */</code></pre>
+<div class="code"><pre><code>if (get_token() != 0) lr_exit(LR_EXIT_ITERATION_AND_CONTINUE, LR_FAIL);
+/* your requests, sending {access_token} */</code></pre></div>
 <ul>
   <li>The response must be JSON with <code>access_token</code>. The token is saved in the parameter <code>access_token</code>.</li>
   <li>A new one is fetched 60 seconds before <code>expires_in</code> runs out (half way for a lifetime of two minutes or less; 600 seconds is assumed when there is no <code>expires_in</code>).</li>
@@ -140,81 +334,98 @@ int lre_token_save(void);</code></pre>
   <li>The token request then runs far less often than the iterations, so its transaction has fewer passes. That is expected.</li>
   <li>Native signing only.</li>
 </ul>
+</div>
 
-<h3 id="lre_key_file">lre_key_file: read a signing key from a file</h3>
-<pre><code>int lre_key_file(const char *key_param, const char *file, const char *password);</code></pre>
-<table>
+<div class="fn" id="lre_key_file">
+<h3>lre_key_file: read a signing key from a file</h3>
+<div class="code"><pre><code>int lre_key_file(const char *key_param, const char *file, const char *password);</code></pre></div>
+<div class="tw"><table>
   <tr><th>Argument</th><th>Meaning</th></tr>
-  <tr><td><code>key_param</code></td><td>The name you will give to <code>lre_jwt</code> or <code>lre_jwt_claims</code> afterwards.</td></tr>
-  <tr><td><code>file</code></td><td>A PEM private key file. Use the file name only, so it works on every load generator.</td></tr>
-  <tr><td><code>password</code></td><td>The key's password, or <code>""</code>. <code>{name}</code> takes it from a parameter; any other text is used exactly as written.</td></tr>
-</table>
+  <tr><td><code>key_param</code></td><td class="w">The name you will give to <code>lre_jwt</code> or <code>lre_jwt_claims</code> afterwards.</td></tr>
+  <tr><td><code>file</code></td><td class="w">A PEM private key file. Use the file name only, so it works on every load generator.</td></tr>
+  <tr><td><code>password</code></td><td class="w">The key's password, or <code>""</code>. <code>{name}</code> takes it from a parameter; any other text is used exactly as written.</td></tr>
+</table></div>
 <p>Call it in <code>vuser_init</code>. The key is read once for the Vuser and kept. A later call with the same parameter and file does not read it again. The parameter holds only a short reference, not the key. Up to four different key parameters can be used in one script.</p>
-<pre><code>/* mask the password in VuGen first, so it is not readable in the script */
+<div class="code"><pre><code>/* mask the password in VuGen first, so it is not readable in the script */
 if (lre_key_file("private_key", "client_signing.pem", lr_unmask("&lt;masked password&gt;")) != 0) {
     lr_exit(LR_EXIT_VUSER, LR_FAIL);
-}</code></pre>
+}</code></pre></div>
+</div>
 
+<div class="fn" id="lre_jwt">
 <h3>lre_jwt: a client assertion with the standard claims</h3>
-<pre><code>int lre_jwt(const char *out_param, const char *client_id, const char *aud,
-            const char *scope, const char *kid, const char *key_param);</code></pre>
-<table>
+<div class="code"><pre><code>int lre_jwt(const char *out_param, const char *client_id, const char *aud,
+            const char *scope, const char *kid, const char *key_param);</code></pre></div>
+<div class="tw"><table>
   <tr><th>Argument</th><th>Meaning</th></tr>
-  <tr><td><code>out_param</code></td><td>The parameter that receives the token.</td></tr>
-  <tr><td><code>client_id</code></td><td>Written as both <code>iss</code> and <code>sub</code>.</td></tr>
-  <tr><td><code>aud</code></td><td>The audience, usually the token address.</td></tr>
-  <tr><td><code>scope</code></td><td>The scopes, separated by spaces.</td></tr>
-  <tr><td><code>kid</code></td><td>The key ID written in the header.</td></tr>
-  <tr><td><code>key_param</code></td><td>The name of the key's parameter.</td></tr>
-</table>
+  <tr><td><code>out_param</code></td><td class="w">The parameter that receives the token.</td></tr>
+  <tr><td><code>client_id</code></td><td class="w">Written as both <code>iss</code> and <code>sub</code>.</td></tr>
+  <tr><td><code>aud</code></td><td class="w">The audience, usually the token address.</td></tr>
+  <tr><td><code>scope</code></td><td class="w">The scopes, separated by spaces.</td></tr>
+  <tr><td><code>kid</code></td><td class="w">The key ID written in the header.</td></tr>
+  <tr><td><code>key_param</code></td><td class="w">The name of the key's parameter.</td></tr>
+</table></div>
 <p><code>iat</code>, <code>exp</code> (300 seconds) and a new <code>jti</code> are added for you. The token is kept and signed again only shortly before it expires.</p>
+</div>
 
+<div class="fn" id="lre_jwt_every_call">
 <h3>lre_jwt_every_call</h3>
 <p>The same arguments as <code>lre_jwt</code>, but a new token is signed on every call.</p>
+</div>
 
+<div class="fn" id="lre_jwt_claims">
 <h3>lre_jwt_claims: a JWT with your own claims</h3>
-<pre><code>int lre_jwt_claims(const char *out_param, const char *kid, const char *key_param);</code></pre>
+<div class="code"><pre><code>int lre_jwt_claims(const char *out_param, const char *kid, const char *key_param);</code></pre></div>
 <p>Add the claims first, one line each, then call it.</p>
-<table>
+<div class="tw"><table>
   <tr><th>Function</th><th>The claim's value</th></tr>
-  <tr><td><code>lre_claim_text(name, text)</code></td><td>A text; <code>{name}</code> inside it is replaced.</td></tr>
-  <tr><td><code>lre_claim_literal(name, text)</code></td><td>A text written exactly as it is.</td></tr>
-  <tr><td><code>lre_claim_param(name, param)</code></td><td>The value of a parameter, given by name. No claim when the parameter is not set.</td></tr>
-  <tr><td><code>lre_claim_number(name, value)</code></td><td>A number.</td></tr>
-</table>
+  <tr><td><code>lre_claim_text(name, text)</code></td><td class="w">A text; <code>{name}</code> inside it is replaced.</td></tr>
+  <tr><td><code>lre_claim_literal(name, text)</code></td><td class="w">A text written exactly as it is.</td></tr>
+  <tr><td><code>lre_claim_param(name, param)</code></td><td class="w">The value of a parameter, given by name. No claim when the parameter is not set.</td></tr>
+  <tr><td><code>lre_claim_number(name, value)</code></td><td class="w">A number.</td></tr>
+</table></div>
 <p><code>iat</code>, <code>exp</code> and <code>jti</code> are added for you, so do not add them. Three names are settings, not claims: <code>_expOffset</code> (lifetime in seconds, default 300), <code>_typ</code> (header <code>typ</code>, default <code>JWT</code>) and <code>_alg</code> (header <code>alg</code> text; the signature is always PS256, so leave it alone).</p>
-<pre><code>lre_claim_text("iss", "{client_id}");
+<div class="code"><pre><code>lre_claim_text("iss", "{client_id}");
 lre_claim_text("sub", "{client_id}");
 lre_claim_text("aud", "https://auth.example.com/as/token.oauth2");
 lre_claim_text("scope", "accounts:read");
 lre_claim_number("_expOffset", 600);
 if (lre_jwt_claims("jwt", "my-key-id", "private_key") != 0) {
     lr_exit(LR_EXIT_ITERATION_AND_CONTINUE, LR_FAIL);
-}</code></pre>
+}</code></pre></div>
+</div>
 
+<div class="fn" id="lre_jwt_claims_every_call">
 <h3>lre_jwt_claims_every_call</h3>
 <p>The same as <code>lre_jwt_claims</code>, but a new token is signed on every call.</p>
+</div>
 
+<div class="fn" id="lre_jwt_expiry">
 <h3>lre_jwt_expiry: follow the server's lifetime</h3>
-<pre><code>int lre_jwt_expiry(void);</code></pre>
+<div class="code"><pre><code>int lre_jwt_expiry(void);</code></pre></div>
 <p>Save <code>expires_in</code> from the token response in the parameter <code>_jwt_expires_in</code>, then call this after the request. It can only bring the next renewal earlier.</p>
+</div>
 
+<div class="fn" id="lre_dpop">
 <h3>lre_dpop: a DPoP proof</h3>
-<pre><code>int lre_dpop(const char *out_param, const char *url, const char *method, const char *access_token);</code></pre>
-<table>
+<div class="code"><pre><code>int lre_dpop(const char *out_param, const char *url, const char *method, const char *access_token);</code></pre></div>
+<div class="tw"><table>
   <tr><th>Argument</th><th>Meaning</th></tr>
-  <tr><td><code>url</code></td><td>The address of the request. The query is left out of the proof for you.</td></tr>
-  <tr><td><code>method</code></td><td><code>GET</code>, <code>POST</code> …</td></tr>
-  <tr><td><code>access_token</code></td><td><code>"{access_token}"</code> when the request sends the token, else <code>""</code>.</td></tr>
-</table>
+  <tr><td><code>url</code></td><td class="w">The address of the request. The query is left out of the proof for you.</td></tr>
+  <tr><td><code>method</code></td><td class="w"><code>GET</code>, <code>POST</code> …</td></tr>
+  <tr><td><code>access_token</code></td><td class="w"><code>"{access_token}"</code> when the request sends the token, else <code>""</code>.</td></tr>
+</table></div>
 <p>Make one proof right before each request that sends one. Never send a proof twice. The DPoP key is made for you and kept for the Vuser.</p>
+</div>
 
+<div class="fn" id="lre_pkce">
 <h3>lre_pkce</h3>
-<pre><code>int lre_pkce(void);</code></pre>
+<div class="code"><pre><code>int lre_pkce(void);</code></pre></div>
 <p>Saves a new pair in the parameters <code>pkce_verifier</code> and <code>pkce_challenge</code> (method S256).</p>
+</div>
 
-<h2>A whole example: token, then an API call with DPoP</h2>
-<pre><code>vuser_init()
+<h2 id="example">A whole example: token, then an API call with DPoP</h2>
+<div class="code"><pre><code>vuser_init()
 {
     if (lre_key_file("private_key", "client_signing.pem", lr_unmask("&lt;masked password&gt;")) != 0) {
         lr_exit(LR_EXIT_VUSER, LR_FAIL);
@@ -249,18 +460,18 @@ Action()
     web_url("accounts", "URL=https://api.example.com/accounts", "Mode=HTTP", LAST);
 
     return 0;
-}</code></pre>
+}</code></pre></div>
 
-<h2>Error lines</h2>
-<table>
+<h2 id="errors">Error lines</h2>
+<div class="tw"><table>
   <tr><th>The log says</th><th>What to do</th></tr>
-  <tr><td><code>lre: the OpenSSL library (libcrypto-3) could not be loaded</code></td><td>The machine has no usable OpenSSL 3 library for the script engine. Generate the script with the Built-in signing choice instead (it has no <code>lre_key_file</code>).</td></tr>
-  <tr><td><code>lre: the key file … could not be opened</code></td><td>Add the file to the script's extra files and give the file name without a folder.</td></tr>
-  <tr><td><code>lre: the key file … could not be read</code></td><td>Wrong password, or the file is not a PEM private key (a certificate alone is not enough).</td></tr>
-  <tr><td><code>lre: a JWT could not be made for …</code></td><td>The key parameter is empty, not a private key, or has a password (use <code>lre_key_file</code>), or a value is too long.</td></tr>
-</table>
+  <tr><td class="w"><code>lre: the OpenSSL library (libcrypto-3) could not be loaded</code></td><td class="w">The machine has no usable OpenSSL 3 library for the script engine. Generate the script with the Built-in signing choice instead (it has no <code>lre_key_file</code>).</td></tr>
+  <tr><td class="w"><code>lre: the key file … could not be opened</code></td><td class="w">Add the file to the script's extra files and give the file name without a folder.</td></tr>
+  <tr><td class="w"><code>lre: the key file … could not be read</code></td><td class="w">Wrong password, or the file is not a PEM private key (a certificate alone is not enough).</td></tr>
+  <tr><td class="w"><code>lre: a JWT could not be made for …</code></td><td class="w">The key parameter is empty, not a private key, or has a password (use <code>lre_key_file</code>), or a value is too long.</td></tr>
+</table></div>
 
-<h2>Limits</h2>
+<h2 id="limits">Limits</h2>
 <ul>
   <li>Signing is PS256 for JWTs and ES256 for DPoP. RS256 is not offered.</li>
   <li>One renewed JWT for each script: <code>lre_jwt</code> and <code>lre_jwt_claims</code> share one renewal time. Use the <code>_every_call</code> forms for a second token.</li>
@@ -268,6 +479,46 @@ Action()
   <li>In a load test, log only on errors: tokens and proofs appear in an extended log.</li>
 </ul>
 
+<footer>Generated by PerfX Studio. Keep this guide with the script it belongs to.</footer>
 </main>
+</div>
+
+<script>
+(function () {
+  var root = document.documentElement, btn = document.getElementById('theme');
+  function dark() { var t = root.getAttribute('data-theme'); return t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; }
+  function label() { btn.textContent = dark() ? 'Light' : 'Dark'; }
+  btn.addEventListener('click', function () { root.setAttribute('data-theme', dark() ? 'light' : 'dark'); label(); });
+  label();
+
+  var pres = document.querySelectorAll('.code');
+  Array.prototype.forEach.call(pres, function (box) {
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'copy'; b.textContent = 'Copy';
+    b.addEventListener('click', function () {
+      var text = box.querySelector('pre').innerText;
+      function done() { b.textContent = 'Copied'; setTimeout(function () { b.textContent = 'Copy'; }, 1500); }
+      if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(text).then(done, fallback); } else { fallback(); }
+      function fallback() {
+        var t = document.createElement('textarea'); t.value = text; t.style.position = 'fixed'; t.style.opacity = '0';
+        document.body.appendChild(t); t.select();
+        try { document.execCommand('copy'); done(); } catch (e) { b.textContent = 'Press Ctrl+C'; }
+        document.body.removeChild(t);
+      }
+    });
+    box.appendChild(b);
+  });
+
+  var links = {};
+  Array.prototype.forEach.call(document.querySelectorAll('nav.toc a'), function (a) { links[a.getAttribute('href').slice(1)] = a; });
+  var ids = Object.keys(links), secs = ids.map(function (i) { return document.getElementById(i); }).filter(Boolean);
+  function spy() {
+    var cur = secs[0], y = window.scrollY + 110;
+    secs.forEach(function (s) { if (s.getBoundingClientRect().top + window.scrollY <= y) cur = s; });
+    ids.forEach(function (i) { links[i].classList.toggle('on', document.getElementById(i) === cur); });
+  }
+  window.addEventListener('scroll', spy, { passive: true }); spy();
+})();
+</script>
 </body>
 </html>
