@@ -13,14 +13,6 @@
       <div class="home-hero-badge">📖 Documentation</div>
       <div class="ds-band-title"><span class="ds-band-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/></svg></span><div><h1 class="help-h1">Help &amp; User Guide</h1><p class="help-intro ds-band-tag">Everything you need to use PerfX Studio — from first-time setup to advanced correlation.</p></div></div>
     </div>
-    <figure class="ds-flow" aria-label="Quick start, then the guide for each tool, then the reference and questions">
-      <ol>
-        <li><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg></span><b>Quick start</b></li>
-        <li><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></span><b>Tool guides</b></li>
-        <li><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg></span><b>Reference &amp; FAQ</b></li>
-      </ol>
-      <figcaption class="ds-hand"><span>Press / to search<br>any time</span><svg viewBox="0 0 40 30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 27c12 0 22-6 30-19"/><path d="m26 9 7-2 1 7"/></svg></figcaption>
-    </figure>
   </div>
 
   <!-- Search + expand / collapse (portal/help.js) -->
@@ -71,6 +63,7 @@
                 <div class="htoc-grid">
                   <button class="htoc-link" onclick="haccJump('hacc-formats')"><span class="htoc-link-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="m10 13-2 2 2 2M14 13l2 2-2 2"/></svg></span>Output Formats</button>
                   <button class="htoc-link" onclick="haccJump('hacc-capabilities')"><span class="htoc-link-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg></span>Capabilities</button>
+                  <button class="htoc-link" onclick="haccJump('hacc-signing')"><span class="htoc-link-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="M10.8 12.2 20 3M16 7l3 3M14 9l2 2"/></svg></span>Signing</button>
                 </div>
               </div>
               <div class="htoc-group">
@@ -93,6 +86,9 @@
       <button type="button" class="help-mini" id="help-collapse-all" title="Collapse all sections"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 20 5-5 5 5M7 4l5 5 5-5"/></svg><span>Collapse all</span></button>
     </span>
   </div>
+
+  <!-- Home: a map of every topic (built by portal/help.js from the sections below) -->
+  <section id="help-map" class="help-map" aria-label="All help topics"></section>
 
   <div class="help-layout">
   <div class="help-main" id="help-main">
@@ -118,24 +114,29 @@
         <div class="help-paths">
           <div class="help-path" style="--c-tool:var(--c-convert)">
             <div class="help-path-title"><svg class="help-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H7a2 2 0 0 0-2 2v4a2 2 0 0 1-2 2 2 2 0 0 1 2 2v4a2 2 0 0 0 2 2h1M16 3h1a2 2 0 0 1 2 2v4a2 2 0 0 0 2 2 2 2 0 0 0-2 2v4a2 2 0 0 1-2 2h-1"/></svg>Path A — Postman / Bruno</div>
+            <p class="help-path-who">You have a collection.</p>
             <ol class="help-path-steps">
               <li>Click <strong>Postman / Bruno</strong> in the sidebar</li>
               <li>Upload your .json / .yml / .bru file</li>
               <li>Choose output format → <strong>Convert</strong></li>
               <li>Download ZIP → open in VuGen</li>
             </ol>
+            <button type="button" class="help-path-go" data-go-tool="postman">Open Postman / Bruno</button>
           </div>
           <div class="help-path" style="--c-tool:var(--c-jmeter)">
             <div class="help-path-title"><svg class="help-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3l4 4-4 4"/><path d="M3 7h18"/><path d="M7 21l-4-4 4-4"/><path d="M21 17H3"/></svg>Path B — JMeter (.jmx)</div>
+            <p class="help-path-who">You have a test plan.</p>
             <ol class="help-path-steps">
               <li>Click <strong>JMeter</strong> in the sidebar</li>
               <li>Upload your .jmx file + any CSV files</li>
               <li>Choose output format → <strong>Convert</strong></li>
               <li>Download ZIP → open in VuGen</li>
             </ol>
+            <button type="button" class="help-path-go" data-go-tool="jmeter">Open JMeter</button>
           </div>
           <div class="help-path" style="--c-tool:var(--c-record)">
             <div class="help-path-title"><svg class="help-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5" fill="currentColor"/></svg>Path C — Record in browser</div>
+            <p class="help-path-who">You have an application and no recording yet.</p>
             <ol class="help-path-steps">
               <li>Click <strong>Script Studio</strong> in the sidebar</li>
               <li>Once per computer: get the CDP Recorder, extract it and double-click <code>cdp-recorder.exe</code></li>
@@ -143,9 +144,11 @@
               <li><strong>Stop and save</strong> — the recording opens in Script Studio by itself, the script ready (or drop a <code>.har</code> file exported from DevTools)</li>
               <li>Check the requests → <strong>Download ZIP</strong></li>
             </ol>
+            <button type="button" class="help-path-go" data-go-tool="studio">Open Script Studio</button>
           </div>
           <div class="help-path" style="--c-tool:var(--c-studio)">
             <div class="help-path-title"><svg class="help-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>Path D — Deep correlation</div>
+            <p class="help-path-who">A value is still missing from the script.</p>
             <ol class="help-path-steps">
               <li>Click <strong>Script Studio</strong> in the sidebar</li>
               <li>Open a recording → step 2, <strong>Correlate</strong> (for two recordings: <strong>Second recording</strong>)</li>
@@ -153,24 +156,29 @@
               <li>A value still missing? <strong>HAR Explorer</strong> → <strong>Find a value</strong> → <strong>Add to Script Studio</strong></li>
               <li>Download ZIP → open in VuGen</li>
             </ol>
+            <button type="button" class="help-path-go" data-go-tool="studio">Open Script Studio</button>
           </div>
           <div class="help-path" style="--c-tool:var(--c-results)">
             <div class="help-path-title"><svg class="help-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 15v-4M11 15V8M15 15v-6M19 15V5"/></svg>Path E — Results of a test run</div>
+            <p class="help-path-who">A test run has finished.</p>
             <ol class="help-path-steps">
               <li>Click <strong>Results Analyser</strong> in the sidebar</li>
               <li>Choose the run's <strong>raw results</strong> ZIP from LRE (or the unzipped folder)</li>
               <li>Review Overview, Transactions, Charts, Errors and Workload</li>
               <li>Export <strong>Excel</strong>, <strong>Word</strong>, <strong>HTML</strong> or <strong>PDF</strong></li>
             </ol>
+            <button type="button" class="help-path-go" data-go-tool="results">Open Results Analyser</button>
           </div>
           <div class="help-path" style="--c-tool:var(--c-work)">
             <div class="help-path-title"><svg class="help-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19V5M4 19h16"/><path d="m7 15 4-4 3 3 5-6"/></svg>Path F — Plan the load</div>
+            <p class="help-path-who">You know the target, not the Vusers.</p>
             <ol class="help-path-steps">
               <li>Click <strong>Workload Modeller</strong> in the sidebar</li>
               <li>Choose the <strong>test type</strong> — load, soak, stress, capacity or spike (<strong>About this test</strong> says what each one is)</li>
               <li>Drop your <strong>script ZIPs</strong> or HAR files and give each script its <strong>target</strong> (TPS, transactions per hour or Vusers)</li>
               <li>Read the <strong>Result</strong> and <strong>Checks</strong> → <strong>Copy LRE settings</strong> or <strong>Download Excel</strong></li>
             </ol>
+            <button type="button" class="help-path-go" data-go-tool="workload">Open Workload Modeller</button>
           </div>
         </div>
       </div>
@@ -254,7 +262,7 @@
           <li><strong>Single .bru file</strong> — a single Bruno request</li>
         </ul>
         <p class="help-p">Optionally upload an <strong>Environment file</strong> alongside your collection. It fills in variable values — base URLs, API keys, usernames — directly in the generated script so you do not need to edit them by hand.</p>
-        <p class="help-p">After <strong>Convert</strong>, one screen shows the script. <strong>Every choice changes it at once</strong> &#x2014; there is nothing to apply, and <strong>Download ZIP</strong> always gives what you see. At the top: the script&#x2019;s name (click it to rename; it names the .usr file and the ZIP), <strong>Files</strong> (change, add or remove files, or convert another), <strong>Undo</strong> / <strong>Redo</strong> (Ctrl+Z, Ctrl+Y), <strong>Workload Modeller</strong> (opens the script there) and Download; the number beside it opens <strong>Ready to download?</strong>, a list of things worth a look. Below: <strong>Format</strong> (Web HTTP/HTML or DevWeb), <strong>Scripts</strong> (one, or one per folder), <strong>Think time</strong> and <strong>Settings</strong> (log level; correlation, parameterization, authentication and comments on or off). Your settings are remembered.</p>
+        <p class="help-p">After <strong>Convert</strong>, one screen shows the script. <strong>Every choice changes it at once</strong> &#x2014; there is nothing to apply, and <strong>Download ZIP</strong> always gives what you see. At the top: the script&#x2019;s name (click it to rename; it names the .usr file and the ZIP), <strong>Files</strong> (change, add or remove files, or convert another), <strong>Undo</strong> / <strong>Redo</strong> (Ctrl+Z, Ctrl+Y), <strong>Workload Modeller</strong> (opens the script there) and Download; the number beside it opens <strong>Ready to download?</strong>, a list of things worth a look. Below: <strong>Format</strong> (Web HTTP/HTML or DevWeb), <strong>Scripts</strong> (one, or one per folder), <strong>Think time</strong>, <strong>JWT and DPoP signing</strong> (Web HTTP/HTML only, and only when the script signs a token) and <strong>Settings</strong> (log level; correlation, parameterization, authentication and comments on or off). Your settings are remembered.</p>
         <p class="help-p"><strong>Access token reuse</strong> (VuGen Web HTTP/HTML, Native signing): when the first request of the collection gets the token (<code>client_credentials</code> with the signed JWT, answered with <code>access_token</code>), it is written once as <code>get_token()</code> in <code>globals.h</code>. The script calls it in <code>vuser_init</code> and at the top of <code>Action</code>, and it sends the request only when the token is about to run out. Any other shape of sign-in is written as an ordinary request.</p>
         <p class="help-p"><strong>Domains</strong> lists every server the requests call, with its parameter in the script. Click the parameter to change its name &#x2014; a variable of your environment or collection (<code>base_url</code>) is renamed everywhere it is used &#x2014; or its address. Click a domain to see only its requests; untick it to leave them out. <em>Needs a value</em> marks one that is still a variable with no value.</p>
         <p class="help-p"><strong>Requests</strong> are grouped by folder, in the order of the collection, which is the order in the script. Untick a request, a folder or a domain to leave it out; left-out ones stay listed, struck through, and <strong>Put back</strong> returns them. If a request you keep sends a value that only a left-out request sets &#x2014; a token, an id &#x2014; a note says so. Click a request to see its code in <strong>Script</strong>; the <strong>Request</strong> tab shows its headers, body, scripts and values (secrets written out are hidden).</p>
@@ -338,9 +346,37 @@
     <div class="help-acc-body">
       <div class="help-acc-inner">
         <div class="help-tool-badge help-badge-purple"><svg class="help-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>Script Studio</div>
-        <p class="help-p">Script Studio takes you from a recording to a VuGen script in one workspace: record your journey (or open a HAR file), review the requests, correlate the dynamic values, set the test data and download the ZIP. The script is ready as soon as the recording opens &#x2014; a plain script needs nothing more. The workspace has four steps, shown at the top: <strong>1 Requests</strong> (domains, requests, transactions and the script), <strong>2 Correlate</strong> (the Correlation Advisor), <strong>3 Test data</strong> and <strong>4 Download</strong> (what is worth a look beside the script files with their code, then the ZIP; <strong>Workload Modeller</strong> opens the script in the Workload Modeller, also from the top row). Click a step, or <strong>Next</strong> / <strong>Back</strong>; no step blocks another, and <strong>Download ZIP</strong> is always at the top.</p>
-        <p class="help-p"><strong>Two rows stay at the top.</strong> The first has the script on the left &#x2014; its name (click it to rename), what the script has (requests in the script, transactions, sign-in; hover for the file name) and whether it is up to date &#x2014; and on the right the <strong>note</strong> (when the recording has something worth knowing), <strong>Undo</strong> and <strong>Redo</strong> (<kbd>Ctrl</kbd>+<kbd>Z</kbd>, <kbd>Ctrl</kbd>+<kbd>Y</kbd>), the <strong>script settings</strong> button (it shows the format and the think time, for example <em>DevWeb &#xB7; 3 s</em>, and opens both), <strong>Open another</strong>, <strong>Open in HAR Explorer</strong>, <strong>Workload Modeller</strong> and <strong>Download ZIP</strong>. <strong>Open in HAR Explorer</strong> shows the same recording in the HAR Explorer &#x2014; every request in detail and where each value comes from; its <strong>Continue in Script Studio</strong> brings you back to your work here, with any value you added there. The second has the steps with their counts, and <strong>Back</strong> / <strong>Next</strong> at its right end, with <strong>Sign-in</strong> beside them: <strong>Detected</strong> (what the recording proves), <strong>Kerberos</strong>, <strong>NTLM</strong> or <strong>No Windows sign-in</strong>, and the sign-in server. When a sign-in went through by redirects alone, the page asks there whether it is Windows sign-in. The <strong>Filters</strong> (with how many requests are left out) are in the <strong>Requests</strong> panel, beside <strong>New transaction</strong>. <strong>Every choice updates the script at once</strong>, and every one can be undone: name, format, think time, filters, domains, requests, transactions, server names, correlations and test data.</p>
-        <p class="help-p">At the top: the <strong>Script name</strong> (letters, numbers and underscores, starting with a letter; the ZIP and the <code>.usr</code> file take it; empty = the default name, the recording&#x2019;s own file name; a new recording starts with it) and <strong>Think time between transactions</strong>: <strong>Fixed</strong> (3 seconds unless you change it, as before), <strong>As recorded</strong> (the pause in the recording between one transaction and the next, in whole seconds; a pause under a second writes nothing) or <strong>None</strong>. Never after the last transaction; your choice is remembered. In LoadRunner the run-time settings decide how the think time is replayed (as recorded, multiplied, random, limited or ignored).</p>
+        <div class="help-page" data-page="overview" data-title="The workspace">
+          <p class="help-p">Script Studio takes you from a recording to a VuGen script in one workspace: record your journey (or open a HAR file), review the requests, correlate the dynamic values, set the test data and download the ZIP. The script is ready as soon as the recording opens &#x2014; a plain script needs nothing more. The workspace has four steps, shown at the top:</p>
+          <ol class="help-stepcards">
+            <li><strong>1 Requests</strong> <span>(domains, requests, transactions and the script)</span></li>
+            <li><strong>2 Correlate</strong> <span>(the Correlation Advisor)</span></li>
+            <li><strong>3 Test data</strong></li>
+            <li><strong>4 Download</strong> <span>(what is worth a look beside the script files with their code, then the ZIP; <strong>Workload Modeller</strong> opens the script in the Workload Modeller, also from the top row)</span></li>
+          </ol>
+          <p class="help-p">Click a step, or <strong>Next</strong> / <strong>Back</strong>; no step blocks another, and <strong>Download ZIP</strong> is always at the top.</p>
+          <h3 class="help-h3">Two rows stay at the top</h3>
+          <div class="help-twocol">
+            <div class="help-box">
+              <h4 class="help-h4">The first row</h4>
+              <ul class="help-list">
+                <li>The script on the left &#x2014; its name (click it to rename), what the script has (requests in the script, transactions, sign-in; hover for the file name) and whether it is up to date.</li>
+                <li>On the right: the <strong>note</strong> (when the recording has something worth knowing), <strong>Undo</strong> and <strong>Redo</strong> (<kbd>Ctrl</kbd>+<kbd>Z</kbd>, <kbd>Ctrl</kbd>+<kbd>Y</kbd>), the <strong>script settings</strong> button (it shows the format and the think time, for example <em>DevWeb &#xB7; 3 s</em>, and opens both), <strong>Open another</strong>, <strong>Open in HAR Explorer</strong>, <strong>Workload Modeller</strong> and <strong>Download ZIP</strong>.</li>
+                <li><strong>Open in HAR Explorer</strong> shows the same recording in the HAR Explorer &#x2014; every request in detail and where each value comes from; its <strong>Continue in Script Studio</strong> brings you back to your work here, with any value you added there.</li>
+              </ul>
+            </div>
+            <div class="help-box">
+              <h4 class="help-h4">The second row</h4>
+              <ul class="help-list">
+                <li>The steps with their counts, and <strong>Back</strong> / <strong>Next</strong> at its right end, with <strong>Sign-in</strong> beside them (and, for a Web HTTP/HTML script that signs a JWT or a DPoP proof, <strong>JWT and DPoP signing</strong>: <strong>Native</strong> or <strong>Built-in</strong>): <strong>Detected</strong> (what the recording proves), <strong>Kerberos</strong>, <strong>NTLM</strong> or <strong>No Windows sign-in</strong>, and the sign-in server.</li>
+                <li>When a sign-in went through by redirects alone, the page asks there whether it is Windows sign-in.</li>
+                <li>The <strong>Filters</strong> (with how many requests are left out) are in the <strong>Requests</strong> panel, beside <strong>New transaction</strong>.</li>
+              </ul>
+            </div>
+          </div>
+          <div class="help-callout help-callout-green help-callout-flow"><strong>Every choice updates the script at once</strong>, and every one can be undone: name, format, think time, filters, domains, requests, transactions, server names, correlations and test data.</div>
+        </div>
+        <div class="help-page" data-page="record" data-title="Record or open">
         <p class="help-p">In a standard workflow, VuGen records user journeys directly via its built-in proxy. However, on some corporate virtual desktops and Azure virtual machines, VuGen recording does not function due to security policies and incomplete installations. Script Studio addresses this: the <strong>CDP Recorder</strong> — a small Windows program, no administrator rights needed — records your journey in Edge or Chrome as a HAR file (or you export one from the browser's Developer Tools, F12), and Script Studio turns it into a structured VuGen script. (Script Studio includes what was the Recorder tool; old Recorder links open Script Studio.)</p>
         <h3 class="help-h3">What is a HAR file?</h3>
         <p class="help-p">A HAR (HTTP Archive) file is a recording of all the network requests your browser made during a session. Every modern browser's Developer Tools (F12) can export one. It contains all the URLs, request headers, request bodies, and responses for everything that happened during your recording.</p>
@@ -375,12 +411,37 @@
           <li>When done, in DevTools Network tab click the <strong>Export HAR</strong> button (the download icon) and save the <code>.har</code> file.</li>
           <li>Come back to Script Studio and drop the <code>.har</code> file anywhere on the page, or click the box <strong>Open a recording you already have</strong> (anywhere on it). The script is made at once in the format you used last &#x2014; <strong>Web HTTP/HTML</strong> or <strong>DevWeb</strong> (switch it at any time at the top). (A recording made with Start recording arrives at this point by itself.)</li>
           <li>Use the <strong>Domains</strong> panel to switch off domains you do not want in your script (e.g. analytics, CDNs, fonts). If the script seems to need a domain &#x2014; a page of your journey, sign-in, a redirect to it, cookies &#x2014; Script Studio asks before leaving it out. The panel has three groups &#x2014; <strong>In the script</strong>, <strong>Not in the script</strong>, and <strong>Analytics / ads: always left out</strong> &#x2014; each folds.</li>
-          <li>Click <strong>Filters</strong> at the top and use the type buttons (<strong>Doc</strong>, <strong>Fetch/XHR</strong>, <strong>JS</strong>, <strong>CSS</strong>, <strong>Img</strong>, <strong>Font</strong>, <strong>Media</strong>, <strong>Other</strong>) to choose which kinds of request are in the script; each shows how many requests it covers. <strong>Leave out</strong> takes out analytics / ads and OPTIONS requests. Requests left out are hidden: each transaction ends with one line saying how many and why &#x2014; click it to see them, or <strong>All</strong> above the list for every one; <strong>Left out</strong> shows only those. Method and status filters beside it narrow the list; they do not change the script. Always left out: browser reports, WebSocket, and a page the browser <strong>prefetched</strong> and then opened (the page itself stays &#x2014; it would otherwise load twice).</li>
+          <li>Click <strong>Filters</strong> in the <strong>Requests</strong> panel and use the type buttons (<strong>Doc</strong>, <strong>Fetch/XHR</strong>, <strong>JS</strong>, <strong>CSS</strong>, <strong>Img</strong>, <strong>Font</strong>, <strong>Media</strong>, <strong>Other</strong>) to choose which kinds of request are in the script; each shows how many requests it covers. <strong>Leave out</strong> takes out analytics / ads and OPTIONS requests. Requests left out are hidden: each transaction ends with one line saying how many and why &#x2014; click it to see them, or <strong>All</strong> above the list for every one; <strong>Left out</strong> shows only those. Method and status filters beside it narrow the list; they do not change the script. Always left out: browser reports, WebSocket, and a page the browser <strong>prefetched</strong> and then opened (the page itself stays &#x2014; it would otherwise load twice).</li>
           <li>To group requests into a new <strong>transaction</strong>, tick the requests in the <strong>Requests</strong> list and click <strong>New transaction</strong>. Transactions can be renamed or ungrouped, with Undo: <strong>Rename</strong> and <strong>Ungroup</strong> appear when the pointer or the keyboard is on the transaction. Its &#x201C;n left out&#x201D; shows the requests it leaves out, and hides them again.</li>
           <li>Click a request to see its <strong>Headers</strong>, <strong>Payload</strong>, <strong>Response</strong>, <strong>Preview</strong>, <strong>Cookies</strong>, <strong>Timing</strong> and <strong>Dynamic values</strong> in a window over the page; the arrow keys move to the previous / next request and Esc (or a click outside) closes it. Its code is marked in the script. <strong>Hide secrets</strong> masks passwords, tokens and cookies for screenshots. <strong>Leave out</strong> takes this one request out of the script; <strong>Put back</strong> brings it back.</li>
           <li>The <strong>Script</strong> panel updates as you go. <strong>Find in this file</strong> marks a text in it (Enter for the next one).</li>
           <li>Click <strong>Download ZIP</strong> and open it in VuGen &#x2014; or correlate first in step 2, <strong>Correlate</strong>.</li>
         </ol>
+        </div>
+        <div class="help-page" data-page="requests" data-title="Requests">
+        <h3 class="help-h3">Request Filters</h3>
+        <p class="help-p">By default only <strong>Fetch/XHR</strong> and <strong>Document</strong> requests are included — CSS, JS, fonts, images and media are left out, which suits server / API load. Select their types for realistic page load, and always for <strong>JavaScript-based apps</strong>: files that JavaScript or CSS requests are never in the page HTML, so <code>downloadHtmlStaticResources</code> / <code>Mode=HTML</code> cannot download them on their own. Included files are added to the page step that loaded them (<code>EXTRARES</code> / <code>resources: [...]</code>), never as separate requests. Known analytics/ads domains are always left out. Every change rebuilds the script and the Correlation Advisor&#x2019;s findings.</p>
+        <h3 class="help-h3">Static assets — should I include them?</h3>
+        <div class="help-table-wrap">
+          <table class="help-table">
+            <thead><tr>
+              <th>You want</th>
+              <th>Do this</th>
+              <th>On replay</th>
+            </tr></thead>
+            <tbody>
+              <tr><td class="help-td-key">Server / API load</td><td>Leave <strong>JS</strong>, <strong>CSS</strong>, <strong>Img</strong> and <strong>Font</strong> off (default)</td><td>Only images and stylesheets named in the page HTML are downloaded. Script files, and files that JavaScript or CSS requests (fonts, lazy-loaded code, images on later screens, analytics), are not.</td></tr>
+              <tr><td class="help-td-key">Realistic page load, or a <strong>JavaScript-based app</strong> (React, Angular, Vue&hellip;)</td><td>Turn <strong>JS</strong>, <strong>CSS</strong>, <strong>Img</strong> and <strong>Font</strong> on (and untick <strong>Analytics/Ads</strong> if wanted)</td><td>Images and stylesheets in the HTML still download automatically; script files and files loaded by JavaScript/CSS are listed on their page step. Nothing is downloaded twice.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="help-p">Why: <code>downloadHtmlStaticResources</code> (DevWeb) and <code>Mode=HTML</code> (VuGen) read the page&#x2019;s HTML text and download what it names &#x2014; they do not run the page&#x2019;s JavaScript. Keep both on in every script. Included files are never separate requests: they are added to the page step that loaded them (VuGen <code>EXTRARES</code>, DevWeb <code>resources: [...]</code>).</p>
+        <div class="help-callout help-callout-amber">
+          <strong>Not sure which kind your app is?</strong> Generate once with static assets included and read the comment above each page step, e.g. <code>// Page resources: 15 images/stylesheets in the page HTML download automatically; 2 other (scripts, CSS/JS-loaded files) are listed</code>. If many are listed, keep them included. VuGen also needs the run-time setting <strong>Download non-HTML resources</strong> switched on (it is on by default).<br><br>
+          <strong>Never scripted:</strong> failed or cancelled loads, repeats of the same file on a page (counted in the comment as &#x201C;failed or repeated&#x201D;) and <code>data:</code> / <code>blob:</code> URLs. Files the browser reused from its cache on a later page are still listed on that page, as VuGen records them. Analytics beacons sent with POST stay as their own request. Iframes named in the page HTML download automatically with the page. In a transaction with no page load (single-page-app screens that only call APIs), resources are listed on the API request in progress.
+        </div>
+        </div>
+        <div class="help-page" data-page="correlate" data-title="Correlate">
         <h3 class="help-h3">What is correlation and why does it matter?</h3>
         <p class="help-p">When you log in to a web application, the server sends back a token or session ID. Every request after that must include this token. If your script has the token hard-coded from your recording session, it will fail when run again because the server issues a new token each time. Correlation solves this by extracting the token dynamically at runtime and passing it forward automatically.</p>
         <p class="help-p">Without correlation, your script will fail on replay. Script Studio generates the extraction and substitution code for you automatically.</p>
@@ -406,13 +467,66 @@
           <li>Click <strong>Download ZIP</strong> and open the script in VuGen.</li>
         </ol>
         <h3 class="help-h3">Correlation Advisor</h3>
-        <p class="help-p"><strong>Step 2, Correlate</strong> has two sections, one open at a time: <strong>Values found</strong> (how many to review, and an orange count of values with no source) and <strong>Second recording</strong> (optional). The values already in the script are the table&#x2019;s <strong>In the script</strong> filter &#x2014; each with <strong>Open</strong> (the editor); <strong>Take out</strong> is in its <strong>&#x22EF;</strong> menu (Undo puts it back). Click a bar to open its section; click the open one to close it. When nothing is left to review it shows the values in the script.</p>
-        <p class="help-p"><strong>Values found</strong> shows what the Correlation Advisor found as one table: a tick, the <strong>Name</strong> (change it there), <strong>What it is</strong>, the <strong>Value</strong>, where it <strong>Comes from</strong> and where it is <strong>Sent back in</strong> (click a request to open it; <strong>+n more</strong> lists every place), and the <strong>Confidence</strong> (High: an earlier response sends the value; Medium: found by its shape only). High values come ticked when you open the step. Filter by text, type and confidence; show <strong>To review</strong>, <strong>In the script</strong>, <strong>Skipped</strong> or <strong>All</strong>; <strong>Select all high</strong>, <strong>Clear selection</strong>. Each row has <strong>Review</strong> and a <strong>&#x22EF;</strong> menu with <strong>Skip</strong> / <strong>Put back</strong>; click a name to change it. Nothing changes in the script until you click <strong>Add n to the script</strong>; leaving the step with ticked values asks first (<strong>Not now</strong> keeps them ticked). <strong>Add manual correlation</strong> lets you pick a value yourself, in the same editor (it opens on the first request that has values sent back later; the code is under the response, with <strong>Copy</strong>): choose the request on the left (by default only those whose response has a value a later request sends back), then click one of the marked values in its response on the right, or select any text &#x2014; how it is read, its name, the code and where it is sent back fill in, and <strong>Add to the script</strong> puts in that value only. The Correlation Advisor suggests a <code>&lt;select&gt;</code> whose options look generated (flights, slots) by itself when a later request sends one of them back (<strong>Options of a select</strong> in the table). A value that is one of many (the options of a <code>&lt;select&gt;</code>, the items of a JSON list) can also be read as a <strong>List</strong>: choose a value and click <strong>List</strong> (or the link the test shows), or select the whole section (a whole <code>&lt;select&gt;</code> works however its options are written, <code>selected</code> first or not). A list asks which value is sent back: <strong>Every value, as recorded</strong>, <strong>One at random each iteration</strong>, <strong>The next one each iteration</strong> or <strong>Always the same one</strong> (a position) &#x2014; the same choice is offered for the lists the Correlation Advisor finds. To add several, click <strong>Keep, pick another</strong> after each one: the kept values are listed under <strong>Values to add</strong> (marked green in the response) and <strong>Add all n to the script</strong> puts them all in; <strong>Can&#x2019;t find a value?</strong> leads to Find a value, Paste &amp; Detect (an empty response) and the second recording. A list (the response sends several values) has its options in the editor &#x2014; <strong>List options</strong> in its row&#x2019;s <strong>&#x22EF;</strong> menu opens it: <strong>Every value, as recorded</strong> or <strong>One at random each iteration</strong> (chosen before or after it is in the script), and for a list a later request sends back <strong>rebuilt</strong>, its fields, which one the items follow (<strong>One item for each value of</strong>) and <strong>Fill the missing paths</strong>.</p>
-        <p class="help-p"><strong>Review</strong> on a row (or a click on it) opens the <strong>editor</strong>, one value at a time (&#x25B2;&#x25BC; for the previous / next; on a wide screen the values are listed on the left &#x2014; click one to open it): why it was found, <strong>Read from the response of</strong> (requests that have the value are marked), <strong>How to read it</strong> &#x2014; <strong>Auto</strong> (what the Correlation Advisor chose), <strong>JSON path</strong>, <strong>Boundaries</strong>, <strong>Regex</strong> (a regular expression: the first <code>( )</code> group is the value; keep to plain syntax, VuGen and DevWeb read it with their own engines), <strong>XPath</strong> (an XML response: element names without a prefix match in any namespace, <code>/@name</code> reads an attribute) or <strong>Header</strong> &#x2014; tested as you type (it says what it reads, and whether that is the value sent back), the name, and the code the script gets. On the right: the response with the value marked &#x2014; select or double-click a value to read it from there &#x2014; and every place it is <strong>Sent back in</strong>. <strong>Accept &amp; next</strong> ticks it; for a value already in the script the button is <strong>Edit</strong>: change it, then <strong>Save to the script</strong> (<strong>Cancel</strong> puts it back as it was) — a click on an item of <strong>In the script</strong> opens it here too; <strong>Add n to the script</strong> in the table puts it in. A value no later request sends back cannot be accepted; a value already in the script is shown, not changed; <strong>Undo my changes</strong> goes back to the Advisor's choice. An empty response offers <strong>Paste the response</strong>.</p>
-        <p class="help-p">The correlations Studio finds by itself (sign-in tokens, redirect values, PKCE) are in the table too, already in the script and marked <strong>Found by Studio</strong>. The section <strong>In the script</strong> has <strong>Edit</strong> and <strong>Remove</strong> on every correlation: Edit opens the editor with its response; Remove takes it out (Undo puts it back), and it stays out when the recording is read again. <strong>Test</strong> &#x2014; in the editor, and in the table for the ticked values (or the ones in the script) &#x2014; checks each against the recording and shows the result in a window (drag it by its title to move it; for a list, what is sent each iteration — one at random, the next one, or always the same): what it reads, whether every place it is sent back sent that value, and with a second recording whether it changes. It does not run the script: a real run needs VuGen or DevWeb. In the editor, drag the bar between the two panels to resize them (or use its arrow keys; double-click puts it back), or hide one to a rail.</p>
-        <p class="help-p">More in step 2: <strong>Take out</strong> in the <strong>&#x22EF;</strong> menu of a value in the script takes it out again (Undo puts it back; to change how a value in the script is read, take it out first). A token the server renews &#x2014; the same name and field, a new value each time &#x2014; is one row, <strong>Renewed</strong>; <strong>Show the n</strong> opens each renewal, and the tick, name and Skip apply to all of them. A value no response sends before the page sends it was <strong>Made in the browser</strong> (a hash, an id the page&#x2019;s own script made): there is nothing to read it from, so it cannot be ticked. When it is a UUID &#x2014; an <code>X-Request-Id</code>, a correlation id, in a header, the query string or the body &#x2014; <strong>Generate a UUID</strong> in the row&#x2019;s <strong>&#x22EF;</strong> menu (on a row of them, <strong>Generate UUIDs</strong>) has the script make a new one instead: before the first request that sends each recorded value, so a value the recording renewed is renewed at the same places and one it kept is kept for the iteration; then add it as any other value. <strong>Don&#x2019;t generate</strong> puts it back. Any other value can be generated too: open it and choose <strong>Generate (UUID)</strong> under How to read it (a value that is not a UUID gets a warning; another choice, or Undo my changes, puts it back). <strong>Names</strong> chooses how new names are written: the field&#x2019;s own name (<code>sessionId</code>) or with a p in front (<code>pSessionId</code>), remembered; names you typed and values in the script keep theirs. <strong>Also suggest other repeated values</strong> adds what the Advisor leaves out (values under 10 characters, numbers, past the first 20) that a response sends and a later request sends back, as Medium and not ticked &#x2014; tick only the ones that change for each user; typed values (test data) are not suggested.</p>
-        <p class="help-p">When every value has been reviewed, the list says so and offers what comes next: <strong>See the n in the script</strong>, <strong>Show the n skipped</strong>, <strong>Test</strong> and <strong>Also suggest other repeated values</strong>. When nothing is found at all, it offers <strong>Add manual correlation</strong>, <strong>Can&#x2019;t find a value?</strong> and <strong>Also suggest other repeated values</strong>. (The earlier Cards view was retired: everything it did is in the table and the editor.)</p>
-        <p class="help-p">You can add your own correlations manually (click <strong>+ Add Manual</strong>) or use <strong>Paste &amp; Detect</strong> when you know the value but it is not visible in the HAR.</p>
+        <p class="help-p"><strong>Step 2, Correlate</strong> has two sections, one open at a time:</p>
+        <ul class="help-list">
+          <li><strong>Values found</strong> (how many to review, and an orange count of values with no source) and</li>
+          <li><strong>Second recording</strong> (optional).</li>
+          <li>The values already in the script are the table&#x2019;s <strong>In the script</strong> filter &#x2014; each with <strong>Open</strong> (the editor); <strong>Take out</strong> is in its <strong>&#x22EF;</strong> menu (Undo puts it back).</li>
+          <li>Click a bar to open its section; click the open one to close it. When nothing is left to review it shows the values in the script.</li>
+        </ul>
+        <h3 class="help-h3">The table of values found</h3>
+        <p class="help-p"><strong>Values found</strong> shows what the Correlation Advisor found as one table:</p>
+        <ul class="help-list">
+          <li>a tick, the <strong>Name</strong> (change it there), <strong>What it is</strong>, the <strong>Value</strong>, where it <strong>Comes from</strong> and where it is <strong>Sent back in</strong> (click a request to open it; <strong>+n more</strong> lists every place), and the <strong>Confidence</strong> (High: an earlier response sends the value; Medium: found by its shape only).</li>
+          <li>High values come ticked when you open the step.</li>
+          <li>Filter by text, type and confidence; show <strong>To review</strong>, <strong>In the script</strong>, <strong>Skipped</strong> or <strong>All</strong>; <strong>Select all high</strong>, <strong>Clear selection</strong>.</li>
+          <li>Each row has <strong>Review</strong> and a <strong>&#x22EF;</strong> menu with <strong>Skip</strong> / <strong>Put back</strong>; click a name to change it.</li>
+          <li>Nothing changes in the script until you click <strong>Add n to the script</strong>; leaving the step with ticked values asks first (<strong>Not now</strong> keeps them ticked).</li>
+        </ul>
+        <h3 class="help-h3">Add a value yourself</h3>
+        <ul class="help-list">
+          <li><strong>Add manual correlation</strong> lets you pick a value yourself, in the same editor (it opens on the first request that has values sent back later; the code is under the response, with <strong>Copy</strong>): choose the request on the left (by default only those whose response has a value a later request sends back), then click one of the marked values in its response on the right, or select any text &#x2014; how it is read, its name, the code and where it is sent back fill in, and <strong>Add to the script</strong> puts in that value only.</li>
+          <li>To add several, click <strong>Keep, pick another</strong> after each one: the kept values are listed under <strong>Values to add</strong> (marked green in the response) and <strong>Add all n to the script</strong> puts them all in; <strong>Can&#x2019;t find a value?</strong> leads to Find a value, Paste &amp; Detect (an empty response) and the second recording.</li>
+        </ul>
+        <h3 class="help-h3">Lists of values</h3>
+        <ul class="help-list">
+          <li>The Correlation Advisor suggests a <code>&lt;select&gt;</code> whose options look generated (flights, slots) by itself when a later request sends one of them back (<strong>Options of a select</strong> in the table).</li>
+          <li>A value that is one of many (the options of a <code>&lt;select&gt;</code>, the items of a JSON list) can also be read as a <strong>List</strong>: choose a value and click <strong>List</strong> (or the link the test shows), or select the whole section (a whole <code>&lt;select&gt;</code> works however its options are written, <code>selected</code> first or not).</li>
+          <li>A list asks which value is sent back: <strong>Every value, as recorded</strong>, <strong>One at random each iteration</strong>, <strong>The next one each iteration</strong> or <strong>Always the same one</strong> (a position) &#x2014; the same choice is offered for the lists the Correlation Advisor finds.</li>
+          <li>A list (the response sends several values) has its options in the editor &#x2014; <strong>List options</strong> in its row&#x2019;s <strong>&#x22EF;</strong> menu opens it: <strong>Every value, as recorded</strong> or <strong>One at random each iteration</strong> (chosen before or after it is in the script), and for a list a later request sends back <strong>rebuilt</strong>, its fields, which one the items follow (<strong>One item for each value of</strong>) and <strong>Fill the missing paths</strong>.</li>
+        </ul>
+        <h3 class="help-h3">The editor</h3>
+        <p class="help-p"><strong>Review</strong> on a row (or a click on it) opens the <strong>editor</strong>, one value at a time (&#x25B2;&#x25BC; for the previous / next; on a wide screen the values are listed on the left &#x2014; click one to open it):</p>
+        <ul class="help-list">
+          <li>why it was found, <strong>Read from the response of</strong> (requests that have the value are marked),</li>
+          <li><strong>How to read it</strong> &#x2014; <strong>Auto</strong> (what the Correlation Advisor chose), <strong>JSON path</strong>, <strong>Boundaries</strong>, <strong>Regex</strong> (a regular expression: the first <code>( )</code> group is the value; keep to plain syntax, VuGen and DevWeb read it with their own engines), <strong>XPath</strong> (an XML response: element names without a prefix match in any namespace, <code>/@name</code> reads an attribute) or <strong>Header</strong> &#x2014; tested as you type (it says what it reads, and whether that is the value sent back), the name, and the code the script gets.</li>
+          <li>On the right: the response with the value marked &#x2014; select or double-click a value to read it from there &#x2014; and every place it is <strong>Sent back in</strong>.</li>
+          <li><strong>Accept &amp; next</strong> ticks it; for a value already in the script the button is <strong>Edit</strong>: change it, then <strong>Save to the script</strong> (<strong>Cancel</strong> puts it back as it was) &#x2014; a click on an item of <strong>In the script</strong> opens it here too; <strong>Add n to the script</strong> in the table puts it in.</li>
+          <li>A value no later request sends back cannot be accepted; a value already in the script is shown, not changed; <strong>Undo my changes</strong> goes back to the Advisor's choice. An empty response offers <strong>Paste the response</strong>.</li>
+          <li>In the editor, drag the bar between the two panels to resize them (or use its arrow keys; double-click puts it back), or hide one to a rail.</li>
+        </ul>
+        <h3 class="help-h3">Values in the script, and Test</h3>
+        <ul class="help-list">
+          <li>The correlations Studio finds by itself (sign-in tokens, redirect values, PKCE) are in the table too, already in the script and marked <strong>Found by Studio</strong>.</li>
+          <li>The section <strong>In the script</strong> has <strong>Edit</strong> and <strong>Remove</strong> on every correlation: Edit opens the editor with its response; Remove takes it out (Undo puts it back), and it stays out when the recording is read again.</li>
+          <li><strong>Test</strong> &#x2014; in the editor, and in the table for the ticked values (or the ones in the script) &#x2014; checks each against the recording and shows the result in a window (drag it by its title to move it; for a list, what is sent each iteration &#x2014; one at random, the next one, or always the same): what it reads, whether every place it is sent back sent that value, and with a second recording whether it changes. It does not run the script: a real run needs VuGen or DevWeb.</li>
+        </ul>
+        <h3 class="help-h3">More in step 2</h3>
+        <ul class="help-list">
+          <li><strong>Take out</strong> in the <strong>&#x22EF;</strong> menu of a value in the script takes it out again (Undo puts it back; to change how a value in the script is read, take it out first).</li>
+          <li>A token the server renews &#x2014; the same name and field, a new value each time &#x2014; is one row, <strong>Renewed</strong>; <strong>Show the n</strong> opens each renewal, and the tick, name and Skip apply to all of them.</li>
+          <li>A value no response sends before the page sends it was <strong>Made in the browser</strong> (a hash, an id the page&#x2019;s own script made): there is nothing to read it from, so it cannot be ticked. A UUID can be <strong>generated</strong> by the script, and a JWT can be <strong>signed</strong> by it (<strong>Sign a JWT</strong>, VuGen Web HTTP/HTML) &#x2013; see <a href="#" onclick="haccJump('hacc-signing');return false;">Signing: JWT, DPoP and PKCE</a>.</li>
+          <li>When it is a UUID &#x2014; an <code>X-Request-Id</code>, a correlation id, in a header, the query string or the body &#x2014; <strong>Generate a UUID</strong> in the row&#x2019;s <strong>&#x22EF;</strong> menu (on a row of them, <strong>Generate UUIDs</strong>) has the script make a new one instead: before the first request that sends each recorded value, so a value the recording renewed is renewed at the same places and one it kept is kept for the iteration; then add it as any other value. <strong>Don&#x2019;t generate</strong> puts it back.</li>
+          <li>Any other value can be generated too: open it and choose <strong>Generate (UUID)</strong> under How to read it (a value that is not a UUID gets a warning; another choice, or Undo my changes, puts it back).</li>
+          <li><strong>Names</strong> chooses how new names are written: the field&#x2019;s own name (<code>sessionId</code>) or with a p in front (<code>pSessionId</code>), remembered; names you typed and values in the script keep theirs.</li>
+          <li><strong>Also suggest other repeated values</strong> adds what the Advisor leaves out (values under 10 characters, numbers, past the first 20) that a response sends and a later request sends back, as Medium and not ticked &#x2014; tick only the ones that change for each user; typed values (test data) are not suggested.</li>
+        </ul>
+        <h3 class="help-h3">When the list is done, or empty</h3>
+        <ul class="help-list">
+          <li>When every value has been reviewed, the list says so and offers what comes next: <strong>See the n in the script</strong>, <strong>Show the n skipped</strong>, <strong>Test</strong> and <strong>Also suggest other repeated values</strong>.</li>
+          <li>When nothing is found at all, it offers <strong>Add manual correlation</strong>, <strong>Can&#x2019;t find a value?</strong> and <strong>Also suggest other repeated values</strong>. (The earlier Cards view was retired: everything it did is in the table and the editor.)</li>
+          <li>You can add your own correlations manually (click <strong>+ Add Manual</strong>) or use <strong>Paste &amp; Detect</strong> when you know the value but it is not visible in the HAR.</li>
+        </ul>
         <h3 class="help-h3">Dynamic values of a request</h3>
         <p class="help-p">Click any request and open its <strong>Dynamic values</strong> tab. Every field in that request that looks dynamic is listed:</p>
         <ul class="help-steps-list">
@@ -441,48 +555,35 @@
             </tbody>
           </table>
         </div>
+        </div>
+        <div class="help-page" data-page="testdata" data-title="Test data">
         <h3 class="help-h3">Test data</h3>
-        <p class="help-p">Step 3, <strong>Test data</strong>, lists every parameter of the script (user names, search terms, form values &#x2026;) with the recorded value. Rename or remove a parameter (removed: the recorded value stays in the script), add your own, choose how each Vuser takes a value (<strong>Next row</strong>, <strong>Random</strong> or <strong>Unique</strong>; <strong>Each run</strong> or <strong>Once</strong>) and which data file it is in. Type more rows, or download the values as an Excel file, fill many rows and upload it again. The ZIP holds the data files (VuGen <code>.prm</code> / <code>.dat</code>, DevWeb <code>parameters.yml</code> and its <code>.csv</code> files). Values that are correlations are not test data and cannot be added here. Only the last change can be undone.</p>
+        <p class="help-p">Step 3, <strong>Test data</strong>, lists every parameter of the script (user names, search terms, form values &#x2026;) with the recorded value. Rename or remove a parameter (removed: the recorded value stays in the script), add your own, choose how each Vuser takes a value (<strong>Next row</strong>, <strong>Random</strong> or <strong>Unique</strong>; <strong>Each run</strong> or <strong>Once</strong>) and which data file it is in. Type more rows, or download the values as an Excel file, fill many rows and upload it again. The ZIP holds the data files (VuGen <code>.prm</code> / <code>.dat</code>, DevWeb <code>parameters.yml</code> and its <code>.csv</code> files). Values that are correlations are not test data and cannot be added here. Every change can be undone (<strong>Undo</strong> / <strong>Redo</strong>, <kbd>Ctrl</kbd>+<kbd>Z</kbd>, <kbd>Ctrl</kbd>+<kbd>Y</kbd>). Under the table the first rows of each data file are shown (a password stays hidden until you press <strong>Show</strong>); a data file with only one row says so, because then every user sends the same values.</p>
+        </div>
+        <div class="help-page" data-page="download" data-title="Download">
         <p class="help-p">Step 4, <strong>Download</strong>, shows anything worth a look at the top (values not reviewed, requests that failed with 4xx / 5xx when recorded, a data file with only one row; click one to go there), then the counts, one line with the script&#x2019;s name, format and think time (<strong>Change settings</strong> opens the script settings, where the format is switched), and the files in a table &#x2014; click a file to read it and copy it. <strong>Download ZIP</strong> and <strong>Workload Modeller</strong> are at the bottom, once (steps 1 to 3 have them at the top).</p>
-        <h3 class="help-h3">Request Filters</h3>
-        <p class="help-p">By default only <strong>Fetch/XHR</strong> and <strong>Document</strong> requests are included — CSS, JS, fonts, images and media are left out, which suits server / API load. Select their types for realistic page load, and always for <strong>JavaScript-based apps</strong>: files that JavaScript or CSS requests are never in the page HTML, so <code>downloadHtmlStaticResources</code> / <code>Mode=HTML</code> cannot download them on their own. Included files are added to the page step that loaded them (<code>EXTRARES</code> / <code>resources: [...]</code>), never as separate requests. Known analytics/ads domains are always left out. Every change rebuilds the script and the Correlation Advisor&#x2019;s findings.</p>
-        <h3 class="help-h3">Static assets — should I include them?</h3>
-        <div class="help-table-wrap">
-          <table class="help-table">
-            <thead><tr>
-              <th>You want</th>
-              <th>Do this</th>
-              <th>On replay</th>
-            </tr></thead>
-            <tbody>
-              <tr><td class="help-td-key">Server / API load</td><td>Leave <strong>JS</strong>, <strong>CSS</strong>, <strong>Img</strong> and <strong>Font</strong> off (default)</td><td>Only images and stylesheets named in the page HTML are downloaded. Script files, and files that JavaScript or CSS requests (fonts, lazy-loaded code, images on later screens, analytics), are not.</td></tr>
-              <tr><td class="help-td-key">Realistic page load, or a <strong>JavaScript-based app</strong> (React, Angular, Vue&hellip;)</td><td>Turn <strong>JS</strong>, <strong>CSS</strong>, <strong>Img</strong> and <strong>Font</strong> on (and untick <strong>Analytics/Ads</strong> if wanted)</td><td>Images and stylesheets in the HTML still download automatically; script files and files loaded by JavaScript/CSS are listed on their page step. Nothing is downloaded twice.</td></tr>
-            </tbody>
-          </table>
-        </div>
-        <p class="help-p">Why: <code>downloadHtmlStaticResources</code> (DevWeb) and <code>Mode=HTML</code> (VuGen) read the page&#x2019;s HTML text and download what it names &#x2014; they do not run the page&#x2019;s JavaScript. Keep both on in every script. Included files are never separate requests: they are added to the page step that loaded them (VuGen <code>EXTRARES</code>, DevWeb <code>resources: [...]</code>).</p>
-        <div class="help-callout help-callout-amber">
-          <strong>Not sure which kind your app is?</strong> Generate once with static assets included and read the comment above each page step, e.g. <code>// Page resources: 15 images/stylesheets in the page HTML download automatically; 2 other (scripts, CSS/JS-loaded files) are listed</code>. If many are listed, keep them included. VuGen also needs the run-time setting <strong>Download non-HTML resources</strong> switched on (it is on by default).<br><br>
-          <strong>Never scripted:</strong> failed or cancelled loads, repeats of the same file on a page (counted in the comment as &#x201C;failed or repeated&#x201D;) and <code>data:</code> / <code>blob:</code> URLs. Files the browser reused from its cache on a later page are still listed on that page, as VuGen records them. Analytics beacons sent with POST stay as their own request. Iframes named in the page HTML download automatically with the page. In a transaction with no page load (single-page-app screens that only call APIs), resources are listed on the API request in progress.
-        </div>
-        <h3 class="help-h3">Server names — running against another environment</h3>
-        <p class="help-p">Every server the script calls gets one parameter, named by what it does: the application you recorded is <code>App_Server</code>; <code>api.</code>, <code>login.</code> / <code>auth.</code> and <code>cdn.</code> / <code>static.</code> servers are <code>Api_Server</code>, <code>Auth_Server</code> and <code>Static_Server</code>; well-known services by their purpose (<code>Recaptcha_Server</code>, <code>Google_Fonts</code>, <code>Okta_Server</code> &hellip;); any other server <code>&lt;Organisation&gt;_Server</code> (e.g. <code>Partner_Server</code>). It is set once per Vuser &#x2014; VuGen: <code>set_server(&quot;App_Server&quot;, &quot;shop.example.com&quot;)</code> in <code>vuser_init.c</code>; DevWeb: a <code>const</code> at the top of <code>main.js</code> &#x2014; and used in every URL, header, page resource, form value and body that carries that server, including encoded forms such as <code>redirect_uri=https%3A%2F%2F&hellip;</code>. To run against another environment, change the values in that one place. Only the servers the script really calls are listed. Script Studio and the Postman / Bruno and JMeter converters all name servers this way.</p>
-        <p class="help-p"><strong>Without editing the script (VuGen):</strong> add an attribute with the parameter&#x2019;s name in <strong>Runtime Settings &#x203A; Additional attributes</strong> (e.g. <code>App_Server</code> = <code>staging.example.com</code>) &#x2014; it wins over the value in <code>vuser_init.c</code>, so one script runs against each environment from its test. <strong>DevWeb</strong> works the same way with a user argument of that name (<code>userArguments</code> in <code>rts.yml</code>, or <code>-userArgs</code>): <code>const App_Server = load.config.user.args[&quot;App_Server&quot;] || &#x27;shop.example.com&#x27;;</code></p>
-        <p class="help-p"><strong>Rename:</strong> the <strong>Domains</strong> panel lists every server with its parameter &#x2014; click the parameter, type the new name in the box that opens there and press <strong>Save</strong> or <kbd>Enter</kbd> (<strong>Cancel</strong> or <kbd>Esc</kbd> keeps it; <strong>Use the default name</strong> puts the first one back). The same checks as before; Undo as before.</p>
         <h3 class="help-h3">How the generated VuGen script is laid out</h3>
         <ul class="help-list">
           <li><strong>vuser_init</strong> &#x2014; set once per Vuser: the servers, the SSL setting (<code>web_set_sockets_option</code>) and the headers <em>every</em> request sends with one value (<code>web_add_auto_header</code>). They stay set when <strong>Simulate a new user on each iteration</strong> is on. In a script made from a recording, the browser&#x2019;s User-Agent goes to the run-time settings (Browser emulation) instead.</li>
           <li><strong>Action</strong> &#x2014; the steps. A header that only some requests send stays on those requests. <code>Authorization</code>, cookies, DPoP proofs, <code>Origin</code> and CSRF tokens are never auto headers: they belong to one user or one request, and an auto header would also be sent on the sign-in request, before the token exists. <code>web_set_user</code> stays in Action.</li>
           <li><strong>Think time</strong> between steps, none after the last one (the iteration pacing follows). The run-time settings decide whether it is used.</li>
-          <li><strong>JWT and DPoP signing</strong> &#x2014; <strong>Native</strong> (the default) signs with the OpenSSL library VuGen already has on the machine: much faster, and the script needs no extra file (no <code>lre-utils.dat</code>, no setup note). If that library cannot be loaded, the script stops with one clear error line. <strong>Built-in</strong> signs with the script&#x2019;s own JavaScript file, <code>lre-utils.dat</code>, as before. The generated <code>Action</code> does not change. Choose it in the script settings (Script Studio, Web HTTP/HTML format) or in <strong>Settings</strong> on the converter pages. It only matters for scripts that sign a JWT or a DPoP proof.</li>
+          <li><strong>JWT and DPoP signing</strong> &#x2014; <strong>Native</strong> (the default) signs with the OpenSSL library VuGen already has on the machine: much faster, and the script needs no extra file (no <code>lre-utils.dat</code>, no setup note). If that library cannot be loaded, the script stops with one clear error line. <strong>Built-in</strong> signs with the script&#x2019;s own JavaScript file, <code>lre-utils.dat</code>, as before. The generated <code>Action</code> does not change. Choose it with <strong>JWT and DPoP signing</strong>: in Script Studio it is in the second row, beside <strong>Sign-in</strong>; on the converter pages it is in the row of choices, beside <strong>Think time</strong>. It is shown only for a Web HTTP/HTML script that signs a JWT or a DPoP proof.</li>
           <li><strong>Mode=HTML</strong> only on page loads (the response HTML is read for its images and stylesheets); API calls use <strong>Mode=HTTP</strong>.</li>
           <li><strong>DPoP</strong> &#x2014; one fresh proof right before each request that sends one, for that request&#x2019;s own URL and token. With Built-in signing, <code>lre-utils.js</code> is loaded again at the top of Action, because VuGen empties its JavaScript engine on every new-user iteration.</li>
         </ul>
+        </div>
+        <div class="help-page" data-page="names" data-title="Names and servers">
+        <p class="help-p">At the top: the <strong>Script name</strong> (letters, numbers and underscores, starting with a letter; the ZIP and the <code>.usr</code> file take it; empty = the default name, the recording&#x2019;s own file name; a new recording starts with it) and <strong>Think time between transactions</strong>: <strong>Fixed</strong> (3 seconds unless you change it, as before), <strong>As recorded</strong> (the pause in the recording between one transaction and the next, in whole seconds; a pause under a second writes nothing) or <strong>None</strong>. Never after the last transaction; your choice is remembered. In LoadRunner the run-time settings decide how the think time is replayed (as recorded, multiplied, random, limited or ignored).</p>
+        <h3 class="help-h3">Server names — running against another environment</h3>
+        <p class="help-p">Every server the script calls gets one parameter, named by what it does: the application you recorded is <code>App_Server</code>; <code>api.</code>, <code>login.</code> / <code>auth.</code> and <code>cdn.</code> / <code>static.</code> servers are <code>Api_Server</code>, <code>Auth_Server</code> and <code>Static_Server</code>; well-known services by their purpose (<code>Recaptcha_Server</code>, <code>Google_Fonts</code>, <code>Okta_Server</code> &hellip;); any other server <code>&lt;Organisation&gt;_Server</code> (e.g. <code>Partner_Server</code>). It is set once per Vuser &#x2014; VuGen: <code>set_server(&quot;App_Server&quot;, &quot;shop.example.com&quot;)</code> in <code>vuser_init.c</code>; DevWeb: a <code>const</code> at the top of <code>main.js</code> &#x2014; and used in every URL, header, page resource, form value and body that carries that server, including encoded forms such as <code>redirect_uri=https%3A%2F%2F&hellip;</code>. To run against another environment, change the values in that one place. Only the servers the script really calls are listed. Script Studio and the Postman / Bruno and JMeter converters all name servers this way.</p>
+        <p class="help-p"><strong>Without editing the script (VuGen):</strong> add an attribute with the parameter&#x2019;s name in <strong>Runtime Settings &#x203A; Additional attributes</strong> (e.g. <code>App_Server</code> = <code>staging.example.com</code>) &#x2014; it wins over the value in <code>vuser_init.c</code>, so one script runs against each environment from its test. <strong>DevWeb</strong> works the same way with a user argument of that name (<code>userArguments</code> in <code>rts.yml</code>, or <code>-userArgs</code>): <code>const App_Server = load.config.user.args[&quot;App_Server&quot;] || &#x27;shop.example.com&#x27;;</code></p>
+        <p class="help-p"><strong>Rename:</strong> the <strong>Domains</strong> panel lists every server with its parameter &#x2014; click the parameter, type the new name in the box that opens there and press <strong>Save</strong> or <kbd>Enter</kbd> (<strong>Cancel</strong> or <kbd>Esc</kbd> keeps it; <strong>Use the default name</strong> puts the first one back). The same checks as before; Undo as before.</p>
         <ul class="help-list">
           <li><strong>Main application</strong> &#x2014; the server of the first page of your journey (marked <em>main</em> in the Domains list), not the server with the most requests, which is often an ad or analytics server.</li>
           <li><strong>Rename</strong> &#x2014; click the parameter under a domain to give it a meaningful name (e.g. <code>Shop_Server</code>). The script uses the new name everywhere, in both formats, also after a format change. Names already used by the script (<code>username</code>, <code>load</code>, &hellip;) are refused.</li>
           <li><strong>Only the server name is a parameter</strong>, not <code>https://</code>: the same server also appears without a scheme (headers, JSON) and URL-encoded (sign-in redirects), and a host-only value covers all of them.</li>
         </ul>
+        </div>
       </div>
     </div>
   </div>
@@ -724,7 +825,7 @@
             </tr></thead>
             <tbody>
               <tr><td class="help-td-key">OAuth2</td><td>Client Credentials, Password Grant, Authorization Code flows</td></tr>
-              <tr><td class="help-td-key">JWT</td><td>Detects signing libraries (jsrsasign, jose, JJWT, nimbus), extracts claim mappings, generates token creation code</td></tr>
+              <tr><td class="help-td-key">JWT</td><td>Detects signing libraries (jsrsasign, jose, JJWT, nimbus), extracts claim mappings, generates token creation code (<a href="#" onclick="haccJump('hacc-signing');return false;">which case are you in?</a>)</td></tr>
               <tr><td class="help-td-key">DPoP</td><td>RFC 9449 – generates unique cryptographic proofs per request using EC P-256 keys. Detected from <code>dpop</code> / <code>dpop-pf</code> headers.</td></tr>
               <tr><td class="help-td-key">PKCE</td><td>RFC 7636 – generates <code>code_verifier</code> + <code>code_challenge</code> per iteration. Detected from <code>code_challenge</code> in auth URLs and <code>code_verifier</code> in token exchange bodies.</td></tr>
               <tr><td class="help-td-key">Kerberos / NTLM</td><td>Windows SSO – generates <code>web_set_user()</code> in VuGen, <code>setUserCredentials()</code> in DevWeb, configures runtime settings</td></tr>
@@ -770,6 +871,86 @@
   </div>
 
   <h2 class="help-group-h">Reference</h2>
+
+  <!-- Signing: JWT, DPoP and PKCE -->
+  <div id="hacc-signing" class="help-acc-item open" style="--c-tool:var(--c-help)">
+    <button class="help-acc-hdr" onclick="haccToggle('hacc-signing')">
+      <div class="help-acc-hdr-left">
+        <div class="help-acc-icon" style="--c-tool:var(--c-help)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="M10.8 12.2 20 3M16 7l3 3M14 9l2 2"/></svg></div>
+        <div>
+          <div class="help-acc-title">Signing: JWT, DPoP and PKCE</div>
+          <div class="help-acc-sub">Which case you are in, what the tool writes for you, and what you add yourself</div>
+        </div>
+      </div>
+      <svg class="help-acc-chevron" aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="5 8 10 13 15 8"/></svg>
+    </button>
+    <div class="help-acc-body">
+      <div class="help-acc-inner">
+        <p class="help-p">Some sign-ins need the script to make a token itself: a <strong>JWT</strong> signed with your private key (a client assertion), a <strong>DPoP</strong> proof for each request, or a <strong>PKCE</strong> code. Start with what you have. The scripts that sign are VuGen Web HTTP/HTML scripts; the Postman / Bruno / JMeter converters also write DevWeb signing.</p>
+        <h3 class="help-h3">What do you have?</h3>
+        <div class="help-table-wrap">
+          <table class="help-table">
+            <thead><tr><th>You have</th><th>What happens</th><th>Go to</th></tr></thead>
+            <tbody>
+              <tr><td class="help-td-key">A Postman, Bruno or JMeter file whose script signs a JWT, with the secret (private key) in the environment</td><td>Detected and written for you</td><td>Case 1</td></tr>
+              <tr><td class="help-td-key">The same file, but the key is in a <code>.pem</code> or <code>.key</code> file instead</td><td>You tell the converter which file signs</td><td>Case 2</td></tr>
+              <tr><td class="help-td-key">A recording (HAR) with DPoP headers or PKCE in the sign-in</td><td>Detected and written for you</td><td>Case 3</td></tr>
+              <tr><td class="help-td-key">A recording where a page script built a JWT (for example a <code>client_assertion</code>)</td><td>You choose <strong>Sign a JWT</strong> for that value in Correlate</td><td>Case 4</td></tr>
+              <tr><td class="help-td-key">A script you write by hand</td><td>One file to add, then call the functions</td><td>Case 5</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 class="help-h3">Case 1. A collection whose script signs a JWT (secret in the environment)</h3>
+        <ol class="help-steps-list">
+          <li>On <strong>Postman / Bruno</strong> or <strong>JMeter</strong>, add the collection (or test plan) and its environment file. The environment holds the private key text (the secret), the client id and the other values the script reads.</li>
+          <li>Convert. The tool finds the signing code (jsrsasign, jose, JJWT, Nimbus and similar), reads the claims from the script and the environment, and writes the call: <code>lre_jwt_claims</code> in VuGen, <code>jwt-helper.js</code> in DevWeb.</li>
+          <li>The private key text goes into a parameter, so no key is written into the script itself.</li>
+          <li>The token is kept and signed again <strong>30 seconds before its own <code>exp</code></strong>, at most every 9 minutes. When the server's token response has <code>expires_in</code>, the request that sent the JWT reads it, and the token is signed again earlier if the server's lifetime is shorter.</li>
+          <li>Run the script. A problem is reported as one line that starts with <code>lre:</code>; it never contains a key, a password or a token.</li>
+        </ol>
+
+        <h3 class="help-h3">Case 2. A <code>.pem</code> and a <code>.key</code> file instead of a secret</h3>
+        <ol class="help-steps-list">
+          <li>Decide what each file is for. A <strong>certificate and its key</strong> prove who is connecting (mutual TLS). A <strong>private key</strong> signs the JWT. They can be two different pairs.</li>
+          <li>On the converter page add the files with <strong>Add files</strong>. A file with <code>sign</code> in its name is taken as the signing key; for any other name use <strong>Use as &rsaquo; Signing key (JWT)</strong>. The certificate pair is used as the client certificate.</li>
+          <li>If the signing key has a password, give it as <code>signing_key_password</code> (for the TLS key: <code>transport_key_password</code>): in VuGen under Runtime Settings &rsaquo; Additional attributes, in DevWeb as a user argument in <code>rts.yml</code>. It is read from there and never written into the script.</li>
+          <li>Convert and download. The script reads the key file once for each Vuser (<code>lre_key_file</code> in VuGen, <code>useSigningKeyFile</code> in DevWeb), and the key file is in the ZIP's file list.</li>
+        </ol>
+
+        <h3 class="help-h3">Case 3. A recording with DPoP or PKCE</h3>
+        <ol class="help-steps-list">
+          <li>Open the recording in <strong>Script Studio</strong>. Nothing to choose: a <code>dpop</code> header is found, and PKCE is found from <code>code_challenge</code> and <code>code_verifier</code>.</li>
+          <li>The script writes one proof right before each request that carries it (<code>lre_dpop</code>), with the URL and method as sent, and a fresh <code>code_verifier</code> and <code>code_challenge</code> for each iteration (<code>lre_pkce</code>).</li>
+          <li><strong>JWT / DPoP signing</strong> in the step row lets you choose the built-in code or the product's OpenSSL library.</li>
+        </ol>
+
+        <h3 class="help-h3">Case 4. A recording where a page script built a JWT</h3>
+        <p class="help-p">A client assertion made by a page's own script is not in any response, so Studio cannot read it. In <strong>Correlate</strong> it shows as <strong>Made in the browser</strong> and cannot be ticked. Studio can have the script <strong>sign a new one</strong> instead (VuGen Web HTTP/HTML only):</p>
+        <ol class="help-steps-list">
+          <li>Choose <strong>VuGen Web HTTP/HTML</strong> as the format. In Correlate, press <strong>Review</strong> on the card of the token.</li>
+          <li>Under <strong>How to read it</strong> choose <strong>Sign a JWT</strong>. The claims of the recorded token are filled in, one per line (<code>name = value</code>); change them, add some, or use <code>{parameter}</code> inside a text. <code>iat</code>, <code>exp</code> and a new <code>jti</code> are added by the script.</li>
+          <li>Give the <strong>key id</strong> (<code>kid</code>) and the key: the <strong>name of a parameter</strong> that holds the private key text (create it in Test data), or the name of a <strong>key file</strong> (add it to the script's Extra Files; a password goes in Runtime Settings &rsaquo; Additional attributes as <code>signing_key_password</code>).</li>
+          <li>Accept. The script signs the token once, right before the first request that sends it, keeps it, and signs it again shortly before it expires; <strong>Sign a new token on every call</strong> signs each time.</li>
+          <li>Download. <code>lre_helpers.h</code> is in the ZIP with the other files.</li>
+        </ol>
+        <div class="help-callout help-callout-amber">
+          <strong>The key is yours.</strong> Studio never has your key: it writes the name of the parameter or the key file, and you supply the key. Test the script once against the sign-in server before a long run.
+        </div>
+
+        <h3 class="help-h3">Case 5. A script you write by hand</h3>
+        <ol class="help-steps-list">
+          <li>Download <strong>lre_helpers.h</strong> and the guide below, copy the header into the script folder, and add <code>#include "lre_helpers.h"</code> to <code>globals.h</code>.</li>
+          <li>Read the key once in <code>vuser_init</code> with <code>lre_key_file</code> (or keep it in a parameter).</li>
+          <li>Add the claims with <code>lre_claim_text</code> and its relatives, then call <code>lre_jwt_claims</code>; or use <code>lre_jwt</code>, <code>lre_dpop</code> and <code>lre_pkce</code> for the usual cases.</li>
+        </ol>
+        <ul class="help-list">
+          <li><a href="<%= basePath %>/downloads/lre-helpers" download>Download lre_helpers.h</a> – every function in one file</li>
+          <li><a href="<%= basePath %>/downloads/lre-guide" download>Download the signing guide</a> – one page with every case above, each function, an example, and the error lines</li>
+        </ul>
+      </div>
+    </div>
+  </div>
 
   <!-- 9. Privacy & Security -->
   <div id="hacc-privacy" class="help-acc-item open" style="--c-tool:var(--c-help)">
@@ -899,6 +1080,12 @@
       <div class="help-acc-inner">
         <h3 class="help-h3 help-h3-first">Latest</h3>
         <ul class="help-list">
+          <li><strong>Signing, in one place</strong> &#x2013; a Help topic and a one-page downloadable guide that start with <em>what do you have?</em> (a collection with the secret, key files, a recording with DPoP or PKCE, a token a page script built, a script written by hand), and in Script Studio a value the browser built as a JWT can be <strong>signed by the script</strong> (<strong>Sign a JWT</strong> in the correlation editor, VuGen Web HTTP/HTML).</li>
+          <li><strong>Help in pages</strong> &#x2013; Help opens on a map of every topic with a card for each, and the Script Studio guide is seven short pages (the workspace, record or open, requests, correlate, test data, download, names and servers) instead of one long one. Every word is still there, and search finds it on any page.</li>
+          <li><strong>Settings are where they say they are</strong> &#x2013; in Script Studio <strong>Sign-in</strong> and <strong>JWT and DPoP signing</strong> sit beside the steps (the signing choice only for a script that signs a token); the settings button holds just the format and the think time. On the converter pages the signing choice is beside <strong>Think time</strong>, not in <strong>Settings</strong>.</li>
+          <li><strong>Script Studio, calmer</strong> &#x2013; a Correlate table with one <strong>Review</strong> button and a &#x22EF; menu per row, the values listed beside the correlation editor, request views (method and status), a first-rows preview of each data file, a sample recording to try, and a Download step that says each thing once, with warnings (values not reviewed, requests that failed when recorded, a data file with one row) at the top.</li>
+          <li><strong>VuGen scripts that sign tokens</strong> &#x2013; JWT, DPoP and PKCE sign with the OpenSSL library VuGen already has (<strong>Native</strong>, the default), the access token is reused until it is about to run out, and a JWT is renewed before it expires.</li>
+          <li><strong>Workload Modeller</strong> &#x2013; <strong>Fill from scripts</strong> reads the actions a VuGen script runs (and its run logic), so a script that has been replayed is no longer counted twice.</li>
           <li><strong>Script Studio: more room, every choice at once, Undo</strong> – the script&#x2019;s name is the title, two rows at the top instead of six, filters and notes behind buttons, the code of the request you looked at marked in the script, Find in this file, Undo and Redo for every change, the same top band as every tool.</li>
           <li><strong>Script Studio is one workspace</strong> – record (the Recorder is part of it now), review, correlate, set the test data and download in one place; request details over the page (a click beside them closes them), <strong>Leave out</strong> one request, the Background requests question asked once per recording, Correlation Advisor cards with <strong>Show request</strong>, <strong>Show an example</strong>, Domains in three groups.</li>
           <li><strong>CDP Recorder 0.3.0</strong> &#x2013; the <strong>floating bar</strong> inside the recorded pages: name transactions (Enter), the details with rename and Undo, Stop and save, without leaving the application; draggable, minimise, <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>H</kbd>; above the application&#x2019;s pop-ups; never in the recording.</li>
@@ -990,15 +1177,15 @@
           </div>
           <div class="help-faq-item" data-topic="security">
             <button class="help-faq-btn" onclick="hfaqToggle(this)"><span class="help-faq-q">My application uses JWT tokens in pre-request scripts — will those be converted?</span><svg class="help-faq-chevron" aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="5 8 10 13 15 8"/></svg></button>
-            <div class="help-faq-body"><div><p class="help-faq-a">Yes. PerfX Studio scans pre-request and test scripts for JWT signing code — including jsrsasign, jsonwebtoken, jose (JavaScript) and JJWT, nimbus-jose-jwt, BouncyCastle, JCA (Java/Groovy). It extracts the claim mappings and generates equivalent signing code: <code>lre-utils.dat</code> + <code>createJWTFromMap()</code> for VuGen, or <code>jwt-helper.js</code> + <code>getJwtTokenFromMap()</code> for DevWeb. Each request with a distinct claim set gets its own JWT call.</p></div></div>
+            <div class="help-faq-body"><div><p class="help-faq-a">Yes. PerfX Studio scans pre-request and test scripts for JWT signing code — including jsrsasign, jsonwebtoken, jose (JavaScript) and JJWT, nimbus-jose-jwt, BouncyCastle, JCA (Java/Groovy). It extracts the claim mappings and generates equivalent signing code: for VuGen, a helper call from <code>lre_helpers.h</code> (it signs with the OpenSSL library VuGen already has, or with <code>lre-utils.dat</code> + <code>createJWTFromMap()</code> when Built-in signing is chosen), or <code>jwt-helper.js</code> + <code>getJwtTokenFromMap()</code> for DevWeb. Each request with a distinct claim set gets its own JWT call.</p></div></div>
           </div>
           <div class="help-faq-item" data-topic="security">
             <button class="help-faq-btn" onclick="hfaqToggle(this)"><span class="help-faq-q">My application uses DPoP — will the generated script handle it?</span><svg class="help-faq-chevron" aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="5 8 10 13 15 8"/></svg></button>
-            <div class="help-faq-body"><div><p class="help-faq-a">Yes. If your application sends <code>dpop</code> or <code>dpop-pf</code> headers, the toolkit detects them automatically and generates the full cryptographic proof code (RFC 9449). For VuGen, it initialises the EC P-256 key once in <code>vuser_init.c</code>, loads <code>lre-utils.js</code> again at the top of Action (VuGen empties its JavaScript engine on every new-user iteration), and generates a unique signed proof right before every request that needs it. No manual configuration is needed.</p></div></div>
+            <div class="help-faq-body"><div><p class="help-faq-a">Yes. If your application sends <code>dpop</code> or <code>dpop-pf</code> headers, the toolkit detects them automatically and generates the full cryptographic proof code (RFC 9449). For VuGen, the EC P-256 key is made once per Vuser and a helper call writes a unique signed proof right before every request that needs it. By default the helpers sign with the OpenSSL library VuGen already has; with Built-in signing they use <code>lre-utils.js</code> and load it again when VuGen has emptied its JavaScript engine (it does that on every new-user iteration). No manual configuration is needed.</p></div></div>
           </div>
           <div class="help-faq-item" data-topic="security">
             <button class="help-faq-btn" onclick="hfaqToggle(this)"><span class="help-faq-q">My application uses PKCE in its OAuth2 flow — is that handled?</span><svg class="help-faq-chevron" aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="5 8 10 13 15 8"/></svg></button>
-            <div class="help-faq-body"><div><p class="help-faq-a">Yes. The toolkit detects <code>code_challenge</code> in authorization URLs and <code>code_verifier</code> in token exchange bodies. Because these values are freshly generated by the client on each login, the script generates a new PKCE pair at the start of each iteration using <code>crypto.subtle</code> (DevWeb) or <code>generatePkce()</code> in <code>lre-utils.dat</code> (VuGen). They are never correlated from a server response.</p></div></div>
+            <div class="help-faq-body"><div><p class="help-faq-a">Yes. The toolkit detects <code>code_challenge</code> in authorization URLs and <code>code_verifier</code> in token exchange bodies. Because these values are freshly generated by the client on each login, the script generates a new PKCE pair at the start of each iteration using <code>crypto.subtle</code> (DevWeb) or a <code>lre_pkce</code> helper call (VuGen). They are never correlated from a server response.</p></div></div>
           </div>
           <div class="help-faq-item" data-topic="security">
             <button class="help-faq-btn" onclick="hfaqToggle(this)"><span class="help-faq-q">My application uses Kerberos / NTLM / Windows SSO — is that supported?</span><svg class="help-faq-chevron" aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="5 8 10 13 15 8"/></svg></button>
@@ -1045,6 +1232,7 @@
     'hacc-analyser':     'Results Analyser',
     'hacc-devtools':     'Developer tools',
     'hacc-capabilities': 'Capabilities',
+    'hacc-signing':      'Signing: JWT, DPoP, PKCE',
     'hacc-privacy':      'Privacy & Security',
     'hacc-glossary':     'Glossary',
     'hacc-new':          "What's New",

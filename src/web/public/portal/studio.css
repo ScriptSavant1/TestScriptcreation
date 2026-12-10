@@ -1498,3 +1498,9 @@ body.ss-step-4 :is(#ss-filebar .ss-split, #ss-wm) { display: none; }   /* the fo
 }
 /* a tablet-wide bar wraps instead of cutting Download off (the title takes its own line, the buttons the next) */
 @media (max-width: 900px) { .ss-filebar { flex-wrap: wrap; } .ss-title { flex: 1 1 100%; } }
+
+/* Sign a JWT (the correlation editor, a value the browser made) */
+.ss-ed-jwt { display: grid; gap: 8px; margin-top: 8px; }
+.ss-ed-jwt textarea, .ss-ed-jwt input[type="text"] { width: 100%; font-family: var(--ds-font-code, Consolas, monospace); font-size: var(--ds-fs-sm); }
+.ss-ed-jwt-row { display: grid; gap: 4px; }
+.ss-ed-jwt-chk { display: flex; gap: 8px; align-items: flex-start; font-size: var(--ds-fs-sm); }

@@ -59,6 +59,7 @@
 
   // the engine's helpers draw the request links (#id METHOD /path, a click opens its details)
   function from(c) {
+    if (c._gen && c._gen.kind === "jwt") return '<span class="ss-cr-browser" title="The script signs this JWT before the first request that sends it">A signed JWT</span><small class="ss-muted">made by the script</small>';
     if (c._gen) return '<span class="ss-cr-browser" title="The script makes a new UUID before the first request that sends it">A new UUID</span><small class="ss-muted">made by the script</small>';
     if (c._browser) return '<span class="ss-cr-browser" title="No response sends it before it is first sent: a script in the page made it, so the script cannot read it">Made in the browser</span><small class="ss-muted">not read from a response</small>';
     if (!c.source) return '<span class="ss-muted">Not in an earlier response</span>';

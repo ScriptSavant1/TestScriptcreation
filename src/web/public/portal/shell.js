@@ -258,6 +258,21 @@
   const onWide = () => { if (wide.matches) html.classList.remove("sb-open"); navFade(); };
   if (wide.addEventListener) wide.addEventListener("change", onWide);
   $(".sb-nav").addEventListener("scroll", navFade, { passive: true });
+  // The list inside the sidebar changes height (Help: the home shows only "All topics", a guide shows the topics): the fade
+  // and the scroll position follow it at once, not at the next scroll or click
+  if (window.ResizeObserver) { const ro = new ResizeObserver(navFade); ro.observe($(".sb-nav")); $$(".sb-nav > *").forEach((x) => ro.observe(x)); const hn = $("#sb-help-nav"); if (hn) ro.observe(hn); }
+  // Up / Down / Home / End move through the sidebar's links (and scroll the list) whatever was clicked in it: the browser
+  // scrolls only the area it believes is "current", which after a click on a link or an empty spot is often the page
+  $(".sb-nav").addEventListener("keydown", (e) => {
+    if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || !/^(ArrowUp|ArrowDown|Home|End)$/.test(e.key)) return;
+    const nav = e.currentTarget, links = $$("a[href], button", nav).filter((x) => !x.disabled && x.offsetParent !== null && !x.closest("[hidden]"));
+    if (!links.length) return;
+    e.preventDefault();
+    const i = links.indexOf(document.activeElement);
+    const to = e.key === "Home" ? 0 : e.key === "End" ? links.length - 1 : i === -1 ? (e.key === "ArrowDown" ? 0 : links.length - 1) : Math.max(0, Math.min(links.length - 1, i + (e.key === "ArrowDown" ? 1 : -1)));
+    links[to].focus();
+    links[to].scrollIntoView({ block: "nearest" });
+  });
   addEventListener("resize", navFade, { passive: true });
   $(".sb-scrim").addEventListener("click", () => html.classList.remove("sb-open"));
   document.addEventListener("keydown", (e) => {

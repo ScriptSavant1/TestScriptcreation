@@ -1,7 +1,11 @@
 /* Help & guides (portal v4) — behaviour added around the existing Help functions in
  * views/partials/help.ejs (haccToggle, haccJump, hTocToggle, hTocSetCur):
+ *  - Help opens on its HOME: a map of every topic (cards built from the sections themselves: icon, title, subtitle, reading
+ *    time), "Continue reading" for the last section read (localStorage "perfx-help-section")
  *  - reading mode: ONE section at a time, shown open at the top with its group above it and Previous / Next
- *    below; the last section read is remembered (localStorage "perfx-help-section"), Quick Start the first time
+ *    below; "Help & guides" in the crumb and "All topics" in the sidebar list go back to the home
+ *  - a section made of pages (Script Studio: <div class="help-page" data-page data-title>) shows one page at a time with
+ *    a list of its pages and Back / Next; searching shows every page
  *  - a contents list in the portal sidebar (built from the "On this page" menu), marking the shown section
  *  - search: lists every section (and FAQ answer) that contains every word, opened, with the words marked;
  *    clearing the search returns to the section being read
@@ -23,9 +27,14 @@
 
   // ── contents list, grouped like the "On this page" menu ──
   if (side) {
-    const html = $$(".htoc-group").map((g) => {
-      const label = (g.querySelector(".htoc-group-label") || {}).textContent || "";
-      const links = [...g.querySelectorAll(".htoc-link")].map((b) => {
+    // the sidebar shows three groups, as the home does: the one-tool "Utilities" joins Tools, "Capabilities" joins Reference
+    const SHOWN = { Utilities: "Tools", Capabilities: "Reference" }, merged = [];
+    $$(".htoc-group").forEach((g) => {
+      const name = (g.querySelector(".htoc-group-label") || {}).textContent || "", label = SHOWN[name] || name, last = merged[merged.length - 1];
+      if (last && last.label === label) last.groups.push(g); else merged.push({ label, groups: [g] });
+    });
+    const html = merged.map(({ label, groups }) => {
+      const links = groups.flatMap((g) => [...g.querySelectorAll(".htoc-link")]).map((b) => {
         const id = idOf(b);
         const icon = (b.querySelector(".htoc-link-icon") || {}).innerHTML || "";
         const text = b.textContent.trim();
@@ -34,11 +43,12 @@
       }).join("");
       return `<div class="help-side-group"><div class="help-side-label">${label}</div>${links}</div>`;
     }).join("");
-    side.innerHTML = html;
+    side.innerHTML = '<div class="help-side-group"><button type="button" class="help-side-link help-side-home" data-id="home"><span class="help-side-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></span><span class="help-side-txt">All topics</span></button></div>' + html;
     side.addEventListener("click", (e) => {
       const b = e.target.closest(".help-side-link");
       if (!b) return;
       if (help.style.display === "none" && window.PerfxShell) window.PerfxShell.go("help", { instant: true });
+      if (b.dataset.id === "home") { if (q && q.value) { q.value = ""; run(); } showHome(); document.documentElement.classList.remove("sb-open"); return; }
       window.haccJump(b.dataset.id);
       document.documentElement.classList.remove("sb-open");   // narrow screens: close the drawer
     });
@@ -91,7 +101,7 @@
   function spy() {
     spyQueued = false;
     if (help.style.display === "none" || Date.now() < lockUntil) return;
-    if (!help.classList.contains("help-searching")) { if (current) setActive(current); return; }   // reading mode: the shown section
+    if (!help.classList.contains("help-searching")) { if (atHome) setActive("home"); else if (current) setActive(current); return; }   // reading mode: the shown section (or the home)
     const shown = items.filter((i) => !i.hidden);
     if (!shown.length) return;
     // a section counts as current once its header is in the top part of the reading area
@@ -115,15 +125,18 @@
   const groupOf = (it) => { for (let el = it.previousElementSibling; el; el = el.previousElementSibling) if (el.matches(".help-group-h")) return el.textContent.trim(); return ""; };
   const titleOf = (it) => ((it && it.querySelector(".help-acc-title")) || {}).textContent || "";
   const crumb = document.createElement("div"); crumb.className = "help-crumb";
+  let atHome = false;
+  crumb.addEventListener("click", (e) => { if (e.target.closest(".help-crumb-home")) showHome(); });
   const pager = document.createElement("nav"); pager.className = "help-pager"; pager.setAttribute("aria-label", "Previous and next section");
-  function show(id, keepScroll) {
+  function show(id, keepScroll, firstPage) {
     const it = document.getElementById(id);
     if (!it || !items.includes(it)) return;
-    current = id;
+    current = id; atHome = false; help.classList.remove("help-home"); if (side) side.classList.remove("is-home");   // the list of topics shows inside a guide
     try { localStorage.setItem(KEY, id); } catch (_) { /* storage blocked */ }
     items.forEach((i) => { i.classList.toggle("cur", i === it); });
     it.classList.add("open");
-    crumb.textContent = groupOf(it);
+    crumb.innerHTML = '<button type="button" class="help-crumb-home">Help &amp; guides</button> <span aria-hidden="true">\u203A</span> ';
+    crumb.append(groupOf(it));
     it.before(crumb);
     const k = items.indexOf(it), prev = items[k - 1], next = items[k + 1];
     pager.innerHTML = "";
@@ -137,10 +150,93 @@
     if (next) btn(next, "next", "Next →");
     it.after(pager);
     inSection(it);
+    pages(it, firstPage);
     setActive(id);
     if (typeof origSetCur === "function") origSetCur(id);
     if (!keepScroll) scrollTo(0, 0);
   }
+  // ── the home: a map of every topic, built from the sections (no text of its own besides the labels) ──
+  const map = $("#help-map");
+  const GROUPS = [["Start here", "two minutes to the first script", ["hacc-quickstart", "hacc-overview"]],
+    ["The tools", "one guide for each", ["hacc-converter", "hacc-jmeter", "hacc-studio", "hacc-explorer", "hacc-workload", "hacc-analyser", "hacc-devtools"]],
+    ["Reference", "look things up", []]];
+  const words = (el) => (el.textContent.match(/\S+/g) || []).length;
+  const minutes = (it) => Math.max(1, Math.round(words(it) / 200));
+  const iconOf = (id) => { const l = $$(".htoc-link").find((b) => idOf(b) === id); return l ? (l.querySelector(".htoc-link-icon") || {}).innerHTML || "" : ""; };
+  const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  function buildMap() {
+    if (!map) return;
+    const listed = new Set(GROUPS.flatMap((g) => g[2]));
+    GROUPS[2][2] = items.map((i) => i.id).filter((id) => !listed.has(id));
+    const card = (it) => {
+      const pg = it.querySelectorAll(".help-acc-inner > .help-page").length;
+      const time = pg ? pg + " pages \u00B7 " + minutes(it) + " min in all" : minutes(it) + " min read";
+      return '<button type="button" class="help-map-card" data-id="' + it.id + '" style="--c-tool:' + esc(it.style.getPropertyValue("--c-tool")) + '"><span class="help-map-ico" aria-hidden="true">' + iconOf(it.id) + '</span><span><b>' + esc(titleOf(it)) + '</b><span class="help-map-d">' + esc(((it.querySelector(".help-acc-sub") || {}).textContent || "").trim()) + '</span><span class="help-map-t">' + time + '</span></span></button>';
+    };
+    const groups = GROUPS.map(([label, sub, ids], k) => {
+      const cards = ids.map((id) => document.getElementById(id)).filter((it) => it && items.includes(it));
+      return cards.length ? '<div class="help-map-grp' + (k === 0 ? " is-start" : "") + '"><h2 class="help-map-h">' + label + ' <small>' + sub + '</small></h2><div class="help-map-cards">' + cards.map(card).join("") + '</div></div>' : "";
+    }).join("");
+    map.innerHTML = '<p class="help-map-hint">' + items.length + ' topics \u00B7 pick one below, or search all of them <span class="help-map-cont"></span></p>' + groups;
+    map.addEventListener("click", (e) => {
+      const c = e.target.closest("[data-id]"); if (c) window.haccJump(c.dataset.id);
+    });
+  }
+  function showHome() {
+    atHome = true; help.classList.add("help-home"); if (side) side.classList.add("is-home");   // the map says it all: the sidebar keeps only "All topics"
+    items.forEach((i) => i.classList.remove("cur"));
+    crumb.remove(); pager.remove(); insec.remove(); insecHeads = [];
+    const cont = $(".help-map-cont", map || help), saved = (() => { try { return localStorage.getItem(KEY); } catch (_) { return null; } })(), it = saved && document.getElementById(saved);
+    if (cont) cont.innerHTML = it && items.includes(it) ? '\u00B7 <button type="button" class="help-map-go" data-id="' + it.id + '">Continue reading: ' + esc(titleOf(it)) + '</button>' : "";
+    setActive("home");
+    scrollTo(0, 0);
+  }
+  window.helpHome = showHome;
+  // ── a section made of pages (Script Studio): a list of its pages beside the text, one page at a time, Back / Next ──
+  function pages(it, first) {
+    const inner = it.querySelector(".help-acc-inner"), pgs = inner ? [...inner.querySelectorAll(".help-page")] : [];
+    if (pgs.length < 2) return;
+    if (!inner.querySelector(":scope > .help-paged")) {
+      const wrap = document.createElement("div"); wrap.className = "help-paged";
+      const nav = document.createElement("nav"); nav.className = "help-tabs"; nav.setAttribute("aria-label", "Pages of this guide");
+      nav.innerHTML = '<b class="help-tabs-h">In this guide</b>' + pgs.map((g) => '<button type="button" data-page="' + g.dataset.page + '">' + esc(g.dataset.title) + '</button>').join("");
+      nav.addEventListener("click", (e) => { const b = e.target.closest("button[data-page]"); if (b) { openPage(it, b.dataset.page); scrollTo(0, 0); } });
+      const body = document.createElement("div"); body.className = "help-pages";
+      pgs.forEach((g, k) => {
+        const pn = document.createElement("div"); pn.className = "help-pn";
+        const mk = (to, cls, label) => { const b = document.createElement("button"); b.type = "button"; b.className = "help-pn-" + cls; b.dataset.to = to.dataset.page; b.textContent = label + to.dataset.title + (cls === "next" ? " \u2192" : ""); return b; };
+        if (pgs[k - 1]) pn.appendChild(mk(pgs[k - 1], "prev", "\u2190 ")); else pn.appendChild(document.createElement("span"));
+        if (pgs[k + 1]) pn.appendChild(mk(pgs[k + 1], "next", "Next: "));
+        g.appendChild(pn);
+        body.appendChild(g);
+      });
+      body.addEventListener("click", (e) => { const b = e.target.closest(".help-pn button"); if (b) { openPage(it, b.dataset.to); scrollTo(0, 0); } });
+      wrap.append(nav, body); inner.appendChild(wrap);
+    }
+    openPage(it, first || pgs[0].dataset.page);
+  }
+  function openPage(it, name) {
+    const g = [...it.querySelectorAll(".help-page")];
+    if (!g.some((x) => x.dataset.page === name)) name = g[0] && g[0].dataset.page;
+    g.forEach((x) => x.classList.toggle("cur", x.dataset.page === name));
+    it.querySelectorAll(".help-tabs .help-tabs-sub").forEach((x) => x.remove());
+    it.querySelectorAll(".help-tabs button[data-page]").forEach((btn) => {
+      const on = btn.dataset.page === name;
+      btn.toggleAttribute("aria-current", on);
+      if (!on) return;
+      // a long page lists its own headings under its name: a click goes to that heading
+      const heads = [...it.querySelectorAll('.help-page[data-page="' + name + '"] > .help-h3')];
+      if (heads.length < 3) return;
+      const sub = document.createElement("div"); sub.className = "help-tabs-sub";
+      heads.forEach((h) => {
+        const x = document.createElement("button"); x.type = "button"; x.textContent = h.textContent.trim();
+        x.addEventListener("click", () => h.scrollIntoView({ behavior: "smooth", block: "start" }));
+        sub.appendChild(x);
+      });
+      btn.after(sub);
+    });
+  }
+  window.helpPage = (id, page) => { window.haccJump(id); const it = document.getElementById(id); if (it) openPage(it, page); };
   const searching = () => !!(q && q.value.trim().split(/\s+/).some((w) => w.length > 1));
   // "In this section": the section's own headings, beside its text on wide screens (help.css shows it from 1400 px of
   // section width), the one being read marked; a click goes to that heading. Built for sections with 3+ headings.
@@ -207,11 +303,13 @@
   let wasShown = help.style.display !== "none";
   const onOpen = () => {
     const shown = help.style.display !== "none";
-    if (shown && !wasShown && !searching()) show(current);
+    if (shown && !wasShown && !searching()) showHome();
     wasShown = shown;
   };
   if ("MutationObserver" in window) new MutationObserver(onOpen).observe(help, { attributes: true, attributeFilter: ["style"] });
+  buildMap();
   show(current, true);
+  showHome();
   spy();
 
   // ── the search bar: its height feeds the jump offset; a line under it once it sticks ──
@@ -269,6 +367,9 @@
     if (e.key === "Escape" && tocPanel && tocPanel.classList.contains("open") && tocBtn) setTimeout(() => tocBtn.focus(), 0);
   }, true);
 
+  // the Quick Start paths: a button opens the tool
+  $$(".help-path-go").forEach((b) => b.addEventListener("click", () => { if (window.PerfxShell) window.PerfxShell.go(b.dataset.goTool); }));
+
   // ── Expand all / Collapse all ──
   const exp = $("#help-expand-all"), col = $("#help-collapse-all");
   if (exp) exp.addEventListener("click", () => items.forEach((i) => { if (!i.hidden) i.classList.add("open"); }));
@@ -313,7 +414,7 @@
         $$(".help-faq-item").forEach((f, k) => f.classList.toggle("open", savedFaq.has(k)));
         saved = savedFaq = null;
       }
-      if (current) show(current);   // back to the section that was being read
+      if (atHome) showHome(); else if (current) show(current);   // back to the home, or the section that was being read
       requestAnimationFrame(spy);
       $$all(".help-side-link, #htoc-panel .htoc-link").forEach((b) => b.classList.remove("dim"));
       count.textContent = ""; none.hidden = true;

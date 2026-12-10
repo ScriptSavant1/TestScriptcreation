@@ -452,7 +452,24 @@
     }
     return out;
   }
-  return { picksOf: picksOf, check: check, checkText: checkText, sameReq: sameReq, jget: jget, jnodes: jnodes, listValues: listValues, jsonAll: jsonAll, boundAll: boundAll, regexAll: regexAll, attrPattern: attrPattern, listFrom: listFrom, readWith: readWith, headersWith: headersWith, fromSelection: fromSelection, compile: compile, rx: rx, readable: readable, nameBefore: nameBefore, nameOfXpath: nameOfXpath, valuesOf: valuesOf, sentIndex: sentIndex, laterValues: laterValues, whatItIs: whatItIs };
+  // Sign a JWT: the claims as one line each ("name = text", a whole number without quotes is a number, "{param}" inside a
+  // text is a parameter) and back; the helper adds iat, exp and jti itself, so those names are refused
+  function claimsText(claims) {
+    return (claims || []).map(function (c) { return c.name + " = " + (c.number !== undefined ? String(c.number) : c.text !== undefined ? c.text : c.literal !== undefined ? c.literal : ""); }).join("\n");
+  }
+  function claimsFrom(text) {
+    var claims = [], bad = [];
+    String(text || "").split(/\r?\n/).forEach(function (line) {
+      if (!line.trim()) return;
+      var i = line.indexOf("=");
+      var name = (i === -1 ? line : line.slice(0, i)).trim(), v = i === -1 ? "" : line.slice(i + 1).trim();
+      if (!/^[A-Za-z_][A-Za-z0-9_.:-]*$/.test(name) || /^(iat|exp|jti)$/.test(name)) { bad.push(name || line.trim()); return; }
+      if (/^-?\d+$/.test(v)) claims.push({ name: name, number: parseInt(v, 10) });
+      else claims.push({ name: name, text: v.length > 1 && /^(["']).*\1$/.test(v) ? v.slice(1, -1) : v });
+    });
+    return { claims: claims, bad: bad };
+  }
+  return { claimsText: claimsText, claimsFrom: claimsFrom, picksOf: picksOf, check: check, checkText: checkText, sameReq: sameReq, jget: jget, jnodes: jnodes, listValues: listValues, jsonAll: jsonAll, boundAll: boundAll, regexAll: regexAll, attrPattern: attrPattern, listFrom: listFrom, readWith: readWith, headersWith: headersWith, fromSelection: fromSelection, compile: compile, rx: rx, readable: readable, nameBefore: nameBefore, nameOfXpath: nameOfXpath, valuesOf: valuesOf, sentIndex: sentIndex, laterValues: laterValues, whatItIs: whatItIs };
 });
 
 (function () {
@@ -494,6 +511,7 @@
           '<button type="button" data-kind="xpath" aria-pressed="false">XPath</button>' +
           '<button type="button" data-kind="header" aria-pressed="false">Header</button>' +
           '<button type="button" data-kind="uuid" aria-pressed="false">Generate (UUID)</button>' +
+          '<button type="button" data-kind="jwt" aria-pressed="false" hidden>Sign a JWT</button>' +
           '<button type="button" data-kind="list" aria-pressed="false" title="Every value like this one (the options of a select, the items of a JSON list): a list">List</button></span>' +
         '<div class="ss-ed-expr" id="ss-ed-expr"></div>' +
         '<p class="ss-ed-test" id="ss-ed-test" role="status" aria-live="polite"></p>' +
@@ -696,7 +714,7 @@
     adding = false; nc = null;
     cur = id; srcIdx = c._edit && c._edit.sourceIdx != null ? c._edit.sourceIdx : c.source ? c.source.entryIdx : null;
     draft = c._edit ? JSON.parse(JSON.stringify(c._edit)) : null;
-    kind = c._gen ? "uuid" : draft ? (draft.extractorType === "boundary_header" ? "header" : draft.extractorType) : "auto";
+    kind = c._gen ? (c._gen.kind === "jwt" ? "jwt" : "uuid") : draft ? (draft.extractorType === "boundary_header" ? "header" : draft.extractorType) : "auto";
     // a value read from a response header opens on the Headers (also when Auto reads it from one)
     var ax = null; try { ax = draft || auto(c); } catch (e) { ax = null; }
     rview = kind === "header" || (ax && ax.extractorType === "boundary_header") ? "headers" : "body";
@@ -732,11 +750,41 @@
     if (window.SSC) SSC.render();
     var r = was ? $("#ss-cr-manual") : document.querySelector('.ss-sec.is-open [data-id="' + id + '"] :is([data-edit], [data-ci-edit])'); if (r) r.focus();
   }
+  // Sign a JWT (VuGen Web HTTP/HTML): the recorded token's claims and key id as the starting point
+  function jwtStart(c) {
+    var d = advisorSignDefaults(c);
+    c._gen = { kind: "jwt", claims: d.claims, kid: d.kid, key: "signing_key", keyFile: "", keyPassword: false, everyCall: false, _skipped: d.skipped };
+  }
+  function jwtForm(c) {
+    var g = c._gen && c._gen.kind === "jwt" ? c._gen : null; if (!g) return "";
+    return '<div class="ss-ed-jwt">' +
+      '<label class="ss-fld" for="ss-jw-claims">Claims, one per line: <code>name = value</code></label>' +
+      '<textarea id="ss-jw-claims" rows="6" spellcheck="false">' + esc(E.claimsText(g.claims)) + '</textarea>' +
+      '<p class="ss-muted">A whole number is a number, anything else is text; <code>{name}</code> inside a text is a parameter. The script adds <code>iat</code>, <code>exp</code> (300 s) and a new <code>jti</code> itself' +
+        (g._skipped && g._skipped.length ? '. <b>Not copied</b> (not a text or a whole number): ' + esc(g._skipped.join(", ")) : "") + '.</p>' +
+      '<div class="ss-ed-jwt-row"><label class="ss-fld" for="ss-jw-kid">Key id (kid)</label><input id="ss-jw-kid" type="text" value="' + esc(g.kid) + '"></div>' +
+      '<div class="ss-ed-jwt-row"><label class="ss-fld" for="ss-jw-key">Signing key: the name of its parameter</label><input id="ss-jw-key" type="text" value="' + esc(g.key) + '"></div>' +
+      '<div class="ss-ed-jwt-row"><label class="ss-fld" for="ss-jw-file">Or read it from a key file (a .pem name, added to the script\'s Extra Files)</label><input id="ss-jw-file" type="text" value="' + esc(g.keyFile) + '" placeholder="client_signing.pem"></div>' +
+      '<label class="ss-ed-jwt-chk"><input id="ss-jw-pw" type="checkbox"' + (g.keyPassword ? " checked" : "") + '> The key file has a password (set it in Runtime Settings &rsaquo; Additional attributes as <code>signing_key_password</code>)</label>' +
+      '<label class="ss-ed-jwt-chk"><input id="ss-jw-every" type="checkbox"' + (g.everyCall ? " checked" : "") + '> Sign a new token on every call (default: keep it, sign again shortly before it expires)</label>' +
+      '</div>';
+  }
+  function jwtRead(c) {
+    var g = c._gen; if (!g || g.kind !== "jwt") return;
+    var r = E.claimsFrom($("#ss-jw-claims").value);
+    g.claims = r.claims; g._bad = r.bad;
+    g.kid = $("#ss-jw-kid").value.trim();
+    g.key = ($("#ss-jw-key").value.trim().replace(/[^A-Za-z0-9_]/g, "_")) || "signing_key";
+    g.keyFile = $("#ss-jw-file").value.trim();
+    g.keyPassword = $("#ss-jw-pw").checked && !!g.keyFile;
+    g.everyCall = $("#ss-jw-every").checked;
+  }
   // keep the user's choice on the candidate (the engine reads it when the value is added to the script)
   function save() {
     var c = cand(cur); if (!c || locked(c)) return;
     if (adding) { c._edit = draft ? { extractorType: draft.extractorType, extractorConfig: draft.extractorConfig, sourceIdx: srcIdx } : undefined; sync(); return; }
     if (kind === "uuid") { c._gen = { kind: "uuid" }; delete c._edit; return; }
+    if (kind === "jwt") { delete c._edit; if (!c._gen || c._gen.kind !== "jwt") jwtStart(c); return; }
     delete c._gen;
     if (kind === "auto" && (srcIdx == null || (c.source && srcIdx === c.source.entryIdx))) delete c._edit;
     else if (draft) c._edit = { extractorType: draft.extractorType, extractorConfig: draft.extractorConfig, sourceIdx: srcIdx };
@@ -800,7 +848,7 @@
     var c = cand(cur); if (!c) { close(); return; }
     var lock = locked(c), us = c.usages || [], list = window.SSC && !adding ? SSC.list() : [], at = list.indexOf(cur);
     $("#ss-ed-h").textContent = adding ? (c.varName || "New correlation") : c.varName;
-    $("#ss-ed-tag").textContent = adding ? "Manual" : c._applied ? (c._engineCorr ? (c._fixed ? "In the script · made while it runs" : "In the script · found by Studio") : c._gen ? "In the script · a new UUID" : "In the script") : c._gen ? "A new UUID" : isList(c) ? "List" : c._edit ? "Changed by you" : c._explorer ? "From HAR Explorer" : c._paste ? "From Paste & Detect" : c._manual ? "Manual" : "";
+    $("#ss-ed-tag").textContent = adding ? "Manual" : c._applied ? (c._engineCorr ? (c._fixed ? "In the script · made while it runs" : "In the script · found by Studio") : c._gen ? "In the script · " + (c._gen.kind === "jwt" ? "a signed JWT" : "a new UUID") : "In the script") : c._gen ? (c._gen.kind === "jwt" ? "A signed JWT" : "A new UUID") : isList(c) ? "List" : c._edit ? "Changed by you" : c._explorer ? "From HAR Explorer" : c._paste ? "From Paste & Detect" : c._manual ? "Manual" : "";
     $("#ss-ed-pos").textContent = at >= 0 ? (at + 1) + " of " + list.length : "";
     $("#ss-ed-prev").hidden = $("#ss-ed-next").hidden = adding || list.length < 2;   // one value: nothing to move to
     if (list.length < 2) $("#ss-ed-pos").textContent = "";
@@ -813,6 +861,7 @@
     else {
       why = !us.length ? "<b>No later request sends this value back</b>, so there is nothing to correlate. Skip it."
         : editing && editing.id === c.id ? "<b>Changing it.</b> It is out of the script until you click <b>Save to the script</b>; <b>Cancel</b> puts it back as it was."
+        : c._gen && c._gen.kind === "jwt" ? "<b>A JWT, signed by the script.</b> The browser made this token, so the script signs a new one with your key before the first request that sends it, and signs it again shortly before it expires. Sent in " + plural(us.length, "place") + (c._applied ? "; or " + '<button type="button" class="adv-req-link" id="ss-ed-out">take it out of the script</button> (Undo puts it back).' : ". Set the claims and the key below.")
         : c._gen ? "<b>A new UUID, made by the script.</b> " + (c._browser ? "The browser made this value (no response sends it), so the script makes" : "Not read from a response: the script makes") + " a new one before the first request that sends it — renewed where the recording renewed it, kept where it kept it. Sent in " + plural(us.length, "place") + (c._applied ? "; or " + '<button type="button" class="adv-req-link" id="ss-ed-out">take it out of the script</button> (Undo puts it back).' : (c._browser ? ". Add it to the script, or choose Don't generate in the list." : ". Accept adds it; another way to read it, or Undo my changes, puts it back."))
         : c._fixed && c._applied ? "<b>Made while the script runs.</b> The script creates this value itself (a PKCE code verifier or challenge, or a list it rebuilds) — it is not read from a response, so there is nothing to change here. Sent in " + plural(us.length, "place") + "; or " + '<button type="button" class="adv-req-link" id="ss-ed-out">take it out of the script</button> (Undo puts it back).'
         : c._applied ? "<b>This value is in the script.</b> It is read from the response below and sent back in " + plural(us.length, "place") + ". Click <b>Edit</b> to change how it is read, its name or its response; or " + '<button type="button" class="adv-req-link" id="ss-ed-out">take it out of the script</button> (Undo puts it back).'
@@ -827,7 +876,7 @@
     $("#ss-ed-find").hidden = !adding;
     sources(c, lock, us);
     // Generate (UUID): no response is read — step 1 says so and waits
-    if (!adding && kind === "uuid") {
+    if (!adding && (kind === "uuid" || kind === "jwt")) {
       $("#ss-ed-src-l").textContent = "Read from the response of — not needed: the script makes it";
       ["#ss-ed-src", "#ss-ed-src-up", "#ss-ed-src-down"].forEach(function (s) { $(s).disabled = true; });
     }
@@ -841,10 +890,12 @@
       var k = b.getAttribute("data-kind");
       b.hidden = adding && k === "auto";
       var on = adding ? (listSt ? k === "list" : draft && (k === "header" ? draft.extractorType === "boundary_header" : draft.extractorType === k)) : k === kind;
-      b.hidden = (adding && k === "auto") || (!adding && k === "list") || (adding && k === "uuid");
+      var jwtOk = !adding && (advisorCanSign(c) || (c._gen && c._gen.kind === "jwt"));
+      b.hidden = (adding && k === "auto") || (!adding && k === "list") || (adding && (k === "uuid" || k === "jwt")) || (k === "jwt" && !jwtOk) || (k === "uuid" && !adding && !!advisorJwtParts(c.value));
       b.setAttribute("aria-pressed", String(!!on));
-      b.disabled = k === "uuid" ? lock || !(c.usages || []).length : lock || !e || (k === "jsonpath" && !isJson) || (k === "xpath" && !isXml) || (k === "regexp" && !btxt) || (k === "header" && !heads.length) || (k === "list" && !listSt && !c.value);
+      b.disabled = k === "jwt" ? lock || S.format === "devweb" || !(c.usages || []).length : k === "uuid" ? lock || !(c.usages || []).length : lock || !e || (k === "jsonpath" && !isJson) || (k === "xpath" && !isXml) || (k === "regexp" && !btxt) || (k === "header" && !heads.length) || (k === "list" && !listSt && !c.value);
       b.title = k === "jsonpath" && !isJson ? "This response is not JSON" : k === "xpath" && !isXml ? "This response is not XML" : k === "header" && !heads.length ? "No header of this response has the value"
+        : k === "jwt" ? (S.format === "devweb" ? "Signing is written for VuGen Web HTTP/HTML scripts: choose that format first" : "Not read from a response: the script signs a new token with your key before the first request that sends it")
         : k === "uuid" ? "Not read from a response: the script makes a new UUID before the first request that sends this value (where the recording sent a new one, so does the script)"
         : k === "auto" ? "What the Correlation Advisor chose" : k === "regexp" ? "A regular expression: the first ( ) group is the value" : k === "xpath" ? "An XPath in the XML response" : "";
     });
@@ -938,7 +989,8 @@
       if (adding && !draft) throw new Error("none");
       if (!adding && kind === "auto" && c._browser && !c._gen) { $("#ss-ed-code").textContent = "// Made in the browser: not added to the script."; return; }
       var corr = draftCorr(c);
-      s = corr.extractorType === "uuid" ? (S.format === "webhttp" ? webHttpCorrCode(corr, "") : "load.global." + corr.name + " = load.utils.uuid();") + "   // before the first request that sends it"
+      s = corr.extractorType === "jwt" ? (VugenCodegen.lreClaimsCalls((corr.extractorConfig || {}).claims || [], corr.name, (corr.extractorConfig || {}).kid || "", (corr.extractorConfig || {}).key || "signing_key", !!(corr.extractorConfig || {}).everyCall, "") || "// A claim has a backslash: it cannot be written as a helper argument.") + "// before the first request that sends it"
+        : corr.extractorType === "uuid" ? (S.format === "webhttp" ? webHttpCorrCode(corr, "") : "load.global." + corr.name + " = load.utils.uuid();") + "   // before the first request that sends it"
         : S.format === "webhttp" ? webHttpCorrCode(corr, "") : devwebExtractorDecl(corr);
     } catch (x) { s = "// The code is shown once a response and a value are chosen."; }
     $("#ss-ed-code").textContent = s;
@@ -1009,6 +1061,7 @@
     var x = $("#ss-ed-expr"), cfg = draft && draft.extractorConfig || {};
     if (!adding && isList(c)) { listOpts(c); return; }
     if (adding && listSt) { listAddOpts(); return; }
+    if (!adding && kind === "jwt" && c._gen && c._gen.kind === "jwt") { x.innerHTML = jwtForm(c); return; }
     if (!adding && (kind === "uuid" || c._gen)) { x.innerHTML = '<p class="ss-muted">Nothing reads it: the script makes a new UUID.</p>'; return; }
     if (!adding && kind === "auto" && c._browser && !c._gen) { x.innerHTML = '<p class="ss-muted">Nothing reads it: no response has it before it is sent.</p>'; return; }
     if (!adding && kind === "auto") {
@@ -1073,6 +1126,13 @@
       return;
     }
     p.hidden = false;
+    if (!adding && kind === "jwt" && c._gen && c._gen.kind === "jwt") {
+      var gj = c._gen, miss = !gj.claims.length ? "Add at least one claim." : gj._bad && gj._bad.length ? "Not a claim name (or set by the script): " + gj._bad.join(", ") : S.format === "devweb" ? "Signing is written for VuGen Web HTTP/HTML only." : "";
+      testOk = !miss;
+      p.className = "ss-ed-test" + (miss ? " bad" : "");
+      p.textContent = miss || "Signed by the script before the first request that sends it. Give the key as the parameter " + gj.key + (gj.keyFile ? " (read from " + gj.keyFile + ")" : " in Test data") + ".";
+      return;
+    }
     if (!adding && (kind === "uuid" || c._gen)) {
       testOk = true;
       var looks = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(c.value || ""));
@@ -1399,6 +1459,7 @@
     }
     if (adding && listSt) { var first = listSt.values[listSt.from - 1]; listSt = null; c.value = first; }
     if (k === "uuid") { kind = k; draft = null; save(); draw(); return; }
+    if (k === "jwt") { kind = k; draft = null; save(); draw(); return; }
     if (k === "header") {
       var hs = adding ? (draft && draft.extractorType === "boundary_header" ? [] : E.headersWith(e, c.value)) : E.headersWith(e, c.value);
       if (adding && !hs.length) { rview = "headers"; kind = "header"; draw(); return; }
@@ -1453,6 +1514,7 @@
   $("#ss-ed-srcq").addEventListener("input", function () { var c = cand(cur); if (c) sources(c, false, c.usages || []); });
   box.addEventListener("input", function (ev) {
     var id = ev.target.id, c = cand(cur); if (!c) return;
+    if (/^ss-jw-/.test(id)) { jwtRead(c); test(c, null); refreshCode(c); return; }
     if (id === "ss-ed-name" && adding) { nameTyped = !!ev.target.value.trim(); c.varName = typeof _advSafeVarName === "function" ? _advSafeVarName(ev.target.value) : ev.target.value; $("#ss-ed-h").textContent = c.varName || "New correlation"; rest(); return; }
     if (!draft) return;
     if (id === "ss-ed-path") draft.extractorConfig = { path: ev.target.value.trim() };

@@ -285,3 +285,88 @@ body.has-shell #portal-help .help-faq-topics button[aria-pressed="true"] span { 
 body.has-shell #portal-help .help-faq-topics button:focus-visible { outline: 2px solid var(--ds-focus); outline-offset: 2px; }
 body.has-shell #portal-help:not(.help-searching) .help-faq-item[data-off] { display: none; }
 body.has-shell #portal-help.help-searching .help-faq-topics { display: none; }
+
+/* ── Help home: a map of every topic (help.js buildMap) · pages inside a section (Script Studio) · Quick Start buttons ── */
+body.has-shell #portal-help .help-map { display: none; }
+body.has-shell #portal-help.help-home:not(.help-searching) .help-map { display: block; padding: 4px 0 8px; }
+body.has-shell #portal-help.help-home:not(.help-searching) .help-layout { display: none; }
+body.has-shell #portal-help .help-map-hint { margin: 6px 4px 0; font-size: var(--ds-fs-sm); color: var(--ds-text-2); }
+body.has-shell #portal-help .help-map-go { padding: 0; border: 0; background: none; color: var(--ds-accent-text); font: inherit; font-weight: 600; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+body.has-shell #portal-help .help-map-grp { margin: 22px 0 0; }
+body.has-shell #portal-help .help-map-h { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 0 4px 10px; font-size: var(--ds-fs-lg, 18px); font-weight: 700; color: var(--ds-text); }
+body.has-shell #portal-help .help-map-h small { font-size: var(--ds-fs-sm); font-weight: 400; color: var(--ds-text-2); }
+body.has-shell #portal-help .help-map-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+body.has-shell #portal-help .help-map-grp.is-start .help-map-cards { grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); }
+body.has-shell #portal-help .help-map-card { display: flex; align-items: flex-start; gap: 12px; min-width: 0; min-height: 96px; padding: 14px 16px; border: 1px solid var(--ds-border); border-radius: var(--ds-r-card, 16px); background: var(--ds-surface); color: var(--ds-text); font: inherit; text-align: left; cursor: pointer; }
+body.has-shell #portal-help .help-map-grp.is-start .help-map-card { background: var(--ds-accent-soft); border-color: var(--ds-accent-line); }
+body.has-shell #portal-help .help-map-card:hover { border-color: var(--ds-accent-line); background: var(--ds-surface-2); }
+body.has-shell #portal-help .help-map-card:focus-visible, body.has-shell #portal-help .help-map-go:focus-visible { outline: 2px solid var(--ds-focus); outline-offset: 2px; }
+body.has-shell #portal-help .help-map-ico { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: var(--ds-r-tile); color: var(--c-tool); background: color-mix(in srgb, var(--c-tool) 18%, transparent); }
+body.has-shell #portal-help .help-map-ico svg { width: 20px; height: 20px; }
+body.has-shell #portal-help .help-map-card b { display: block; font-size: var(--ds-fs); font-weight: 700; }
+body.has-shell #portal-help .help-map-d { display: block; margin-top: 2px; font-size: var(--ds-fs-sm); line-height: 1.4; color: var(--ds-text-2); }
+body.has-shell #portal-help .help-map-t { display: block; margin-top: 6px; font-size: var(--ds-fs-xs); color: var(--ds-text-2); }
+
+/* the crumb above a section: "Help & guides › group" */
+body.has-shell #portal-help .help-crumb-home { padding: 0; border: 0; background: none; color: var(--ds-accent-text); font: inherit; font-weight: 600; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+body.has-shell #portal-help .help-crumb-home:focus-visible { outline: 2px solid var(--ds-focus); outline-offset: 2px; }
+
+/* a section made of pages: the list of pages beside the page being read, Back / Next under it */
+body.has-shell #portal-help .help-paged { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 28px; align-items: start; }
+@container hp (max-width: 980px) { body.has-shell #portal-help .help-paged { grid-template-columns: minmax(0, 1fr); gap: 16px; } }
+body.has-shell #portal-help .help-tabs { position: sticky; top: calc(var(--tb-h, 60px) + var(--help-sticky-h, 60px) + 12px); display: flex; flex-direction: column; gap: 2px; padding: 8px; border: 1px solid var(--ds-border); border-radius: var(--ds-r-card, 16px); background: var(--ds-surface); }
+@container hp (max-width: 980px) { body.has-shell #portal-help .help-tabs { position: static; flex-direction: row; flex-wrap: wrap; } body.has-shell #portal-help .help-tabs-h { display: none; } }
+body.has-shell #portal-help .help-tabs-h { margin: 6px 8px 4px; font-size: var(--ds-fs-xs); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--ds-text-2); }
+body.has-shell #portal-help .help-tabs button { padding: 8px 10px; border: 0; border-radius: var(--ds-r-btn); background: none; color: var(--ds-text-2); font: inherit; text-align: left; cursor: pointer; }
+body.has-shell #portal-help .help-tabs button:hover { background: var(--ds-surface-2); color: var(--ds-text); }
+body.has-shell #portal-help .help-tabs button[aria-current] { background: var(--ds-accent-soft); color: var(--ds-text); font-weight: 600; }
+body.has-shell #portal-help .help-tabs button:focus-visible, body.has-shell #portal-help .help-pn button:focus-visible { outline: 2px solid var(--ds-focus); outline-offset: 2px; }
+body.has-shell #portal-help .help-pages, body.has-shell #portal-help .help-page { min-width: 0; }
+body.has-shell #portal-help.help-reader:not(.help-searching) .help-page:not(.cur) { display: none; }
+body.has-shell #portal-help .help-page > :first-child { margin-top: 0; }
+/* searching lists every page, one after the other, each with its name */
+body.has-shell #portal-help.help-searching .help-paged { display: block; }
+body.has-shell #portal-help.help-searching .help-tabs, body.has-shell #portal-help.help-searching .help-pn { display: none; }
+body.has-shell #portal-help .help-page::before { content: attr(data-title); display: block; margin: 0 0 12px; font-size: var(--ds-fs-xl); font-weight: 700; color: var(--ds-text); }
+body.has-shell #portal-help.help-searching .help-page::before { margin-top: 26px; font-size: var(--ds-fs-lg, 18px); }
+body.has-shell #portal-help .help-pn { display: flex; justify-content: space-between; gap: 10px; margin-top: 22px; }
+body.has-shell #portal-help .help-pn button { padding: 8px 14px; border: 1px solid var(--ds-border-2, var(--ds-border)); border-radius: var(--ds-r-btn); background: var(--ds-surface); color: var(--ds-text); font: inherit; cursor: pointer; }
+body.has-shell #portal-help .help-pn button:hover { border-color: var(--ds-accent-line); background: var(--ds-surface-2); }
+body.has-shell #portal-help .help-pn .help-pn-next { margin-left: auto; border-color: var(--ds-accent); background: var(--ds-accent); color: #fff; font-weight: 600; }
+body.has-shell #portal-help .help-pn .help-pn-next:hover { background: var(--ds-accent); filter: brightness(1.08); }
+
+/* the four steps as cards; a page's two boxes */
+body.has-shell #portal-help .help-stepcards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 10px 0 14px; padding: 0; list-style: none; }
+@container hp (max-width: 1180px) { body.has-shell #portal-help .help-stepcards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@container hp (max-width: 560px) { body.has-shell #portal-help .help-stepcards { grid-template-columns: minmax(0, 1fr); } }
+body.has-shell #portal-help .help-stepcards li { padding: 12px 14px; border: 1px solid var(--ds-border); border-radius: var(--ds-r-tile); background: var(--ds-surface-2); font-size: var(--ds-fs-sm); line-height: 1.45; color: var(--ds-text-2); }
+body.has-shell #portal-help .help-stepcards li > strong { display: block; margin-bottom: 2px; font-size: var(--ds-fs); color: var(--ds-text); }
+body.has-shell #portal-help .help-twocol { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 10px 0 16px; }
+@container hp (max-width: 1180px) { body.has-shell #portal-help .help-twocol { grid-template-columns: minmax(0, 1fr); } }
+body.has-shell #portal-help .help-box { padding: 14px 16px; border: 1px solid var(--ds-border); border-radius: var(--ds-r-card, 16px); background: var(--ds-surface-2); }
+body.has-shell #portal-help .help-h4 { margin: 0 0 6px; font-size: var(--ds-fs); font-weight: 700; color: var(--ds-text); }
+body.has-shell #portal-help .help-box .help-list { margin: 0; }
+
+/* Quick Start: each path ends in a button that opens its tool, at the same height in every card */
+body.has-shell #portal-help .help-path { display: flex; flex-direction: column; }
+body.has-shell #portal-help .help-path-who { margin: -2px 0 8px; font-size: var(--ds-fs-sm); color: var(--ds-text-2); }
+body.has-shell #portal-help .help-path-go { align-self: flex-start; margin-top: auto; padding: 8px 14px; border: 1px solid var(--ds-border-2, var(--ds-border)); border-radius: var(--ds-r-btn); background: var(--ds-surface); color: var(--ds-text); font: inherit; font-weight: 600; cursor: pointer; }
+body.has-shell #portal-help .help-path-steps { margin-bottom: 14px; }
+body.has-shell #portal-help .help-path-go:hover { border-color: var(--ds-accent-line); background: var(--ds-accent-soft); }
+body.has-shell #portal-help .help-path-go:focus-visible { outline: 2px solid var(--ds-focus); outline-offset: 2px; }
+/* the list of pages stays in view while a long page scrolls: the section and its inner box clip with overflow:hidden, which
+   would stop it (a clip does not make a scroll box) */
+body.has-shell #portal-help.help-reader:not(.help-searching) .help-acc-item:has(.help-paged), body.has-shell #portal-help.help-reader:not(.help-searching) .help-acc-item:has(.help-paged) .help-acc-inner { overflow: clip; }
+body.has-shell #portal-help .help-callout.help-callout-flow > strong:first-child { display: inline; margin: 0; }
+/* the headings of the page being read, under its name in the list of pages */
+body.has-shell #portal-help .help-tabs-sub { display: flex; flex-direction: column; gap: 1px; margin: 0 0 6px 14px; padding-left: 8px; border-left: 2px solid var(--ds-border); }
+@container hp (max-width: 980px) { body.has-shell #portal-help .help-tabs-sub { display: none; } }
+body.has-shell #portal-help .help-tabs .help-tabs-sub button { padding: 4px 8px; font-size: var(--ds-fs-sm); }
+body.has-shell #portal-help .help-tabs { max-height: calc(100vh - var(--tb-h, 60px) - var(--help-sticky-h, 60px) - 32px); overflow: auto; }
+body.has-shell #portal-help .help-page .help-h3 { scroll-margin-top: calc(var(--tb-h, 60px) + var(--help-sticky-h, 60px) + 16px); }
+/* on the home the sidebar keeps only "All topics" (the map in the page lists every topic); inside a guide it lists them */
+.sb-subnav.is-home .help-side-group + .help-side-group { display: none; }
+/* "In this section" sits at the right edge of the section: the text keeps clear of it (a wide table used to run under it) */
+@container (min-width: 1400px) {
+  body.has-shell #portal-help.help-reader:not(.help-searching) .help-acc-item:has(.help-insec) .help-acc-inner > :is(.help-table-wrap, .help-stepcards, .help-twocol, .help-callout, .help-paged) { margin-right: 288px; }
+}

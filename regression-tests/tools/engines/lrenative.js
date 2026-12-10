@@ -1,5 +1,6 @@
 // The lre_ helpers with the native OpenSSL engine, on the REAL VuGen engine, against a strict local identity provider (lreidp.js).
 //   node lrenative.js [--token]     get_token() with lre_token_needed / lre_token_save: reuse, renewal, a refused request
+//   node lrenative.js [--studio]    Script Studio's "Sign a JWT": a script written by Studio's own generators signs a client assertion the page built
 //   node lrenative.js [--keyfile]   a script written by hand with the whole lre_helpers.h and lre_key_file (password-protected key files)
 //   node lrenative.js [--minutes=15] [--builtin=3] [--auto=50] [--keep]   (modes: builtin, auto = native with the built-in fallback, native = native only, nolib, nolibnative)
 // The script is written by the real converter (a Postman collection: a token request with a client assertion and a DPoP proof, then an API
@@ -284,6 +285,66 @@ async function keyFiles() {
   process.exit(failures.length ? 1 : 0);
 }
 
+// --studio: a recording whose token request sends a client assertion the page's script built; Script Studio's "Sign a JWT" makes
+// the script sign it (shared/vugen-codegen.js helpers + the editor's choices). The files written by Studio's own generators
+// (Action.c, vuser_init.c, lre_helpers.h) run on the real engine; the provider verifies every client assertion.
+function studioEngine() {
+  const PUB = path.join(ROOT, 'src/web/public'), rd = (f) => fs.readFileSync(path.join(PUB, f), 'utf8').replace(/^﻿/, '');
+  global.RequestFilter = require(path.join(PUB, 'shared/request-filter.js'));
+  global.VugenCodegen = V;
+  global.PageResources = require(path.join(PUB, 'shared/page-resources.js'));
+  global.HostParams = require(path.join(PUB, 'shared/host-params.js'));
+  const doc = { documentElement: { setAttribute() {}, classList: { add() {} } }, getElementById: () => null, querySelectorAll: () => [], querySelector: () => null };
+  const code = ['VuGen-Script-Studio-constants.js', 'VuGen-Script-Studio-correlation.js', 'studio-advisor.js', 'studio-codegen.js', 'studio-ui.js'].map(rd).join('\n') +
+    '\nfunction regenerateFromAdvisor() {}\nfunction showToast() {}';
+  // eslint-disable-next-line no-new-func
+  return new Function('document', 'window', 'localStorage', code +
+    '\nreturn { S, genActionC, genVuserInit, genLreHelpersH, advisorScan, advisorToCorrelation, advisorSetSign, advisorSignDefaults };')(
+    doc, { location: { pathname: '/converter/studio' }, addEventListener() {} }, { getItem: () => null, setItem() {} });
+}
+async function studioSign() {
+  const src = convert(), failures = [], iters = 4;
+  const check = (name, ok, detail) => { if (!ok) failures.push(name + (detail !== undefined ? ' ' + JSON.stringify(detail) : '')); };
+  const idp = create({ clients, noDpop: true, allowAssertionReuse: true });
+  const port = await idp.listen();
+  // the recorded assertion: any token the page made (the script signs a new one; only its claims are kept)
+  const recorded = assertion({ jti: 'recorded-jti' });
+  const E = studioEngine(), S = E.S;
+  const form = (t) => ({ mimeType: 'application/x-www-form-urlencoded', text: t });
+  const ent = (id, url, o) => Object.assign({ id, url, method: 'GET', status: 200, ct: 'application/json', dur: 50, startMs: id * 1000, reqHdrs: [], hdrsMap: {}, respHdrsMap: {}, body: null, referer: '', _resourceType: 'xhr', respBody: '{"ok":true}', isMarker: false, filtered: false }, o);
+  Object.assign(S, { format: 'webhttp', lreEngine: 'native', txns: [], params: [], correlations: [], hostNames: {}, entries1: [
+    ent(1, TOKEN_URL, { method: 'POST', reqHdrs: [{ name: 'Content-Type', value: 'application/x-www-form-urlencoded' }], hdrsMap: { 'content-type': 'application/x-www-form-urlencoded' },
+      respBody: JSON.stringify({ access_token: 'x', token_type: 'Bearer', expires_in: 3600 }),
+      body: form('grant_type=client_credentials&client_assertion_type=urn%3Aietf%3Aparams%3Aoauth%3Aclient-assertion-type%3Ajwt-bearer&client_assertion=' + recorded) }),
+  ] });
+  const log0 = console.log; console.log = () => {}; E.advisorScan(S.entries1, []); console.log = log0;
+  const cand = S.advisorCandidates.find((x) => x.value === recorded);
+  check('the recorded assertion is a card made in the browser', !!(cand && cand._browser));
+  E.advisorSetSign(cand.id, { claims: E.advisorSignDefaults(cand).claims, kid: 'kid-1', key: 'signing_key', keyFile: 'signing.pem' });
+  S.correlations = [E.advisorToCorrelation(cand)];
+  const action = E.genActionC(S.entries1, S.correlations), init = E.genVuserInit(), helpers = E.genLreHelpersH(action + init);
+  check('Action.c signs it with lre_jwt_claims', /lre_jwt_claims\("/.test(action) && !action.includes(recorded));
+  const dir = scriptDir(src, 'builtin');
+  for (const f of ['lre-utils.dat', 'lre-utils.js']) fs.rmSync(path.join(dir, f), { force: true });
+  fs.writeFileSync(path.join(dir, 'lre_helpers.h'), helpers);
+  fs.writeFileSync(path.join(dir, 'signing.pem'), rsa.privateKey);
+  fs.writeFileSync(path.join(dir, 'Action.c'), action);
+  fs.writeFileSync(path.join(dir, 'vuser_init.c'), init);
+  const out = path.join(tmp, 'studio-out');
+  await runEngine(dir, out, port, iters);
+  await idp.close();
+  const log = fs.existsSync(path.join(out, 'engine', 'output.txt')) ? fs.readFileSync(path.join(out, 'engine', 'output.txt'), 'utf8') : '';
+  const done = (log.match(/Ending iteration \d+/g) || []).length;
+  check('every iteration ran', done === iters, done);
+  check('every token request was accepted (the provider verified the signature)', idp.stats.token.ok === iters && idp.stats.token.bad === 0, idp.stats.token);
+  check('nothing refused', Object.keys(idp.stats.reasons).length === 0, idp.stats.reasons);
+  check('one assertion for the whole run (kept, not signed again)', idp.stats.assertions.size === 1, idp.stats.assertions.size);
+  check('no key in the log', !/PRIVATE KEY-----\s*\n?[A-Za-z0-9+/]{40}/.test(log));
+  console.log(JSON.stringify({ iterations: done, tokenRequests: idp.stats.token, refused: idp.stats.reasons, assertions: idp.stats.assertions.size, logLines: log.match(/(lre: |rror)[^\n]*/g), failures }, null, 1));
+  if (!arg.keep) fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); else console.log('kept: ' + tmp);
+  process.exit(failures.length ? 1 : 0);
+}
+
 // --token: the token request written once in globals.h, as a user writes it with the downloaded lre_helpers.h. The token is fetched in
 // vuser_init, reused, and fetched again when due (a 4 s token is renewed after 2 s); a refused request is reported and never reused.
 async function tokenReuse() {
@@ -358,6 +419,7 @@ async function tokenReuse() {
 (async () => {
   if (arg.token) return tokenReuse();
   if (arg.keyfile) return keyFiles();
+  if (arg.studio) return studioSign();
   if (arg.minutes) return renewal(+arg.minutes);
   const failures = [];
   const check = (name, ok, detail) => { if (!ok) failures.push(name + (detail !== undefined ? ' ' + JSON.stringify(detail) : '')); return ok; };

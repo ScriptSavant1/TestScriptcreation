@@ -6,6 +6,21 @@ All notable changes, newest first. "Not released yet" lists changes in the curre
 
 ### Portal
 
+#### Signing: one Help topic, one guide, and Sign a JWT in Script Studio
+
+- Help has a topic **Signing: JWT, DPoP and PKCE** that starts with "What do you have?" and five cases: a collection whose script signs a JWT (secret in the environment), a `.pem` / `.key` file instead of a secret, a recording with DPoP or PKCE, a recording where a page script built a JWT, a script written by hand. Each case is a numbered list; the downloadable guide (`/downloads/lre-guide`) opens with the same cases, and Capabilities and the Script Studio guide link to it.
+- Script Studio: a JWT the page built (a `client_assertion` in a form field, the query string or a header, found by a new scan) can be **signed by the script**: in the correlation editor choose **Sign a JWT** (VuGen Web HTTP/HTML). The recorded claims and key id are filled in; give the key (a parameter, or a key file with an optional password attribute); the script signs it right before the first request that sends it, keeps it, and signs it again shortly before it expires (or on every call). Proved on the real VuGen engine against a strict local identity provider.
+- The Download step names the signing guide when the script calls a signing helper.
+- Help: on the Help home the sidebar lists only All topics (the cards are the list); "In this section" no longer sits over wide tables on wide screens.
+
+#### Help: a map of every topic, Script Studio in seven pages
+
+- Help opens on a map of its 16 topics (a card each: icon, one line, reading time), in three groups; "Continue reading" returns to the last guide, and "All topics" in the sidebar and the crumb above a guide return to the map. The decorative picture is gone.
+- The Script Studio guide (6,000 words) is seven short pages with a list beside them and Back / Next: the workspace, record or open, requests, correlate, test data, download, names and servers. The long opening paragraphs became the four steps as cards, two boxes for the two top rows, and lists. Searching shows every page. No sentence was removed.
+- The Correlate page of the Script Studio guide is nine short groups with lists (the table, add a value yourself, lists, the editor, values in the script and Test, more in step 2 …), and a page that has three or more headings lists them under its name in the list of pages. No word was removed.
+- Quick Start: each of the six paths has a line saying who it is for and a button that opens its tool.
+- Wording brought up to date: Filters are in the Requests panel, Undo covers test data, the JWT / DPoP / PKCE answers say Native signing is the default, What's New lists the recent changes.
+
 #### Workload Modeller: a replayed VuGen script is no longer counted twice
 
 - Fill from scripts reads the actions listed in the script's project file, and ignores the files VuGen generates when a script is replayed (`combined_*.c`, `pre_cci.c`). Before, a script zipped after a replay showed every transaction twice, so the TPS plan used the wrong count per iteration.

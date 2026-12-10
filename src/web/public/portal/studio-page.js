@@ -546,6 +546,8 @@
     var parts = ['<b>' + esc(SS.scriptName()) + '</b>', S.format === "webhttp" ? "VuGen Web HTTP/HTML" : S.format === "devweb" ? "DevWeb" : "Both formats",
       "think time " + esc($("#ss-think-now").textContent), win ? "integrated authentication on" : "standard run-time settings"];
     if (S.auth && !win) parts.splice(2, 0, "sign-in: " + esc(AUTH[S.auth.type] || S.auth.type));
+    // a script that signs (JWT, DPoP, PKCE): the guide says what to add (the key, the key file) and how it renews
+    if (signingUsed()) parts.push('signs tokens <a href="' + (location.pathname.indexOf("/converter") === 0 ? "/converter" : "") + '/downloads/lre-guide" download>Signing guide</a>');
     $("#ss-done-sum").innerHTML = parts.join('<i aria-hidden="true">·</i>') +
       ' <button type="button" class="ds-btn ds-btn-sm ds-btn-ghost" data-done-edit="think" title="Change the format and the think time"><svg class="i"><use href="#i-edit"/></svg>Change settings</button>';
     $("#ss-done-dl-t").textContent = "Download " + SS.scriptName() + ".zip";

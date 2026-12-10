@@ -15,6 +15,7 @@ const b64j = (s) => JSON.parse(Buffer.from(s, 'base64url').toString('utf8'));
  * opts.expiresIn (600): the lifetime the token endpoint answers with
  * opts.delayMs (0): every answer waits this long, so a run lasts as long as a real one (the renewal test)
  * stats.timeline: [seconds since the first request, path, status] for every answer
+ * opts.noDpop (false): the token request needs no DPoP proof (a client assertion alone, as in the Script Studio proof)
  * opts.allowAssertionReuse (false): accept the same client assertion again. The primary JWT of a script is renewed every nine minutes and is
  *   sent by every iteration in between, so a script run with it needs this; a strict provider that refuses a replay would not.
  */
@@ -99,7 +100,7 @@ function create(opts) {
         if (f.get('client_assertion_type') !== 'urn:ietf:params:oauth:client-assertion-type:jwt-bearer') return send(401, fail('token', 'assertion_type'));
         const err = checkAssertion(f.get('client_assertion'), base);
         if (err) return send(401, fail('token', err));
-        const r = checkProof(req.headers['dpop'], 'POST', base);
+        const r = opts.noDpop ? { jkt: 'none' } : checkProof(req.headers['dpop'], 'POST', base);
         if (r.error) return send(400, fail('token', r.error));
         const tok = crypto.randomBytes(24).toString('hex');
         bound.set(tok, r.jkt);

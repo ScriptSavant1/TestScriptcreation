@@ -45,21 +45,51 @@ const ok = (name, cond, info) => { if (cond) pass++; else { fail++; console.log(
     ok(W + 'Quick Start: six paths, A to F', paths.map((x) => x[0]).join(',') === 'Path A,Path B,Path C,Path D,Path E,Path F' && /Six paths/.test(await p.textContent('#hacc-quickstart .help-acc-sub')), paths);
     if (w >= 1366) ok(W + 'three paths to a row', [...new Set(paths.map((x) => x[1]))].length === 2);
     // ── Help: In this section ──
-    await p.evaluate(() => haccJump('hacc-studio')); await p.waitForTimeout(400);
-    const ins = await p.evaluate(() => { const n = document.querySelector('#hacc-studio .help-insec'); return n ? { shown: !!n.getClientRects().length, items: [...n.querySelectorAll('button')].map((x) => x.textContent), heads: [...document.querySelectorAll('#hacc-studio .help-acc-inner > .help-h3')].map((x) => x.textContent.trim()) } : null; });
+    await p.evaluate(() => haccJump('hacc-explorer')); await p.waitForTimeout(400);
+    const ins = await p.evaluate(() => { const n = document.querySelector('#hacc-explorer .help-insec'); return n ? { shown: !!n.getClientRects().length, items: [...n.querySelectorAll('button')].map((x) => x.textContent), heads: [...document.querySelectorAll('#hacc-explorer .help-acc-inner > .help-h3')].map((x) => x.textContent.trim()) } : null; });
     ok(W + 'In this section lists every heading of the section', ins && ins.items.join('|') === ins.heads.join('|') && ins.items.length >= 3, ins);
     ok(W + (w >= 1900 ? 'shown beside the text' : 'not shown (the section is too narrow)'), ins && ins.shown === (w >= 1900));
     if (w >= 1900) {
-      const box = await p.evaluate(() => { const n = document.querySelector('#hacc-studio .help-insec').getBoundingClientRect(), t = [...document.querySelectorAll('#hacc-studio .help-p')].map((x) => x.getBoundingClientRect().right); return { navLeft: n.left, textRight: Math.max(...t), right: n.right, inner: document.querySelector('#hacc-studio .help-acc-inner').getBoundingClientRect().right }; });
+      const box = await p.evaluate(() => { const n = document.querySelector('#hacc-explorer .help-insec').getBoundingClientRect(), t = [...document.querySelectorAll('#hacc-explorer .help-p')].map((x) => x.getBoundingClientRect().right); return { navLeft: n.left, textRight: Math.max(...t), right: n.right, inner: document.querySelector('#hacc-explorer .help-acc-inner').getBoundingClientRect().right }; });
       ok(W + '… beside the text, never over it, inside the section', box.navLeft > box.textRight + 16 && box.right <= box.inner, box);
-      const k = 6; await p.click(`#hacc-studio .help-insec button >> nth=${k}`); await p.waitForTimeout(900);
-      const at = await p.evaluate((k) => { const hd = document.querySelectorAll('#hacc-studio .help-acc-inner > .help-h3')[k].getBoundingClientRect().top; const n = document.querySelector('#hacc-studio .help-insec'); return { hd: Math.round(hd), cur: (n.querySelector('[aria-current]') || {}).textContent, want: document.querySelectorAll('#hacc-studio .help-acc-inner > .help-h3')[k].textContent.trim(), navTop: Math.round(n.getBoundingClientRect().top) }; }, k);
+      const k = 1; await p.click(`#hacc-explorer .help-insec button >> nth=${k}`); await p.waitForTimeout(900);
+      const at = await p.evaluate((k) => { const hd = document.querySelectorAll('#hacc-explorer .help-acc-inner > .help-h3')[k].getBoundingClientRect().top; const n = document.querySelector('#hacc-explorer .help-insec'); return { hd: Math.round(hd), cur: (n.querySelector('[aria-current]') || {}).textContent, want: document.querySelectorAll('#hacc-explorer .help-acc-inner > .help-h3')[k].textContent.trim(), navTop: Math.round(n.getBoundingClientRect().top) }; }, k);
       ok(W + 'a click goes to that heading and marks it', at.hd > 60 && at.hd < 260 && at.cur === at.want, at);
       ok(W + '… and the list stays in view', at.navTop > 60 && at.navTop < 260, at);
       await p.evaluate(() => window.scrollTo(0, document.body.scrollHeight)); await p.waitForTimeout(300);
-      const end = await p.evaluate(() => { const n = document.querySelector('#hacc-studio .help-insec'), r = n.getBoundingClientRect(), s = document.querySelector('#hacc-studio').getBoundingClientRect(); return { navBottom: r.bottom, secBottom: s.bottom, vis: getComputedStyle(n).visibility }; });
+      const end = await p.evaluate(() => { const n = document.querySelector('#hacc-explorer .help-insec'), r = n.getBoundingClientRect(), s = document.querySelector('#hacc-explorer').getBoundingClientRect(); return { navBottom: r.bottom, secBottom: s.bottom, vis: getComputedStyle(n).visibility }; });
       ok(W + 'at the end of the section the list stops inside it', end.vis === 'hidden' || end.navBottom <= end.secBottom + 1, end);
     }
+    // ── Help: the home (a map of every topic) and the pages of Script Studio ──
+    await p.evaluate(() => haccJump('hacc-quickstart')); await p.waitForTimeout(200);
+    await p.click('#portal-help .help-crumb-home'); await p.waitForTimeout(300);
+    const hm = await p.evaluate(() => ({ home: document.getElementById('portal-help').classList.contains('help-home'), cards: [...document.querySelectorAll('#help-map .help-map-card')].filter((x) => x.getClientRects().length).length, secs: [...document.querySelectorAll('#portal-help .help-acc-item')].filter((x) => x.getClientRects().length).length, groups: [...document.querySelectorAll('#help-map .help-map-h')].map((x) => x.firstChild.textContent.trim()).join('|') }));
+    ok(W + 'Help home: a card for every topic, in three groups, no section open', hm.home && hm.cards === 16 && hm.secs === 0 && hm.groups === 'Start here|The tools|Reference', hm);
+    const sbHome = await p.evaluate(() => [...document.querySelectorAll('#sb-help-nav .help-side-group')].filter((g) => getComputedStyle(g).display !== 'none').length);
+    ok(W + 'Help home: the sidebar lists only All topics (the cards are the list)', sbHome === 1, sbHome);
+    if (w >= 1000) {
+      await p.evaluate(() => haccJump('hacc-capabilities')); await p.waitForTimeout(700);
+      await p.click('#sb-help-nav [data-id=hacc-capabilities]'); await p.keyboard.press('ArrowDown'); await p.waitForTimeout(150);
+      const afterKey = await p.evaluate(() => document.activeElement.dataset.id || document.activeElement.textContent.trim());
+      ok(W + 'sidebar: Down arrow after a click moves to the next link', afterKey === 'hacc-signing', afterKey);
+      await p.evaluate(() => helpHome()); await p.waitForTimeout(300);
+    }
+    await p.click('#help-map .help-map-card[data-id="hacc-studio"]'); await p.waitForTimeout(400);
+    const st = await p.evaluate(() => ({ cur: (document.querySelector('#portal-help .help-acc-item.cur') || {}).id, tabs: [...document.querySelectorAll('#hacc-studio .help-tabs button')].map((x) => x.textContent), pages: [...document.querySelectorAll('#hacc-studio .help-page')].filter((x) => x.getClientRects().length).map((x) => x.dataset.page), now: (document.querySelector('#hacc-studio .help-tabs [aria-current]') || {}).textContent }));
+    ok(W + 'a card opens its guide: Script Studio has seven pages, one shown, the first marked', st.cur === 'hacc-studio' && st.tabs.length === 7 && st.pages.join() === 'overview' && st.now === 'The workspace', st);
+    await p.click('#hacc-studio .help-page.cur .help-pn-next'); await p.waitForTimeout(250);
+    ok(W + 'Next: goes to the next page and marks it', (await p.evaluate(() => [...document.querySelectorAll('#hacc-studio .help-page')].filter((x) => x.getClientRects().length).map((x) => x.dataset.page).join())) === 'record' && (await p.textContent('#hacc-studio .help-tabs [aria-current]')) === 'Record or open');
+    await p.click('#hacc-studio .help-tabs button[data-page="correlate"]'); await p.waitForTimeout(250);
+    ok(W + 'a page in the list opens it', (await p.evaluate(() => [...document.querySelectorAll('#hacc-studio .help-page')].filter((x) => x.getClientRects().length).map((x) => x.dataset.page).join())) === 'correlate');
+    await p.fill('#portal-help input[type=search]', 'DPoP'); await p.waitForTimeout(500);
+    ok(W + 'searching shows every page of a match and hides the list of pages', (await p.evaluate(() => [...document.querySelectorAll('#hacc-studio .help-page')].filter((x) => x.getClientRects().length).length)) === 7 && !(await p.isVisible('#hacc-studio .help-tabs')));
+    await p.fill('#portal-help input[type=search]', ''); await p.waitForTimeout(400);
+    ok(W + 'clearing the search returns to the page being read', (await p.evaluate(() => [...document.querySelectorAll('#hacc-studio .help-page')].filter((x) => x.getClientRects().length).length)) === 1);
+    await p.evaluate(() => haccJump('hacc-quickstart')); await p.waitForTimeout(250);
+    await p.click('#hacc-quickstart .help-path-go[data-go-tool="studio"]'); await p.waitForTimeout(500);
+    ok(W + 'a Quick Start path button opens its tool', (await p.textContent('#tb-name')).trim() === 'Script Studio');
+    await p.evaluate(() => PerfxShell.go('help', { instant: true })); await p.waitForTimeout(400);
+    ok(W + 'Help opened again shows the home, with a way back to the last guide', (await p.evaluate(() => document.getElementById('portal-help').classList.contains('help-home') && !!document.querySelector('#help-map .help-map-go'))));
     await p.evaluate(() => haccJump('hacc-privacy')); await p.waitForTimeout(300);
     const few = await p.evaluate(() => ({ heads: document.querySelectorAll('#hacc-privacy .help-acc-inner > .help-h3').length, nav: !!document.querySelector('#hacc-privacy .help-insec') }));
     ok(W + 'a section with fewer than three headings has no list', few.heads >= 3 || !few.nav, few);

@@ -17,7 +17,7 @@ const home = read('partials/home.ejs');
 const shellJs = fs.readFileSync(path.resolve(__dirname, '../../src/web/public/portal/shell.js'), 'utf-8');
 
 const SECTIONS = ['hacc-quickstart', 'hacc-overview', 'hacc-formats', 'hacc-converter', 'hacc-jmeter', 'hacc-studio', 'hacc-explorer',
-  'hacc-workload', 'hacc-analyser', 'hacc-devtools', 'hacc-capabilities', 'hacc-privacy', 'hacc-glossary', 'hacc-new', 'hacc-faq'];
+  'hacc-workload', 'hacc-analyser', 'hacc-devtools', 'hacc-capabilities', 'hacc-signing', 'hacc-privacy', 'hacc-glossary', 'hacc-new', 'hacc-faq'];
 
 describe('Help — sections and jumps', () => {
   test('index.ejs includes the Help partial once and no longer has its own copy', () => {
@@ -63,5 +63,31 @@ describe('Help — sections and jumps', () => {
   });
   test('no Help text still points to the old top navigation or tabs', () => {
     expect(help).not.toMatch(/in the nav<|top navigation|from the navigation|Recorder<\/strong> tab/);
+  });
+});
+
+describe('Help — the home, the pages of Script Studio, Quick Start buttons', () => {
+  const helpJs = fs.readFileSync(path.resolve(__dirname, '../../src/web/public/portal/help.js'), 'utf-8');
+  const studio = help.slice(help.indexOf('id="hacc-studio"'), help.indexOf('id="hacc-explorer"') > 0 ? help.indexOf('id="hacc-explorer"') : undefined);
+  test('the home map has its container, built by help.js from the sections (no copy of their text)', () => {
+    expect(help).toContain('id="help-map"');
+    ['function buildMap', 'function showHome', 'window.helpHome', 'All topics', 'Continue reading'].forEach((x) => expect(helpJs).toContain(x));
+  });
+  test('Script Studio is seven pages, in the order of the workspace, each with a name and text', () => {
+    const pages = [...studio.matchAll(/<div class="help-page" data-page="(\w+)" data-title="([^"]+)">/g)].map((m) => [m[1], m[2]]);
+    expect(pages).toEqual([['overview', 'The workspace'], ['record', 'Record or open'], ['requests', 'Requests'], ['correlate', 'Correlate'],
+      ['testdata', 'Test data'], ['download', 'Download'], ['names', 'Names and servers']]);
+    const opens = (studio.match(/<div class="help-page" /g) || []).length;
+    expect(opens).toBe(7);
+  });
+  test('no Studio text was dropped when it was split into pages: every heading is still there', () => {
+    ['What is a HAR file?', 'Step-by-step (Start recording — CDP Recorder)', 'How Start recording finds the CDP Recorder', 'What is correlation and why does it matter?',
+      'Correlation Advisor', 'Dynamic values of a request', 'Find a value', 'Paste &amp; Detect', 'Extractor types — how they are chosen', 'Test data',
+      'Request Filters', 'Static assets — should I include them?', 'Server names — running against another environment', 'How the generated VuGen script is laid out']
+      .forEach((h) => expect(studio).toContain('>' + h + '</h3>'));
+  });
+  test('each Quick Start path ends in a button that opens its tool', () => {
+    expect([...help.matchAll(/class="help-path-go" data-go-tool="(\w+)"/g)].map((m) => m[1])).toEqual(['postman', 'jmeter', 'studio', 'studio', 'results', 'workload']);
+    expect(helpJs).toContain('PerfxShell.go(b.dataset.goTool)');
   });
 });

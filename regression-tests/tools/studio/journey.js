@@ -93,7 +93,7 @@ async function run(URL, OUT, FMT) {
   // Add manual correlation: the right side says what to do; choosing a request brings the ways to read it
   await p.evaluate(() => SSE.add()); await p.waitForTimeout(500);
   if (NEW) {
-    ok('Add manual: "Choose a request on the left" until one is chosen, no greyed choices', await p.evaluate(() => !document.getElementById('ss-ed-pick').hidden && document.getElementById('ss-ed-kind').hidden));
+    ok('Add manual: opens on the first request that has values (its response shown); the "Choose a request" note only when none is chosen', await p.evaluate(() => { const none = document.getElementById('ss-ed-rt').textContent.trim() === 'The response'; return document.getElementById('ss-ed-pick').hidden === !none; }));
     await look('Add manual correlation');
     const sel = await p.$('#ss-ed .ss-ed-left select');
     if (sel) {

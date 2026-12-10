@@ -851,6 +851,8 @@ function _advCardHtml(c) {
       (c.source.jsonPath
         ? " &middot; <b>" + _esc(c.source.jsonPath) + "</b>"
         : "")
+    : c._gen && c._gen.kind === "jwt"
+    ? '<span class="adv-browser" title="The script signs this JWT before the first request that sends it">A JWT, signed by the script</span>'
     : c._gen
     ? '<span class="adv-browser" title="The script makes a new UUID before the first request that sends it">A new UUID, made by the script</span>'
     : c._browser
@@ -1128,6 +1130,49 @@ function advisorSetGenerate(id, on) {
   var c = _advFindById(id);
   if (!c || !advisorCanGenerate(c)) return;
   if (on) { c._gen = { kind: "uuid" }; c.status = "accepted"; }
+  else { delete c._gen; if (c.status === "accepted") c.status = "pending"; }
+  _advRefreshCard(c);
+  _advUpdateBadge();
+  _advUpdateFooter();
+}
+
+// A JWT made in the browser (a client assertion built by the page's script) can be signed by the script instead
+// (VuGen Web HTTP/HTML only: Studio writes the helper calls of shared/vugen-codegen.js — lre_claim_* + lre_jwt_claims).
+// advisorToCorrelation turns _gen {kind: "jwt", claims, kid, key, keyFile, keyPassword, everyCall} into a "jwt" correlation.
+function advisorJwtParts(value) {
+  var m = /^([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]+)\.[A-Za-z0-9_-]*$/.exec(String(value || ""));
+  if (!m) return null;
+  function dec(s) {
+    s = s.replace(/-/g, "+").replace(/_/g, "/"); while (s.length % 4) s += "=";
+    try { return JSON.parse(typeof atob === "function" ? decodeURIComponent(escape(atob(s))) : Buffer.from(s, "base64").toString("utf8")); } catch (e) { return null; }
+  }
+  var h = dec(m[1]), p = dec(m[2]);
+  return h && p && typeof p === "object" && !Array.isArray(p) ? { header: h, payload: p } : null;
+}
+function advisorCanSign(c) {
+  return !!c && !!c._browser && !c._applied && !!advisorJwtParts(c.value);
+}
+// The claims of the recorded token as the helper takes them, the key id, and the claims the helper cannot take
+// (the helper adds iat, exp and jti itself; a claim that is not a text or a whole number is listed as left out)
+function advisorSignDefaults(c) {
+  var parts = advisorJwtParts(c && c.value), out = { claims: [], kid: "", skipped: [] };
+  if (!parts) return out;
+  out.kid = String(parts.header.kid || "");
+  Object.keys(parts.payload).forEach(function (k) {
+    var v = parts.payload[k];
+    if (/^(iat|exp|nbf|jti)$/.test(k)) return;
+    if (typeof v === "string") out.claims.push({ name: k, text: v });
+    else if (typeof v === "number" && isFinite(v) && Math.floor(v) === v) out.claims.push({ name: k, number: v });
+    else if (Array.isArray(v) && v.length === 1 && typeof v[0] === "string") out.claims.push({ name: k, text: v[0] });
+    else out.skipped.push(k);
+  });
+  return out;
+}
+// cfg = {claims, kid, key, keyFile, keyPassword, everyCall} signs it (and ticks it); null: back as it was
+function advisorSetSign(id, cfg) {
+  var c = _advFindById(id);
+  if (!c || !advisorCanSign(c)) return;
+  if (cfg) { c._gen = { kind: "jwt", claims: cfg.claims || [], kid: cfg.kid || "", key: cfg.key || "signing_key", keyFile: cfg.keyFile || "", keyPassword: !!cfg.keyPassword, everyCall: !!cfg.everyCall }; c.status = "accepted"; }
   else { delete c._gen; if (c.status === "accepted") c.status = "pending"; }
   _advRefreshCard(c);
   _advUpdateBadge();

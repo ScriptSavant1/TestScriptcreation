@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>lre_ signing functions for VuGen Web HTTP/HTML</title>
+<title>Signing in VuGen scripts: JWT, DPoP and PKCE</title>
 <style>
   body { margin: 0; background: #fff; color: #1c2333; font: 15px/1.6 "Segoe UI", system-ui, sans-serif; }
   main { max-width: 980px; margin: 0 auto; padding: 32px 20px 64px; }
@@ -23,8 +23,57 @@
 <body>
 <main>
 
-<h1>lre_ signing functions for VuGen Web HTTP/HTML</h1>
+<h1>Signing in VuGen scripts: JWT, DPoP and PKCE</h1>
 <p>JWT (PS256), DPoP and PKCE in one C file, <code>lre_helpers.h</code>. The functions sign with the OpenSSL library that VuGen and the load generators already install, so there is nothing else to install and no other file to add.</p>
+
+<h2>Start here: what do you have?</h2>
+<p>Find your case. Cases 1 to 4 are done with the PerfX Studio tools and write the helper calls for you; case 5 and the rest of this guide are for a script you write yourself.</p>
+<table>
+  <tr><th>You have</th><th>What happens</th><th>Go to</th></tr>
+  <tr><td>A Postman, Bruno or JMeter file whose script signs a JWT, with the secret (private key text) in the environment</td><td>Detected and written for you</td><td><a href="#case1">Case 1</a></td></tr>
+  <tr><td>The same, but the key is in a <code>.pem</code> or <code>.key</code> file</td><td>You tell the converter which file signs</td><td><a href="#case2">Case 2</a></td></tr>
+  <tr><td>A recording (HAR) with DPoP headers or PKCE in the sign-in</td><td>Detected and written for you</td><td><a href="#case3">Case 3</a></td></tr>
+  <tr><td>A recording where a page script built a JWT (for example a <code>client_assertion</code>)</td><td>You choose <strong>Sign a JWT</strong> for that value in Correlate</td><td><a href="#case4">Case 4</a></td></tr>
+  <tr><td>A script you write by hand</td><td>One file to add, then call the functions</td><td><a href="#case5">Case 5</a></td></tr>
+</table>
+
+<h3 id="case1">Case 1. A collection whose script signs a JWT (secret in the environment)</h3>
+<ol>
+  <li>On the Postman / Bruno or JMeter page, add the collection (or test plan) and its environment file. The environment holds the private key text, the client id and the other values the script reads.</li>
+  <li>Convert. The tool finds the signing code (jsrsasign, jose, JJWT, Nimbus and similar), reads the claims from the script and the environment, and writes the call: <code>lre_jwt_claims</code> in VuGen, <code>jwt-helper.js</code> in DevWeb.</li>
+  <li>The private key text goes into a parameter, so no key is written into the script.</li>
+  <li>The token is kept and signed again <strong>30 seconds before its own <code>exp</code></strong>, at most every 9 minutes. When the server's token response has <code>expires_in</code>, the request that sent the JWT reads it and the token is signed again earlier if the server's lifetime is shorter.</li>
+  <li>Run it. A problem is one line that starts with <code>lre:</code>; it never contains a key, a password or a token (see Error lines).</li>
+</ol>
+
+<h3 id="case2">Case 2. A <code>.pem</code> and a <code>.key</code> file instead of a secret</h3>
+<ol>
+  <li>Decide what each file is for. A <strong>certificate and its key</strong> prove who is connecting (mutual TLS). A <strong>private key</strong> signs the JWT. They can be two different pairs; a token signed with the TLS key is refused with a signature error.</li>
+  <li>On the converter page choose <strong>Add files</strong>. A file with <code>sign</code> in its name is taken as the signing key; for any other name use <strong>Use as &rsaquo; Signing key (JWT)</strong>. The certificate pair is used as the client certificate.</li>
+  <li>If the signing key has a password, give it as <code>signing_key_password</code> (for the TLS key: <code>transport_key_password</code>): in VuGen under Runtime Settings &rsaquo; Additional attributes, in DevWeb as a user argument in <code>rts.yml</code>. It is read from there and never written into the script.</li>
+  <li>Convert and download. The script reads the key file once for each Vuser (<code>lre_key_file</code> in VuGen, <code>useSigningKeyFile</code> in DevWeb).</li>
+</ol>
+
+<h3 id="case3">Case 3. A recording with DPoP or PKCE</h3>
+<ol>
+  <li>Open the recording in Script Studio. There is nothing to choose: a <code>dpop</code> header is found, and PKCE is found from <code>code_challenge</code> and <code>code_verifier</code>.</li>
+  <li>The script writes one proof right before each request that carries it (<code>lre_dpop</code>, with the URL and method as sent) and a new <code>code_verifier</code> and <code>code_challenge</code> for each iteration (<code>lre_pkce</code>).</li>
+  <li><strong>JWT / DPoP signing</strong> in the step row lets you choose the built-in code or the product's OpenSSL library.</li>
+</ol>
+
+<h3 id="case4">Case 4. A recording where a page script built a JWT</h3>
+<p>A client assertion made by a page's own script is not in any response, so Studio cannot read it. In Correlate it shows as <strong>Made in the browser</strong> and cannot be ticked. Studio can have the script sign a new one instead (VuGen Web HTTP/HTML only):</p>
+<ol>
+  <li>Choose <strong>VuGen Web HTTP/HTML</strong> as the format. In Correlate press <strong>Review</strong> on the token's card.</li>
+  <li>Under <strong>How to read it</strong> choose <strong>Sign a JWT</strong>. The claims of the recorded token are filled in, one per line (<code>name = value</code>). Change them, add some, or use <code>{parameter}</code> inside a text. <code>iat</code>, <code>exp</code> and a new <code>jti</code> are added by the script.</li>
+  <li>Give the <strong>key id</strong> (<code>kid</code>) and the key: the <strong>name of a parameter</strong> that holds the private key text (create it in Test data), or the name of a <strong>key file</strong> (add it to the script's Extra Files; a password goes in Runtime Settings &rsaquo; Additional attributes as <code>signing_key_password</code>).</li>
+  <li>Accept. The script signs the token once, right before the first request that sends it, keeps it, and signs it again shortly before it expires. <strong>Sign a new token on every call</strong> signs each time.</li>
+  <li>Download. <code>lre_helpers.h</code> is in the ZIP with the other files.</li>
+</ol>
+<p>Studio never has your key: it writes the name of the parameter or the key file, and you supply the key. Test the script once against the sign-in server before a long run.</p>
+
+<h3 id="case5">Case 5. A script you write by hand</h3>
+<p>Everything below: set up once, choose the key, then call the functions.</p>
 
 <h2>Set up (once for each script)</h2>
 <ol>
