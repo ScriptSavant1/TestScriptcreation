@@ -1428,9 +1428,9 @@ static void perfx_basic(const char *param_name, const char *credentials) {
       for (const name of globalParamEntries) attribBlock += `  read_setting("${name}");\n`;
     }
 
-    // JWT init block — mirrors DevWeb's load.initialize() pattern:
-    //   vuser_init() generates the token once and records the expiry timestamp.
-    //   Action() only refreshes when the token has expired (see jwtSetup in generateActionC).
+    // JWT init block: written only when the script has setup requests that need the JWT before Action runs. Otherwise nothing is signed in
+    // vuser_init: the JWT is signed in Action, where the request that sends it is (jwtSetup in generateActionC), and the first access token
+    // of a collection that starts with the token request is fetched by get_token() (called at the end of vuser_init).
     // Two separate web_js_run calls so each Code= is a single expression —
     // multi-statement Code= strings confuse VuGen's ES3 JS engine.
     const jwtInitBlock = this.hasJwt
@@ -1479,7 +1479,7 @@ static void perfx_basic(const char *param_name, const char *credentials) {
 {
 ${serverBlock}    web_set_sockets_option("SSL_VERSION", "AUTO");
 
-${this._indent4(ntlmBlock + certBlock + dpopInitBlock + attribBlock + jwtInitBlock)}${setupBlock}${this._autoHeaderBlock ? "\n" + this._autoHeaderBlock : ""}${this._tokenFn ? "\n    get_token();   // the first access token (globals.h)\n" : ""}
+${this._indent4(ntlmBlock + certBlock + dpopInitBlock + attribBlock + jwtInitBlock)}${setupBlock}${this._autoHeaderBlock ? "\n" + this._autoHeaderBlock : ""}${this._tokenFn && this._tokenAtTop ? "\n    get_token();   // the first access token (globals.h)\n" : ""}
     return 0;
 }
 `;
@@ -1658,7 +1658,13 @@ ${teardownBlock}
     const candidate = this._tokenReuseRequest();
     const tokenFn = candidate ? this._tokenFunction(candidate) : "";
     const tokenRequest = tokenFn ? candidate : null;
-    const jwtSetup = this.hasJwt && !tokenRequest
+    // the token request, found for either mode: "new JWT every iteration" signs its JWT on every call (see generateRequestBlock)
+    this._tokenFound = this._findTokenRequest();
+    const everyIteration = this.options.jwtMode === "every" && !!this._tokenFound;
+    const ownJwtToken = !!(this._tokenFound && this.perRequestJwt && this.perRequestJwt.has(this._tokenFound.name));
+    // the primary JWT is not needed when the token request is the only one that sends it (it is get_token's, or signed every call)
+    const primaryOnlyForToken = !!this._tokenFound && !ownJwtToken && (tokenRequest || everyIteration);
+    const jwtSetup = this.hasJwt && !primaryOnlyForToken
       ? (() => {
           const cm = this.jwtClaimMap || {};
           const outputParam = this._primaryJwtVar(cm, "jwt");
@@ -1738,7 +1744,10 @@ ${h.pre}${h.calls}
     // the token request that is written once, as get_token() in globals.h; "" when this collection keeps it in Action
     this._tokenRequest = tokenRequest;
     this._tokenFn = tokenFn;
-    const tokenCall = this._tokenFn
+    // first request of the collection: vuser_init and the top of Action; anywhere else: at its own place in Action (generateSequentialRequests),
+    // because what comes before it (a registration) may be what lets the token be fetched
+    this._tokenAtTop = !!tokenRequest && this.requests[0] === tokenRequest;
+    const tokenCall = this._tokenFn && this._tokenAtTop
       ? "    // The token request is get_token() in globals.h: it is sent only when the access token is about to run out\n" +
         "    if (get_token() != 0) lr_exit(LR_EXIT_ITERATION_AND_CONTINUE, LR_FAIL);\n\n"
       : "";
@@ -1806,7 +1815,15 @@ ${declBlock}${this._actionServerNote() ? "    // Set in vuser_init: " + this._ac
       const txName = this.formatTransactionName(request.name, txCounter);
       this.transactionNames.push(txName);
       txCounter++;
-      if (request === this._tokenRequest) return;
+      if (request === this._tokenRequest) {
+        // the token request is get_token(): it sends the request only when there is no token or it is about to run out
+        if (!this._tokenAtTop) {
+          code += "    // The access token: get_token() (globals.h) sends this request only when the token is about to run out\n" +
+            "    if (get_token() != 0) lr_exit(LR_EXIT_ITERATION_AND_CONTINUE, LR_FAIL);\n\n";
+          if (this.options.thinkTime > 0 && idx < this.requests.length - 1) code += `    lr_think_time(${this.options.thinkTime});\n\n`;
+        }
+        return;
+      }
 
       code += `    lr_start_transaction("${txName}");\n\n`;
       code += this.generateRequestBlock(request, 1);
@@ -1887,7 +1904,15 @@ ${declBlock}${this._actionServerNote() ? "    // Set in vuser_init: " + this._ac
 
     // 2.5. The request that sends the primary JWT gets the access token back: when the response says how long it lives
     // (expires_in), the JWT is renewed at that time (lre_jwt_expiry, never later than nine minutes); without it nothing changes.
-    const jwtExpiry = !inTokenFunction && this.requestSendsPrimaryJwt(request);
+    const everyCall = !inTokenFunction && this.options.jwtMode === "every" && request === this._tokenFound && this.requestSendsPrimaryJwt(request);
+    if (everyCall) {
+      const cm = this.jwtClaimMap || {};
+      const out = this._primaryJwtVar(cm, "jwt");
+      const h = this._jwtHelperCalls(cm, out.startsWith("_") ? out : "_" + out, indent, true, "_jwt_aud");
+      code += `${h.pre}${h.calls}\n`;
+    }
+    // only the token request (it sends grant_type) answers with expires_in; a registration or another request that sends the JWT does not
+    const jwtExpiry = !inTokenFunction && !everyCall && this.requestSendsPrimaryJwt(request) && /grant_type/.test(JSON.stringify(request.body || null));
     if (jwtExpiry) {
       code += `${indent}lr_save_string("", "_jwt_expires_in");
 `;
@@ -1928,36 +1953,59 @@ ${declBlock}${this._actionServerNote() ? "    // Set in vuser_init: " + this._ac
    * iterations, and at least one request after it (a collection with the token request alone tests the token server).
    */
   _tokenReuseRequest() {
-    if (!this.options || this.options.lreEngine !== "native" || !this.hasJwt || this.hasNtlm) return null;
-    if ((this.options.setupRequests || []).length || (this.perRequestJwt && this.perRequestJwt.size)) return null;
+    if (!this.options || this.options.lreEngine !== "native") return null;
+    if (this.options.jwtMode === "every") return null;
+    return this._findTokenRequest();
+  }
+
+  /**
+   * The one request that fetches the access token (client_credentials), wherever it sits in the collection: it sends a JWT in its
+   * body, either the primary one (only this request sends it) or its OWN per-request JWT (the collection may have other requests with
+   * theirs, such as a registration first), and the answer gives access_token. Nothing else in it may change between iterations, and
+   * no other request may fetch a token or send the same JWT. null when the collection has no such request; the script is then written as before.
+   * Not mode-dependent: _tokenReuseRequest (get_token, reused until expires_in) and the every-iteration signing both start from it.
+   */
+  _findTokenRequest() {
+    if (!this.options || !this.hasJwt || this.hasNtlm) return null;
+    if ((this.options.setupRequests || []).length) return null;
     const requests = this.requests || [];
     if (requests.length < 2) return null;
-    const first = requests[0];
-    if (!this.requestSendsPrimaryJwt(first)) return null;
-    if ((first.preScripts || []).length || (first.postScripts || []).length) return null;
-    if (this.perRequestVars && [...this.perRequestVars.keys()].some((v) => this.requestUsesVar(first, v))) return null;
-    const auth = requestAuth(first, this.collection);
-    if (auth && auth.kind === "digest") return null;
     // a DPoP header's variable is made by the script for every request (lre_dpop): it is not the JWT being sent again
     const sent = (r) => JSON.stringify([r.url, (r.headers || []).filter((h) => !/^dpop(-pf)?$/i.test(String(h.key || "").trim())), r.body, r.auth]);
-    if (!/grant_type(=|"\s*,\s*"value"\s*:\s*")client_credentials/.test(sent(first))) return null;
-    const jwtVars = (this.jwtVarNames || []).filter(Boolean);
-    const another = requests.slice(1).some((r) => /grant_type/.test(sent(r)) || jwtVars.some((v) => sent(r).includes("{{" + v + "}}")));
-    return another ? null : first;
+    const tokens = requests.filter((r) => /grant_type/.test(sent(r)));
+    if (tokens.length !== 1) return null;
+    const token = tokens[0];
+    if (!/grant_type(=|"\s*,\s*"value"\s*:\s*")client_credentials/.test(sent(token))) return null;
+    const own = this.perRequestJwt && this.perRequestJwt.get(token.name);
+    const ownVar = own && own.outputvar;
+    const sendsOwn = !!ownVar && sent(token).includes("{{" + ownVar + "}}");
+    if (!this.requestSendsPrimaryJwt(token) && !sendsOwn) return null;
+    // a per-request JWT is only what this request sends; the primary JWT case keeps the old rule (no other JWT in the collection at all)
+    if (!sendsOwn && this.perRequestJwt && this.perRequestJwt.size) return null;
+    if ((token.preScripts || []).length || (token.postScripts || []).length) return null;
+    if (this.perRequestVars && [...this.perRequestVars.keys()].some((v) => this.requestUsesVar(token, v))) return null;
+    const auth = requestAuth(token, this.collection);
+    if (auth && auth.kind === "digest") return null;
+    const jwtVars = sendsOwn ? [ownVar] : (this.jwtVarNames || []).filter(Boolean);
+    const another = requests.some((r) => r !== token && jwtVars.some((v) => sent(r).includes("{{" + v + "}}")));
+    return another ? null : token;
   }
 
   /** get_token() for globals.h, or "" when the request's lines do not fit it (the rule above is then not applied). */
   _tokenFunction(request) {
+    const ownJwt = this.perRequestJwt && this.perRequestJwt.get(request.name);
     const cm = this.jwtClaimMap || {};
-    const outputParam = this._primaryJwtVar(cm, "jwt");
+    const outputParam = ownJwt ? ownJwt.outputvar : this._primaryJwtVar(cm, "jwt");
     const resultParam = outputParam.startsWith("_") ? outputParam : "_" + outputParam;
-    const jwt = this._jwtHelperCalls(cm, resultParam, "  ", true, "_jwt_aud");
+    // its own JWT is signed by the request block itself (generatePerRequestJwtCode); the primary one is signed here, every call
+    const jwt = ownJwt ? { pre: "", calls: "" } : this._jwtHelperCalls(cm, resultParam, "  ", true, "_jwt_aud");
     const block = this.generateRequestBlock(request, 1, true);
     // lre_token_needed() captures access_token itself: the same capture is not written twice
     const capture = /[ \t]*web_reg_save_param_json\("ParamName=access_token",\s*"QueryString=\$\.access_token",\s*(?:"[^"\n]*",\s*)*LAST\);\n/;
     if (!capture.test(block)) return "";
-    const txName = this.formatTransactionName(request.name, 1);
-    const body = this._indent4(`${jwt.pre}${jwt.calls}`).replace(/\n*$/, "\n") +
+    const txName = this.formatTransactionName(request.name, this.requests.indexOf(request) + 1);
+    const signed = this._indent4(`${jwt.pre}${jwt.calls}`).replace(/\n*$/, "\n");
+    const body = (ownJwt ? "" : signed) +
       `\n    lr_start_transaction("${txName}");\n\n` + block.replace(capture, "") + `\n    lr_end_transaction("${txName}", LR_AUTO);\n`;
     // a script step between the captures and the request would take them; a value that changes per iteration cannot be reused
     if (/\bweb_js_run\b|\blre_ensure\b/.test(body)) return "";
@@ -1969,8 +2017,9 @@ ${declBlock}${this._actionServerNote() ? "    // Set in vuser_init: " + this._ac
         !!(p && (p.nextValue === "iteration" || (p.fileName && p.fileName !== "collection_data.dat")));
     };
     if (used.some(changes)) return "";
-    return "/* The access token. Called in vuser_init and at the top of Action: it sends the request only when there is no token yet\n" +
-      "   or the one in {access_token} is about to run out (lre_token_needed / lre_token_save are in lre_helpers.h). */\n" +
+    return "/* The access token, read together with its expires_in. Called where the token request was (or in vuser_init and at the top of Action when it\n" +
+      "   is the first request): it sends the request only when there is no token yet or the one in {access_token} is about to run out\n" +
+      "   (lre_token_needed / lre_token_save are in lre_helpers.h). */\n" +
       "int get_token()\n{\n    if (!lre_token_needed()) return 0;\n\n" + body + "\n    return lre_token_save();\n}\n\n";
   }
 

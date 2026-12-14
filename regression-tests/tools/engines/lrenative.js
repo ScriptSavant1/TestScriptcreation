@@ -418,6 +418,115 @@ async function tokenReuse() {
   process.exit(failures.length ? 1 : 0);
 }
 
+// --registration: a collection with a registration first (its JWT is the raw body), then the token request with a JWT of its own, then a call.
+// The provider is strict: a client assertion is accepted once, a token is short (4 s). Reuse (the default): the token request is sent only when the
+// token is about to run out, so fewer token requests than iterations, every call accepted. Every iteration (admin testing): one token request and
+// one new JWT per iteration. Each with a new user per iteration (ResetContext=1) and with the same user (0).
+async function registrationFirst() {
+  const failures = [], report = {}, iters = 8;
+  const check = (name, ok, detail) => { if (!ok) failures.push(name + (detail !== undefined ? ' ' + JSON.stringify(detail) : '')); };
+  const sign = (out) => SIGN.replace('"client_assertion"', '"' + out + '"').replace('pm.environment.set("dpop_proof", "placeholder");', '');
+  const coll = { info: { name: 'Registration first', schema: 'https://schema.getpostman.com/json/collection/v2.1.0/collection.json' }, item: [
+    { name: 'Registration', event: pre(sign('registration_body')), request: { method: 'POST', header: [hdr('Content-Type', 'application/jwt')], body: { mode: 'raw', raw: '{{registration_body}}' }, url: url('{{base_url}}/register') } },
+    { name: 'Access token', event: pre(sign('token_assertion')).concat([{ listen: 'test', script: { type: 'text/javascript', exec: ['pm.environment.set("access_token", pm.response.json().access_token);'] } }]),
+      request: { method: 'POST', header: [hdr('Content-Type', 'application/x-www-form-urlencoded')],
+        body: { mode: 'urlencoded', urlencoded: [{ key: 'grant_type', value: 'client_credentials' }, { key: 'client_assertion_type', value: 'urn:ietf:params:oauth:client-assertion-type:jwt-bearer' }, { key: 'client_assertion', value: '{{token_assertion}}' }] }, url: url('{{token_url}}') } },
+    { name: 'Items', request: { method: 'GET', header: [hdr('Authorization', 'Bearer {{access_token}}')], url: url('{{base_url}}/api/items') } },
+  ] };
+  fs.writeFileSync(path.join(tmp, 'rcoll.json'), JSON.stringify(coll));
+  fs.writeFileSync(path.join(tmp, 'renv.json'), JSON.stringify(ENV));
+  const Converter = require(path.join(ROOT, 'src/tools/collection-converter/index.js'));
+  for (const mode of ['reuse', 'every']) {
+    const out = path.join(tmp, 'reg-' + mode);
+    const log0 = console.log, warn0 = console.warn; console.log = () => {}; console.warn = () => {};
+    try {
+      await new Converter({ inputFile: path.join(tmp, 'rcoll.json'), environmentFile: path.join(tmp, 'renv.json'), outputDir: out, protocol: 'web-http', logLevel: 'error', lreEngine: 'native', jwtMode: mode === 'every' ? 'every' : undefined }).convert();
+    } finally { console.log = log0; console.warn = warn0; }
+    const a = fs.readFileSync(path.join(out, 'Action.c'), 'utf8'), g = fs.readFileSync(path.join(out, 'globals.h'), 'utf8');
+    check(mode + ': get_token() ' + (mode === 'reuse' ? 'is written, at the token request, after the registration' : 'is not written'),
+      mode === 'reuse' ? /int get_token\(\)/.test(g) && a.indexOf('Registration') < a.indexOf('get_token()') : !/get_token/.test(g + a));
+    for (const newUser of [true, false]) {
+      const name = mode + (newUser ? '' : 'SameUser');
+      const idp = create({ clients, expiresIn: 4, delayMs: 700, noDpop: true, bearer: true }), port = await idp.listen();
+      const dir = path.join(tmp, name); fs.rmSync(dir, { recursive: true, force: true }); fs.cpSync(out, dir, { recursive: true });
+      const cfg = path.join(dir, 'default.cfg');
+      if (!newUser) fs.writeFileSync(cfg, fs.readFileSync(cfg, 'utf8').replace(/^ResetContext=1/m, 'ResetContext=0'));
+      const run = path.join(tmp, name + '-out');
+      await runEngine(dir, run, port, iters);
+      await idp.close();
+      const log = fs.existsSync(path.join(run, 'engine', 'output.txt')) ? fs.readFileSync(path.join(run, 'engine', 'output.txt'), 'utf8') : '';
+      report[name] = { iterations: (log.match(/Ending iteration \d+/g) || []).length, tokenRequests: idp.stats.token, apiRequests: idp.stats.api, registrations: idp.stats.register, refused: idp.stats.reasons };
+      check(name + ': every iteration ran, registered and called the API, nothing refused', report[name].iterations === iters && idp.stats.api.ok === iters && idp.stats.api.bad === 0 && idp.stats.token.bad === 0 && idp.stats.register.ok === iters && idp.stats.register.bad === 0, report[name]);
+      if (mode === 'reuse') check(name + ': the token was reused and also renewed', idp.stats.token.ok > 1 && idp.stats.token.ok < iters, idp.stats.token);
+      else check(name + ': one token request and a new JWT on every iteration', idp.stats.token.ok === iters && idp.stats.assertions.size === iters, { token: idp.stats.token, assertions: idp.stats.assertions.size });
+    }
+  }
+  // the same collection as a DevWeb script, on the real DevWeb engine
+  if (fs.existsSync(DEVWEB)) for (const mode of ['reuse', 'every']) {
+    const out = path.join(tmp, 'regdw-' + mode);
+    const log0 = console.log, warn0 = console.warn; console.log = () => {}; console.warn = () => {};
+    try {
+      await new Converter({ inputFile: path.join(tmp, 'rcoll.json'), environmentFile: path.join(tmp, 'renv.json'), outputDir: out, protocol: 'devweb', logLevel: 'error', jwtMode: mode === 'every' ? 'every' : undefined }).convert();
+    } finally { console.log = log0; console.warn = warn0; }
+    const name = 'devweb-' + mode;
+    // a longer token than in the VuGen run: a DevWeb iteration takes more than half of 4 s
+    const idp = create({ clients, expiresIn: 12, delayMs: 700, noDpop: true, bearer: true }), port = await idp.listen();
+    await runDevWeb(out, 'regdw-run-' + mode, port, iters);
+    await idp.close();
+    report[name] = { tokenRequests: idp.stats.token, apiRequests: idp.stats.api, registrations: idp.stats.register, refused: idp.stats.reasons, distinctAssertions: idp.stats.assertions.size };
+    check(name + ': every iteration registered and called the API, nothing refused', idp.stats.api.ok === iters && idp.stats.api.bad === 0 && idp.stats.token.bad === 0 && idp.stats.register.ok === iters && idp.stats.register.bad === 0, report[name]);
+    if (mode === 'reuse') check(name + ': the token was reused and also renewed', idp.stats.token.ok > 1 && idp.stats.token.ok < iters, idp.stats.token);
+    else check(name + ': one token request and a new JWT on every iteration', idp.stats.token.ok === iters && idp.stats.assertions.size === iters, report[name]);
+  } else console.log('DevWeb is not installed: its half is skipped');
+  console.log(JSON.stringify(Object.assign(report, { failures }), null, 1));
+  if (!arg.keep) fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); else console.log('kept: ' + tmp);
+  process.exit(failures.length ? 1 : 0);
+}
+
+// --guide: the scripts printed in the signing guide (Case 5, Ready-to-paste scripts) are taken out of the page, their example values are replaced by the
+// local provider's, and they run on the real engine: Scenario A (reuse) and Scenario B (new JWT every iteration), against the strict provider.
+async function guideScripts() {
+  const failures = [], report = {}, iters = 8;
+  const check = (name, ok, detail) => { if (!ok) failures.push(name + (detail !== undefined ? ' ' + JSON.stringify(detail) : '')); };
+  const html = fs.readFileSync(path.join(ROOT, 'src/web/public/downloads/lre-signing-guide.html'), 'utf8');
+  const un = (t) => t.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+  const blocks = {};
+  const re = /<p class="fname">([^<]+)<\/p>\s*<div class="code"><pre><code>([\s\S]*?)<\/code><\/pre>/g;
+  const sec = (id) => { const a = html.indexOf('id="' + id + '"'); const b = html.indexOf('<h3', a + 10); return html.slice(a, b < 0 ? undefined : b); };
+  for (const [label, id] of [['A', 'scenario-a'], ['B', 'scenario-b']]) {
+    const part = id === 'scenario-a' ? html.slice(html.indexOf('id="scenario-a"'), html.indexOf('id="scenario-b"')) : html.slice(html.indexOf('id="scenario-b"'), html.indexOf('<h2 id="errors"'));
+    blocks[label] = {}; let m; re.lastIndex = 0;
+    while ((m = re.exec(part))) if (!/\(/.test(m[1])) blocks[label][m[1]] = un(m[2]);
+  }
+  check('the guide has all the files of Scenario A and B', ['globals.h', 'vuser_init.c', 'Action.c'].every((n) => blocks.A[n]) && ['vuser_init.c', 'Action.c'].every((n) => blocks.B[n]), { A: Object.keys(blocks.A), B: Object.keys(blocks.B) });
+  const fix = (t) => t.split('https://auth.example.com/token').join(TOKEN_URL).split('https://api.example.com/accounts').join(API_URL)
+    .split('my-client-id').join('my-client').split('my-key-id').join('kid-1').split('client_signing.pem').join('signing.pem');
+  const src = convert();
+  for (const [label, mode] of [['A', 'reuse'], ['B', 'every']]) {
+    for (const newUser of [true, false]) {
+      const name = 'guide' + label + (newUser ? '' : 'SameUser');
+      const idp = create({ clients, expiresIn: 4, delayMs: 700, noDpop: true, bearer: true }), port = await idp.listen(), dir = scriptDir(src, 'native');
+      fs.writeFileSync(path.join(dir, 'lre_helpers.h'), V.lreFullHelpers());
+      fs.writeFileSync(path.join(dir, 'signing.pem'), rsa.privateKey);
+      for (const [n, t] of Object.entries(blocks[label])) fs.writeFileSync(path.join(dir, n), fix(t));
+      if (label === 'B') fs.writeFileSync(path.join(dir, 'globals.h'), '#ifndef _GLOBALS_H\n#define _GLOBALS_H\n\n#include "lrun.h"\n#include "web_api.h"\n#include "lrw_custom_body.h"\n\n#include "lre_helpers.h"\n\n#endif\n');
+      const cfg = path.join(dir, 'default.cfg');
+      if (!newUser) fs.writeFileSync(cfg, fs.readFileSync(cfg, 'utf8').replace(/^ResetContext=1/m, 'ResetContext=0'));
+      const out = path.join(tmp, name);
+      await runEngine(dir, out, port, iters);
+      await idp.close();
+      const log = fs.existsSync(path.join(out, 'engine', 'output.txt')) ? fs.readFileSync(path.join(out, 'engine', 'output.txt'), 'utf8') : '';
+      report[name] = { iterations: (log.match(/Ending iteration \d+/g) || []).length, tokenRequests: idp.stats.token, apiRequests: idp.stats.api, refused: idp.stats.reasons, errorLines: log.match(/lre: [^\n]*|rror[^\n]*/g) };
+      check(name + ': every iteration ran, every API call accepted, nothing refused', report[name].iterations === iters && idp.stats.api.ok === iters && idp.stats.api.bad === 0 && idp.stats.token.bad === 0 && !/lre: /.test(log), report[name]);
+      if (mode === 'reuse') check(name + ': the token was reused and also renewed', idp.stats.token.ok > 1 && idp.stats.token.ok < iters, idp.stats.token);
+      else check(name + ': one token request and a new JWT on every iteration', idp.stats.token.ok === iters && idp.stats.assertions.size === iters, idp.stats.token);
+    }
+  }
+  console.log(JSON.stringify(Object.assign(report, { failures }), null, 1));
+  if (!arg.keep) fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); else console.log('kept: ' + tmp);
+  process.exit(failures.length ? 1 : 0);
+}
+
 // ---------- DevWeb, on the real DevWeb engine ----------
 const DEVWEB = 'C:\\Program Files (x86)\\OpenText\\Virtual User Generator\\bin\\DevWeb\\DevWeb.exe';
 // copy a DevWeb script, point its rts.yml at the local provider (which answers as an HTTP proxy), run it, give back the text it printed
@@ -569,6 +678,8 @@ async function pkceRun() {
   if (arg.devweb) return devwebCase1();
   if (arg.pkce) return pkceRun();
   if (arg.token) return tokenReuse();
+  if (arg.registration) return registrationFirst();
+  if (arg.guide) return guideScripts();
   if (arg.keyfile) return keyFiles();
   if (arg.studio) return studioSign();
   if (arg.minutes) return renewal(+arg.minutes);

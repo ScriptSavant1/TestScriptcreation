@@ -93,10 +93,19 @@ All notable changes, newest first. "Not released yet" lists changes in the curre
 
 ### Script generation
 
-#### VuGen converter: the access token is reused
+#### Access token: reused until it expires, or a new JWT every iteration
+
+- The converter page has an **Access token** choice next to Think time (shown when the script signs a JWT): **Reuse until it expires** (default, what real users do) and **New JWT every iteration** (admin testing). Only `every` is sent (`jwtMode`); the answer is otherwise as before.
+- Reuse works for any collection with one `client_credentials` token request, wherever it sits: a registration first, a token request with a JWT of its own. VuGen (Native signing): `get_token()` in `globals.h`, called at the end of `vuser_init` and at the top of `Action` when the token request is the first request, else at its own place in `Action`; the token is fetched again 60 seconds before its `expires_in`. DevWeb: the token request, its JWT and its transaction run inside a check on the access token and its expiry.
+- `expires_in` is read only from the token request's own answer; a registration or another request that sends a JWT no longer reads it. A JWT that another request sends is still kept for at most nine minutes.
+- DevWeb: a request's own JWT is now really fresh (`getJwtToken(params, claimMap, true)` is neither taken from nor kept as the primary JWT), so no assertion is sent twice and the primary JWT's renewal time is not moved.
+- The signing guide has **Ready-to-paste scripts** for a script written by hand: Scenario A (reuse the access token; complete globals.h, vuser_init.c, Action.c, and the registration-first and DPoP variants) and Scenario B (a new JWT every iteration; vuser_init.c, Action.c). The scripts are taken from the page and run on the real engine by `lrenative.js --guide`.
+- The signing guide (Case 1) and the Help topic say what the two choices do and tell the client assertion JWT, the access token and the DPoP proof apart. Proof on the real engines: `lrenative.js --registration` (registration first; strict provider; VuGen with a new user and with the same user, and DevWeb).
+
+#### VuGen converter: the access token is reused (first version)
 
 - With Native signing, a collection whose first request fetches the token (`client_credentials` with the JWT, with or without DPoP, answered with `access_token`) writes that request once, as `get_token()` in `globals.h`. `vuser_init` and the top of `Action` call it; it sends the request only when the token is about to run out, so the script makes far fewer token requests than before.
-- Unchanged: Built-in signing, DevWeb, the token request alone, other grant types, more than one token request, a token saved under another name, and a token request using values that change between iterations.
+- (Later widened, see the entry above: any position, DevWeb too.) Unchanged: Built-in signing, the token request alone, other grant types, more than one token request, a token saved under another name, and a token request using values that change between iterations.
 
 #### lre_helpers.h: reuse the access token with two calls
 

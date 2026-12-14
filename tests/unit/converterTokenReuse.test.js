@@ -1,6 +1,6 @@
 /**
  * A VuGen Web HTTP/HTML script with Native signing writes a plain client_credentials token request once, as get_token() in
- * globals.h (called in vuser_init and at the top of Action). Anything else keeps the script as it was.
+ * globals.h (called in vuser_init and at the top of Action when it is the first request, else where it was). Anything else keeps the script as it was.
  * On the real engine: regression-tests/tools/engines/lrenative.js --token.
  */
 const fs = require('fs'), os = require('os'), path = require('path');
@@ -33,7 +33,7 @@ async function convert(items, o = {}) {
   fs.writeFileSync(path.join(dir, 'c.json'), JSON.stringify({ info: { name: 'T', schema: 'https://schema.getpostman.com/json/collection/v2.1.0/collection.json' }, item: items }));
   fs.writeFileSync(path.join(dir, 'e.json'), JSON.stringify(ENV));
   const out = path.join(dir, 'out');
-  await new Converter({ inputFile: path.join(dir, 'c.json'), environmentFile: path.join(dir, 'e.json'), outputDir: out, protocol: 'web-http', logLevel: 'error', lreEngine: o.engine === undefined ? 'native' : o.engine }).convert();
+  await new Converter({ inputFile: path.join(dir, 'c.json'), environmentFile: path.join(dir, 'e.json'), outputDir: out, protocol: 'web-http', logLevel: 'error', lreEngine: o.engine === undefined ? 'native' : o.engine, ...(o.mode ? { jwtMode: o.mode } : {}) }).convert();
   const f = {};
   for (const name of fs.readdirSync(out)) if (fs.statSync(path.join(out, name)).isFile()) f[name] = fs.readFileSync(path.join(out, name), 'utf8');
   return f;
@@ -90,10 +90,103 @@ describe('everything else keeps the script as it was', () => {
   test.each([
     ['Built-in signing', [token(), api()], { engine: '' }],
     ['the token request alone (a test of the token server)', [token()], {}],
-    ['the token request after another request', [api(), token()], {}],
     ['another grant type', [token({ grant: 'authorization_code' }), api()], {}],
     ['two token requests', [token(), token({ name: 'Second token' }), api()], {}],
     ['the token saved under another name', [token({ saveAs: 'bearer' }), api('bearer')], {}],
     ['a value in the token request that changes on each call', [token({ header: [{ key: 'x-request-id', value: '{{$guid}}' }] }), api()], {}],
   ])('%s', async (label, items, o) => { unchanged(await convert(items, o)); });
+});
+
+// A registration first (its JWT is the raw body), then the token request with a JWT of its own, then the API calls.
+const SIGN_TO = (out) => SIGN.slice(0, 4).concat(['pm.environment.set("' + out + '", KJUR.jws.JWS.sign("PS256", JSON.stringify(header), JSON.stringify(payload), pm.environment.get("secret")));']);
+const registration = () => ({
+  name: 'Registration', event: [{ listen: 'prerequest', script: { exec: SIGN_TO('registration_body') } }],
+  request: { method: 'POST', header: [{ key: 'Content-Type', value: 'application/jwt' }], url: { raw: '{{base_url}}/register' }, body: { mode: 'raw', raw: '{{registration_body}}' } },
+});
+const ownToken = () => ({
+  name: 'Access token', event: [{ listen: 'prerequest', script: { exec: SIGN_TO('token_assertion') } },
+    { listen: 'test', script: { exec: ['pm.environment.set("access_token", pm.response.json().access_token);'] } }],
+  request: { method: 'POST', header: [{ key: 'Content-Type', value: 'application/x-www-form-urlencoded' }], url: { raw: '{{token_url}}' },
+    body: { mode: 'urlencoded', urlencoded: [{ key: 'grant_type', value: 'client_credentials' }, { key: 'client_assertion', value: '{{token_assertion}}' }] } },
+});
+
+describe('a registration first, then a token request with its own JWT', () => {
+  let reuse, every;
+  beforeAll(async () => {
+    reuse = await convert([registration(), ownToken(), api()]);
+    every = await convert([registration(), ownToken(), api()], { mode: 'every' });
+  });
+
+  test('reuse (the default): get_token() is called at the token request\'s own place, after the registration', () => {
+    const a = reuse['Action.c'];
+    expect(reuse['globals.h']).toMatch(/int get_token\(\)[\s\S]*lr_start_transaction\("SC01_02_ACCESS_TOKEN"\)[\s\S]*lre_jwt_every_call\("_token_assertion"[\s\S]*return lre_token_save\(\);/);
+    expect(a.indexOf('SC01_01_REGISTRATION')).toBeLessThan(a.indexOf('get_token()'));
+    expect(a.indexOf('get_token()')).toBeLessThan(a.indexOf('SC01_03_ACCOUNTS'));
+    expect(reuse['vuser_init.c']).not.toContain('get_token');
+    expect(a).not.toMatch(/ACCESS_TOKEN|_token_assertion/);
+  });
+
+  test('the registration keeps its own JWT and no longer reads expires_in', () => {
+    const a = reuse['Action.c'];
+    expect(a).toContain('lre_jwt("_registration_body"');
+    expect(a).toContain('Body={_registration_body}');
+    expect(a).not.toMatch(/expires_in|lre_jwt_expiry/);
+    expect(reuse['globals.h']).not.toMatch(/_jwt_expires_in|lre_jwt_expiry/);
+  });
+
+  test('every iteration: no get_token(), the token request is in Action with a JWT signed on every call', () => {
+    for (const k of ['globals.h', 'vuser_init.c']) expect(every[k]).not.toContain('get_token');
+    const a = every['Action.c'];
+    expect(a).not.toContain('get_token');
+    expect(a).toMatch(/lre_jwt_every_call\("_token_assertion"[\s\S]*ParamName=access_token[\s\S]*web_custom_request\("Access_token"/);
+  });
+});
+
+test('the token request after another request that needs no token is written as get_token() at its place', async () => {
+  const f = await convert([registration(), ownToken()]);
+  expect(f['Action.c']).toContain('get_token()');
+});
+
+describe('every iteration (admin testing) with the token request first and the primary JWT', () => {
+  test('signs the JWT on every call and never calls get_token()', async () => {
+    const f = await convert([token(), api()], { mode: 'every' });
+    for (const k of ['globals.h', 'vuser_init.c', 'Action.c']) expect(f[k]).not.toContain('get_token');
+    expect(f['Action.c']).toMatch(/lre_jwt_every_call\([\s\S]*web_custom_request\("Get_token"/);
+    expect(f['Action.c']).not.toMatch(/lre_jwt\(|lre_jwt_expiry/);
+  });
+});
+
+test('a token request with Built-in signing still reads expires_in; a request that is not a token request does not', async () => {
+  const f = await convert([token(), api()], { engine: '' });
+  expect(f['Action.c']).toMatch(/_jwt_expires_in[\s\S]*lre_jwt_expiry\(\);/);
+  const g = await convert([registration(), ownToken(), api()], { engine: '' });
+  expect(g['Action.c']).not.toMatch(/_jwt_expires_in/);
+});
+
+describe('DevWeb: a registration first, then a token request with its own JWT', () => {
+  const dev = async (items, mode) => {
+    const dir = path.join(tmp, 'dw' + (++n)); fs.mkdirSync(dir);
+    fs.writeFileSync(path.join(dir, 'c.json'), JSON.stringify({ info: { name: 'T', schema: 'https://schema.getpostman.com/json/collection/v2.1.0/collection.json' }, item: items }));
+    fs.writeFileSync(path.join(dir, 'e.json'), JSON.stringify(ENV));
+    const out = path.join(dir, 'out');
+    await new Converter({ inputFile: path.join(dir, 'c.json'), environmentFile: path.join(dir, 'e.json'), outputDir: out, protocol: 'devweb', logLevel: 'error', ...(mode ? { jwtMode: mode } : {}) }).convert();
+    return fs.readFileSync(path.join(out, 'main.js'), 'utf8');
+  };
+  test('reuse (the default): only the token request is guarded, and its JWT is a fresh one that is not kept', async () => {
+    const m = await dev([registration(), ownToken(), api()]);
+    const guard = m.indexOf('if (!load.global.access_token || Date.now() >= (load.global._access_token_expires_at || 0)) {');
+    expect(guard).toBeGreaterThan(m.indexOf('TS01.stop'));
+    expect(guard).toBeLessThan(m.indexOf('TS03.start'));
+    expect(m.indexOf('TS02.start')).toBeGreaterThan(guard);
+    expect(m).toMatch(/getJwtToken\(_jwtParams_token_assertion, \{[^}]*\}, true\)/);
+    expect(m).not.toMatch(/_jwtExpiresIn_|jwt_expires_at = Math\.min/);
+  });
+  test('every iteration: no guard', async () => {
+    const m = await dev([registration(), ownToken(), api()], 'every');
+    expect(m).not.toContain('_access_token_expires_at');
+  });
+  test('a collection without a token request of this kind is written as before', async () => {
+    const m = await dev([registration(), api()]);
+    expect(m).not.toContain('_access_token_expires_at');
+  });
 });

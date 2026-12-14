@@ -8,7 +8,7 @@ const R = (n, o) => ({ n, name: 'R' + n, group: 'G', folder: 'G', method: 'GET',
 
 describe('choices', () => {
   test('what a new file starts with; remembered settings, wrong ones ignored', () => {
-    expect(A.freshChoices()).toEqual({ fmt: 'devweb', mode: 'single', tt: 1, ll: 'info', wlm: true, lre: 'native', adv: { corr: true, param: true, auth: true, cmt: true }, out: [], name: '', names: {}, varNames: {}, values: {} });
+    expect(A.freshChoices()).toEqual({ fmt: 'devweb', mode: 'single', tt: 1, ll: 'info', wlm: true, lre: 'native', jwt: 'reuse', adv: { corr: true, param: true, auth: true, cmt: true }, out: [], name: '', names: {}, varNames: {}, values: {} });
     expect(A.freshChoices({ fmt: 'web-http', mode: 'multi', tt: 5, ll: 'debug', wlm: false, adv: { cmt: false } })).toMatchObject({ fmt: 'web-http', mode: 'multi', tt: 5, ll: 'debug', wlm: false, adv: { corr: true, cmt: false } });
     expect(A.freshChoices({ fmt: 'x', tt: 99, mode: 1 })).toMatchObject({ fmt: 'devweb', tt: 1, mode: 'single' });
   });
@@ -184,6 +184,27 @@ describe('JWT and DPoP signing choice (lre): shown beside Think time only for a 
       expect(base.map((x) => x[0])).not.toContain('lreEngine');
       expect(A.plainFields(kind, A.freshChoices({ fmt: 'web-http' }))).toEqual(base.concat([['lreEngine', 'native']]));
       expect(A.plainFields(kind, A.freshChoices({ fmt: 'devweb' })).map((x) => x[0])).not.toContain('lreEngine');
+    }
+  });
+});
+
+describe('access token choice (jwt): reuse until it expires, or a new JWT every iteration', () => {
+  test('jwtIn: a JWT helper among the files (VuGen lre_helpers.h or DevWeb jwt-helper.js)', () => {
+    expect(A.jwtIn({ files: [{ path: 'lre_helpers.h' }] })).toBe(true);
+    expect(A.jwtIn({ files: [{ path: 'jwt-helper.js' }] })).toBe(true);
+    expect(A.jwtIn({ files: [{ path: 'main.js' }] })).toBe(false);
+    expect(A.jwtIn(null)).toBe(false);
+  });
+  test('default reuse; wrong remembered values are ignored; kept for a changed file', () => {
+    expect(A.freshChoices().jwt).toBe('reuse');
+    expect(A.freshChoices({ jwt: 'every' }).jwt).toBe('every');
+    for (const v of ['EVERY', '', null, 1, true]) expect(A.freshChoices({ jwt: v }).jwt).toBe('reuse');
+    expect(A.keepSettings(A.freshChoices({ jwt: 'every' })).jwt).toBe('every');
+  });
+  test('only "every" is sent (the answer is unchanged otherwise), for both scripts and both tools', () => {
+    for (const kind of ['pm', 'jmx']) for (const fmt of ['web-http', 'devweb']) {
+      expect(A.plainFields(kind, A.freshChoices({ fmt })).map((x) => x[0])).not.toContain('jwtMode');
+      expect(A.plainFields(kind, A.freshChoices({ fmt, jwt: 'every' }))).toContainEqual(['jwtMode', 'every']);
     }
   });
 });

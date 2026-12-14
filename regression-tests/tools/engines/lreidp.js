@@ -18,12 +18,14 @@ const b64j = (s) => JSON.parse(Buffer.from(s, 'base64url').toString('utf8'));
  * opts.delayMs (0): every answer waits this long, so a run lasts as long as a real one (the renewal test)
  * stats.timeline: [seconds since the first request, path, status] for every answer
  * opts.noDpop (false): the token request needs no DPoP proof (a client assertion alone, as in the Script Studio proof)
+ * opts.bearer (false): the resource accepts "Authorization: Bearer <token>" (a token from the token endpoint) instead of DPoP
+ *   POST /register  a client registration: the body is a JWT signed by a known client (counted in stats.register)
  * opts.allowAssertionReuse (false): accept the same client assertion again. The primary JWT of a script is renewed every nine minutes and is
  *   sent by every iteration in between, so a script run with it needs this; a strict provider that refuses a replay would not.
  */
 function create(opts) {
   const skew = opts.skew === undefined ? 60 : opts.skew, maxLife = opts.maxLife || 900;
-  const stats = { token: { ok: 0, bad: 0 }, api: { ok: 0, bad: 0 }, pkce: { ok: 0, bad: 0 }, reasons: {}, assertions: new Set(), jkts: new Set(), challenges: new Set(), verifiers: new Set(), timeline: [] };
+  const stats = { token: { ok: 0, bad: 0 }, api: { ok: 0, bad: 0 }, pkce: { ok: 0, bad: 0 }, register: { ok: 0, bad: 0 }, reasons: {}, assertions: new Set(), jkts: new Set(), challenges: new Set(), verifiers: new Set(), timeline: [] };
   let t0 = 0;
   const seenAssertion = new Set(), seenProof = new Set(), bound = new Map(), codes = new Map();
   const fail = (where, reason) => { stats[where].bad++; stats.reasons[reason] = (stats.reasons[reason] || 0) + 1; return { ok: false, error: reason }; };
@@ -133,6 +135,25 @@ function create(opts) {
         stats.verifiers.add(v);
         stats.pkce.ok++;
         return send(200, { access_token: crypto.randomBytes(24).toString('hex'), token_type: 'Bearer', expires_in: 600 });
+      }
+      if (u.pathname === '/register' && req.method === 'POST') {
+        const p = body.trim().split('.');
+        let h, c;
+        try { h = b64j(p[0]); c = b64j(p[1]); } catch (e) { return send(400, fail('register', 'register_not_a_jwt')); }
+        const key = opts.clients[c.iss] && opts.clients[c.iss][h.kid];
+        if (!key) return send(401, fail('register', 'register_unknown_client'));
+        if (!crypto.verify('sha256', Buffer.from(p[0] + '.' + p[1]), { key, padding: crypto.constants.RSA_PKCS1_PSS_PADDING, saltLength: 32 }, Buffer.from(p[2] || '', 'base64url'))) return send(401, fail('register', 'register_signature'));
+        const now = Math.floor(Date.now() / 1000);
+        if (typeof c.exp !== 'number' || c.exp < now - skew) return send(401, fail('register', 'register_expired'));
+        stats.register.ok++;
+        return send(200, { registered: true });
+      }
+      if (opts.bearer && u.pathname.startsWith('/api/')) {
+        const a = String(req.headers['authorization'] || '').split(' ');
+        if (a[0] !== 'Bearer' || !a[1]) return send(401, fail('api', 'api_not_bearer_scheme'));
+        if (!bound.has(a[1])) return send(401, fail('api', 'api_unknown_token'));
+        stats.api.ok++;
+        return send(200, { ok: true });
       }
       if (u.pathname.startsWith('/api/')) {
         const a = String(req.headers['authorization'] || '').split(' ');

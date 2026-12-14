@@ -118,3 +118,12 @@ describe('the generators take the chosen server names', () => {
     expect(plain).toContain("const Api_Server = load.config.user.args[\"Api_Server\"] || 'api.shop.com';");
   });
 });
+
+describe('settingsOptions: jwtMode', () => {
+  const { settingsOptions } = require('../../src/core/scriptSettings');
+  test('only the exact value every is passed on', () => {
+    expect(settingsOptions({ jwtMode: 'every' }).jwtMode).toBe('every');
+    for (const v of ['EVERY', 'reuse', '', 'true', undefined, null, 1, ['every']]) expect(settingsOptions({ jwtMode: v })).not.toHaveProperty('jwtMode');
+    expect(settingsOptions({})).toEqual({});
+  });
+});

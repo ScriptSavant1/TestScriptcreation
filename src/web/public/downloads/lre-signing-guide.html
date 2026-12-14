@@ -112,6 +112,8 @@
   .copy { position: absolute; top: 0; right: 0; font: inherit; font-size: 12px; font-weight: 600; color: var(--muted); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 3px 9px; cursor: pointer; }
   .copy:hover { color: var(--brand); border-color: var(--brand); }
 
+  .fname { margin: 18px 0 -22px; font-family: "Cascadia Code", Consolas, monospace; font-size: 13px; font-weight: 700; color: var(--brand-text); position: relative; z-index: 1; }
+  h3 .pill { margin-left: 8px; vertical-align: 2px; }
   .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 0; padding: 0; list-style: none; max-width: none; }
   .chips li { margin: 0; }
   .chips a { display: block; padding: 4px 11px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); text-decoration: none; font-family: "Cascadia Code", Consolas, monospace; font-size: 13px; color: var(--text); }
@@ -166,7 +168,7 @@
   <a href="#keys">Which key goes where</a>
   <a href="#rules">Rules for every function</a>
   <a href="#functions">Functions</a>
-  <a href="#example">A whole example</a>
+  <a href="#example">Ready-to-paste scripts</a>
   <a href="#errors">Error lines</a>
   <a href="#limits">Limits</a>
 </nav>
@@ -178,7 +180,7 @@
 
 <details class="toc-m"><summary>On this page</summary><div>
   <a href="#start">What do you have?</a><a href="#case1">Case 1</a><a href="#case2">Case 2</a><a href="#case3">Case 3</a><a href="#case4">Case 4</a><a href="#case5">Case 5</a>
-  <a href="#setup">Set up</a><a href="#keys">Which key</a><a href="#rules">Rules</a><a href="#functions">Functions</a><a href="#example">Example</a><a href="#errors">Error lines</a><a href="#limits">Limits</a>
+  <a href="#setup">Set up</a><a href="#keys">Which key</a><a href="#rules">Rules</a><a href="#functions">Functions</a><a href="#example">Scripts</a><a href="#errors">Error lines</a><a href="#limits">Limits</a>
 </div></details>
 
 <h2 id="start">What do you have?</h2>
@@ -199,10 +201,23 @@
     <li>On the <b>Postman / Bruno</b> or <b>JMeter</b> page, add the collection (or test plan) and its environment file. The environment holds the private key text, the client id and the other values the script reads.</li>
     <li>Choose the script format: <span class="tag">VuGen Web HTTP/HTML</span> or <span class="tag">DevWeb</span>, then convert. The tool finds the signing code (jsrsasign, jose, JJWT, Nimbus and similar), reads the claims from the script and the environment, and writes the call: <code>lre_jwt_claims</code> in VuGen, <code>jwt-helper.js</code> in DevWeb.</li>
     <li>The private key text goes into a parameter, so no key is written into the script.</li>
-    <li>The token is kept and signed again <b>30 seconds before its own <code>exp</code></b>, at most every 9 minutes. When the server's token response has <code>expires_in</code>, the request that sent the JWT reads it and the token is signed again earlier if the server's lifetime is shorter.</li>
+    <li>Next to <b>Think time</b> choose <b>Access token</b>. <b>Reuse until it expires</b> is the default and what real users do. <b>New JWT every iteration</b> is for admin testing. Both are explained below.</li>
     <li>Download the ZIP and run it.</li>
   </ol>
-  <div class="check"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><div><b>Check it worked.</b> The token request passes (HTTP 200) and the next request that sends the token is not refused with 401. In a <span class="tag">VuGen</span> script the log has no line that starts with <code>lre:</code>; a problem there is always one such line, and it never holds a key, a password or a token (see <a href="#errors">Error lines</a>).</div></div>
+  <h4>Three different things</h4>
+  <p>The <b>client assertion JWT</b> is signed with your private key and proves who you are. It is sent to the token endpoint, and a strict server accepts each one only once. The <b>access token</b> is what the server answers with (<code>access_token</code>, with <code>expires_in</code>); every API call sends it. A <b>DPoP proof</b> is made for each request that carries one (Case 3). They are not the same and are never swapped for each other.</p>
+  <h4>Reuse until it expires (default)</h4>
+  <ul>
+    <li>The token request is sent only when there is no access token yet or the one you hold is about to run out: <b>60 seconds before its <code>expires_in</code></b> (half way for a lifetime of two minutes or less; 10 minutes when the answer has no <code>expires_in</code>). A new client assertion JWT is signed only then, so a strict server never sees one twice.</li>
+    <li><span class="tag">VuGen</span> The request is written once as <code>get_token()</code> in <code>globals.h</code>. When the token request is the first request, it is called at the end of <code>vuser_init</code> and at the top of <code>Action</code>. When it comes after another request (a registration, for example), it is called at its own place in <code>Action</code>, so what comes before it still runs first. This needs <b>Native</b> signing; with Built-in the token request is sent on every iteration.</li>
+    <li><span class="tag">DevWeb</span> The token request, its JWT and its transaction run inside a check on the access token and its expiry.</li>
+    <li>A JWT that another request sends (a registration, for example) is kept and signed again 30 seconds before its own <code>exp</code>, at most every 9 minutes. <code>expires_in</code> is read only from the token request's own answer.</li>
+  </ul>
+  <h4>New JWT every iteration (admin testing)</h4>
+  <p>The token request is sent on every iteration with a client assertion JWT signed for it, and no <code>get_token()</code> is written. Use it to test the token server itself, not to model users.</p>
+  <h4>Where the JWT is made</h4>
+  <p>The JWT is signed at the point where the request that needs it is sent, not once in <code>vuser_init</code>. The first access token is fetched in <code>vuser_init</code> only when the token request is the first request of the collection.</p>
+  <div class="check"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><div><b>Check it worked.</b> The token request passes (HTTP 200) and the next request that sends the token is not refused with 401. With <b>Reuse until it expires</b> there are fewer token requests than iterations; that is expected. In a <span class="tag">VuGen</span> script the log has no line that starts with <code>lre:</code>; a problem there is always one such line, and it never holds a key, a password or a token (see <a href="#errors">Error lines</a>).</div></div>
   </div>
 </section>
 
@@ -251,15 +266,17 @@
 <section class="case" id="case5">
   <header><span class="num">5</span><h3>A script you write by hand</h3><span class="pill hand">You write it</span></header>
   <div class="body">
+  <p>Choose how the script should behave, then copy the files from <a href="#example">Ready-to-paste scripts</a>. They are complete: <code>globals.h</code>, <code>vuser_init.c</code> and <code>Action.c</code>.</p>
+  <ul class="pick">
+    <li><a href="#scenario-a"><span class="k">Scenario A</span><span class="q">Reuse the access token until it expires</span><span class="a">What real users do. Use this for a load test.</span></a></li>
+    <li><a href="#scenario-b"><span class="k">Scenario B</span><span class="q">A new JWT and a new token on every iteration</span><span class="a">For admin testing of the token server only.</span></a></li>
+  </ul>
   <ol class="steps">
-    <li>Download <code>lre_helpers.h</code> from the PerfX portal (Help &rsaquo; Signing &rsaquo; <b>Download lre_helpers.h</b>), copy it into the script folder and add it to Solution Explorer &rsaquo; Extra Files. See <a href="#setup">Set up</a>.</li>
-    <li>Add <code>#include "lre_helpers.h"</code> to <code>globals.h</code>, after the product's own includes.</li>
-    <li>Put each key where it belongs (<a href="#keys">Which key goes where</a>). A key in a file is read once in <code>vuser_init</code> with <a href="#lre_key_file"><code>lre_key_file</code></a>; key text is kept in a parameter.</li>
-    <li>Make the token right before the request that sends it. For your own claims add them with <code>lre_claim_text</code> and its relatives, then call <code>lre_jwt_claims</code>. For the usual client assertion use <code>lre_jwt</code>; for DPoP use <code>lre_dpop</code>; for PKCE use <code>lre_pkce</code>. Send the result as <code>{name}</code>.</li>
-    <li>If the same token request runs in every iteration, write it once in a function and reuse the access token with <a href="#lre_token_needed"><code>lre_token_needed</code> and <code>lre_token_save</code></a>.</li>
-    <li>See <a href="#example">A whole example</a> for the pieces in one script.</li>
+    <li>Copy <code>lre_helpers.h</code> into the script folder and add it, and your key file, to Extra Files (<a href="#setup">Set up</a>).</li>
+    <li>Paste the three files of the scenario you chose and replace the example values: the client id, the token address, the scope, the key id, the key file name and your API request.</li>
+    <li>Run one Vuser for one iteration.</li>
   </ol>
-  <div class="check"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><div><b>Check it worked.</b> Every <code>lre_</code> call returns <code>0</code>; stop the iteration when one does not (the examples below show how). Then run one Vuser: the token request passes and the log has no <code>lre:</code> line.</div></div>
+  <div class="check"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><div><b>Check it worked.</b> The token request passes, the next request is not refused with 401, and the log has no line that starts with <code>lre:</code>. In Scenario A there are fewer token requests than iterations; in Scenario B there is one for each.</div></div>
   </div>
 </section>
 
@@ -424,25 +441,31 @@ if (lre_jwt_claims("jwt", "my-key-id", "private_key") != 0) {
 <p>Saves a new pair in the parameters <code>pkce_verifier</code> and <code>pkce_challenge</code> (method S256).</p>
 </div>
 
-<h2 id="example">A whole example: token, then an API call with DPoP</h2>
-<div class="code"><pre><code>vuser_init()
-{
-    if (lre_key_file("private_key", "client_signing.pem", lr_unmask("&lt;masked password&gt;")) != 0) {
-        lr_exit(LR_EXIT_VUSER, LR_FAIL);
-    }
-    return 0;
-}
+<h2 id="example">Ready-to-paste scripts</h2>
+<p>Replace the values in the examples: <code>my-client-id</code>, <code>https://auth.example.com/token</code>, <code>accounts:read</code>, <code>my-key-id</code>, <code>client_signing.pem</code> and the API request. If the key is text instead of a file, leave out <code>lre_key_file</code> and let the parameter <code>private_key</code> hold the key text (a key with a password needs <code>lre_key_file</code>).</p>
 
-Action()
-{
-    lre_jwt("jwt", "my-client-id", "https://auth.example.com/token", "accounts:read",
-            "my-key-id", "private_key");
+<h3 id="scenario-a">Scenario A: reuse the access token until it expires <span class="pill auto">for load tests</span></h3>
+<p>The token request is written once, as <code>get_token()</code>. It is called at the end of <code>vuser_init</code> and at the top of <code>Action</code>, and it sends the request only when there is no token or the token is about to run out. A new JWT is signed only then. Native signing.</p>
+<p class="fname">globals.h</p>
+<div class="code"><pre><code>#ifndef _GLOBALS_H
+#define _GLOBALS_H
 
-    lre_dpop("proof", "https://auth.example.com/token", "POST", "");
-    web_add_header("DPoP", "{proof}");
-    web_reg_save_param_json("ParamName=access_token", "QueryString=$.access_token", LAST);
-    web_reg_save_param_json("ParamName=_jwt_expires_in", "QueryString=$.expires_in",
-        "NotFound=Warning", LAST);
+#include "lrun.h"
+#include "web_api.h"
+#include "lrw_custom_body.h"
+
+#include "lre_helpers.h"
+
+/* The access token. Sends the token request only when there is no token yet or the one in {access_token}
+   is about to run out (60 seconds before its expires_in). A new JWT is signed only then. */
+int get_token()
+{
+    if (!lre_token_needed()) return 0;
+
+    if (lre_jwt_every_call("jwt", "my-client-id", "https://auth.example.com/token",
+                           "accounts:read", "my-key-id", "private_key") != 0) return -1;
+
+    lr_start_transaction("Get_token");
     web_submit_data("token",
         "Action=https://auth.example.com/token",
         "Method=POST",
@@ -452,15 +475,105 @@ Action()
         "Name=client_assertion_type", "Value=urn:ietf:params:oauth:client-assertion-type:jwt-bearer", ENDITEM,
         "Name=client_assertion", "Value={jwt}", ENDITEM,
         LAST);
-    lre_jwt_expiry();
+    lr_end_transaction("Get_token", LR_AUTO);
 
-    lre_dpop("proof", "https://api.example.com/accounts", "GET", "{access_token}");
-    web_add_header("Authorization", "DPoP {access_token}");
-    web_add_header("DPoP", "{proof}");
+    return lre_token_save();      /* reads access_token and expires_in from the answer */
+}
+
+#endif</code></pre></div>
+<p class="fname">vuser_init.c</p>
+<div class="code"><pre><code>vuser_init()
+{
+    /* the signing key, read once for this Vuser (add client_signing.pem to Extra Files) */
+    if (lre_key_file("private_key", "client_signing.pem", "") != 0) {
+        lr_exit(LR_EXIT_VUSER, LR_FAIL);
+    }
+
+    get_token();                  /* the first access token */
+    return 0;
+}</code></pre></div>
+<p class="fname">Action.c</p>
+<div class="code"><pre><code>Action()
+{
+    /* sends the token request only when the token is about to run out */
+    if (get_token() != 0) lr_exit(LR_EXIT_ITERATION_AND_CONTINUE, LR_FAIL);
+
+    lr_start_transaction("Accounts");
+    web_add_header("Authorization", "Bearer {access_token}");
     web_url("accounts", "URL=https://api.example.com/accounts", "Mode=HTTP", LAST);
+    lr_end_transaction("Accounts", LR_AUTO);
 
     return 0;
 }</code></pre></div>
+
+<p><b>The token request must run after another request, such as a registration.</b> Leave <code>get_token();</code> out of <code>vuser_init</code> and call it in <code>Action</code> at that place:</p>
+<p class="fname">Action.c (registration first)</p>
+<div class="code"><pre><code>Action()
+{
+    lr_start_transaction("Registration");
+    /* ... your registration request, with its own JWT made by lre_jwt_every_call ... */
+    lr_end_transaction("Registration", LR_AUTO);
+
+    /* the token request runs after the registration; it is sent only when the token is about to run out */
+    if (get_token() != 0) lr_exit(LR_EXIT_ITERATION_AND_CONTINUE, LR_FAIL);
+
+    lr_start_transaction("Accounts");
+    web_add_header("Authorization", "Bearer {access_token}");
+    web_url("accounts", "URL=https://api.example.com/accounts", "Mode=HTTP", LAST);
+    lr_end_transaction("Accounts", LR_AUTO);
+
+    return 0;
+}</code></pre></div>
+
+<p><b>The API needs DPoP.</b> Add a proof before each API request, as in this part of <code>Action.c</code>. The token request in <code>get_token()</code> needs one too when the server asks for it: add <code>lre_dpop("proof", "https://auth.example.com/token", "POST", "");</code> and <code>web_add_header("DPoP", "{proof}");</code> before <code>web_submit_data</code>.</p>
+<p class="fname">Action.c (part)</p>
+<div class="code"><pre><code>    /* DPoP: one proof right before each request that carries one, never sent twice */
+    lre_dpop("proof", "https://api.example.com/accounts", "GET", "{access_token}");
+    web_add_header("Authorization", "DPoP {access_token}");
+    web_add_header("DPoP", "{proof}");</code></pre></div>
+
+
+<h3 id="scenario-b">Scenario B: a new JWT every iteration <span class="pill hand">admin testing</span></h3>
+<p>No <code>globals.h</code> function. Each iteration signs a new JWT and sends the token request. Use it to test the token server, not to model users. <code>globals.h</code> is the one of your script with <code>#include "lre_helpers.h"</code> after the product's includes.</p>
+<p class="fname">vuser_init.c</p>
+<div class="code"><pre><code>vuser_init()
+{
+    /* the signing key, read once for this Vuser (add client_signing.pem to Extra Files) */
+    if (lre_key_file("private_key", "client_signing.pem", "") != 0) {
+        lr_exit(LR_EXIT_VUSER, LR_FAIL);
+    }
+    return 0;
+}</code></pre></div>
+<p class="fname">Action.c</p>
+<div class="code"><pre><code>Action()
+{
+    /* a new JWT and a new token request on every iteration */
+    if (lre_jwt_every_call("jwt", "my-client-id", "https://auth.example.com/token",
+                           "accounts:read", "my-key-id", "private_key") != 0) {
+        lr_exit(LR_EXIT_ITERATION_AND_CONTINUE, LR_FAIL);
+    }
+
+    lr_start_transaction("Get_token");
+    web_reg_save_param_json("ParamName=access_token", "QueryString=$.access_token", LAST);
+    web_submit_data("token",
+        "Action=https://auth.example.com/token",
+        "Method=POST",
+        "Mode=HTTP",
+        ITEMDATA,
+        "Name=grant_type", "Value=client_credentials", ENDITEM,
+        "Name=client_assertion_type", "Value=urn:ietf:params:oauth:client-assertion-type:jwt-bearer", ENDITEM,
+        "Name=client_assertion", "Value={jwt}", ENDITEM,
+        LAST);
+    lr_end_transaction("Get_token", LR_AUTO);
+
+    lr_start_transaction("Accounts");
+    web_add_header("Authorization", "Bearer {access_token}");
+    web_url("accounts", "URL=https://api.example.com/accounts", "Mode=HTTP", LAST);
+    lr_end_transaction("Accounts", LR_AUTO);
+
+    return 0;
+}</code></pre></div>
+
 
 <h2 id="errors">Error lines</h2>
 <div class="tw"><table>

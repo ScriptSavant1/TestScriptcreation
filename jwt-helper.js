@@ -218,8 +218,12 @@ function useSigningKeyFile(paramName, filePath, password) {
   }
 }
 
-function getJwtToken(params, claimMap) {
-  if (load.global.jwt_Token && Date.now() < load.global.jwt_expires_at) {
+/**
+ * fresh = true: a JWT for one use (a request's own JWT, the one sent to fetch an access token): it is neither taken from the kept one
+ * nor kept, so the primary JWT and its renewal time stay as they were and no JWT is sent twice.
+ */
+function getJwtToken(params, claimMap, fresh) {
+  if (!fresh && load.global.jwt_Token && Date.now() < load.global.jwt_expires_at) {
     return load.global.jwt_Token; // Return cached token
   }
 
@@ -266,6 +270,8 @@ function getJwtToken(params, claimMap) {
     "private_key",
     "signing_private_key",
   );
+
+  if (fresh) return generateJWT(header, payload, prvkey);
 
   load.global.jwt_Token = generateJWT(header, payload, prvkey);
   load.global.jwt_expires_at = Date.now() + 9 * 60 * 1000; // Refresh at 9 min

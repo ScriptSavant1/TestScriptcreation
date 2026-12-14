@@ -2198,8 +2198,12 @@ ${audLine}        load.global.${jwtOutVar} = ${tokenCall};
     `
         : "";
 
+    // "a new JWT every iteration" (admin testing): the primary JWT of the token request is signed again at the start of every iteration
+    const everyJwt = this.hasJwt && this.options.jwtMode === "every" && this._tokenRequestFound() && this.requestSendsPrimaryJwt(this._tokenRequestFound())
+      ? "\n    load.global.jwt_expires_at = 0;   // new JWT every iteration (JWT mode: every iteration)\n"
+      : "";
     let code = `load.action('Action', async function() {
-${jwtRefreshBlock}${dpopProofBlock}${paramsHeaderBlock}${this._digestUsers()}
+${everyJwt}${jwtRefreshBlock}${dpopProofBlock}${paramsHeaderBlock}${this._digestUsers()}
 `;
 
     if (this.options.groupByFolder && this.options.useTransactions) {
@@ -2235,10 +2239,12 @@ ${jwtRefreshBlock}${dpopProofBlock}${paramsHeaderBlock}${this._digestUsers()}
       const tx = this.requestTxMap.get(request);
       const txVar = tx ? tx.txVar : null;
 
-      if (txVar) code += `\n    ${txVar}.start();\n`;
-      code += this.generateRequestCode(request, 1);
+      let one = "";
+      if (txVar) one += `\n    ${txVar}.start();\n`;
+      one += this.generateRequestCode(request, 1);
       if (txVar)
-        code += `\n    ${txVar}.stop(load.TransactionStatus.Passed);`;
+        one += `\n    ${txVar}.stop(load.TransactionStatus.Passed);`;
+      code += this._guardToken(request, one);
 
       // Think time between steps — none after the last one; load.thinkTime follows the Runtime Settings
       if (this.options.thinkTime > 0 && index < this.requests.length - 1) {
@@ -2395,9 +2401,11 @@ ${jwtRefreshBlock}${dpopProofBlock}${paramsHeaderBlock}${this._digestUsers()}
       const tx = this.requestTxMap.get(request);
       const txVar = tx ? tx.txVar : null;
 
-      if (txVar) code += `\n    ${txVar}.start();\n`;
-      code += this.generateRequestCode(request, 1);
-      if (txVar) code += `\n    ${txVar}.stop(load.TransactionStatus.Passed);`;
+      let one = "";
+      if (txVar) one += `\n    ${txVar}.start();\n`;
+      one += this.generateRequestCode(request, 1);
+      if (txVar) one += `\n    ${txVar}.stop(load.TransactionStatus.Passed);`;
+      code += this._guardToken(request, one);
 
       // Think time between steps — none after the last one; load.thinkTime follows the Runtime Settings
       if (this.options.thinkTime > 0 && index < this.requests.length - 1) {
@@ -2483,7 +2491,7 @@ ${jwtRefreshBlock}${dpopProofBlock}${paramsHeaderBlock}${this._digestUsers()}
         code += `\n${this.indent(`load.global.${safeOv} = getJwtTokenFromMap(${cmJson}, ${paramsVar});`, indentLevel)}`;
       } else {
         // Standard claim set — use getJwtToken
-        code += `\n${this.indent(`load.global.${safeOv} = getJwtToken(${paramsVar}, ${cmJson});`, indentLevel)}`;
+        code += `\n${this.indent(`load.global.${safeOv} = getJwtToken(${paramsVar}, ${cmJson}, true);`, indentLevel)}`;
       }
     }
 
@@ -2521,7 +2529,16 @@ ${jwtRefreshBlock}${dpopProofBlock}${paramsHeaderBlock}${this._digestUsers()}
 
     // The token response may say how long it lives: then the primary JWT is renewed at that time, never later than nine minutes
     // ; it only brings the renewal earlier. Without a usable expires_in jwt_expires_at stays as it was set at signing.
-    if (sendsJwt) {
+    if (this._reusesToken(request)) {
+      // the access token is kept until it is about to run out: 60 s before expires_in (half-way for a short lifetime, 10 minutes when the answer has none)
+      const expVar = `_tokenExpiresIn_${seqNum}`;
+      code += `
+${this.indent(`let ${expVar} = NaN;`, indentLevel)}`;
+      code += `
+${this.indent(`try { ${expVar} = parseInt(JSON.parse(String(${responseVar}.body)).expires_in, 10); } catch (e) { /* not JSON: no lifetime */ }`, indentLevel)}`;
+      code += `
+${this.indent(`load.global._access_token_expires_at = load.global.access_token ? Date.now() + (${expVar} > 0 ? (${expVar} > 120 ? ${expVar} - 60 : Math.floor(${expVar} / 2)) : 600) * 1000 : 0;`, indentLevel)}`;
+    } else if (sendsJwt && /grant_type/.test(JSON.stringify(request.body || null))) {
       const expVar = `_jwtExpiresIn_${seqNum}`;
       // the body text is read here (jsonBody logs an engine error when the answer is not JSON)
       code += `
@@ -2554,6 +2571,53 @@ ${this.indent(`if (${expVar} > 0) load.global.jwt_expires_at = Math.min(load.glo
   _primaryJwtVar(cm, fallback) {
     const lib = /jsrsasign|kjur|cryptojs|jsonwebtoken|jose|forge|jsbn/i;
     return (cm && cm.output) || (this.jwtVarNames || []).find((v) => v && !lib.test(v)) || fallback;
+  }
+
+  /**
+   * The one request that fetches the access token (client_credentials), wherever it sits: it sends a JWT in its body — the primary one
+   * (then nothing else sends it) or its own per-request JWT — and its answer gives access_token. No other request may fetch a token or send
+   * that JWT, and nothing in it may change between iterations. Same rule as the VuGen converter's _findTokenRequest.
+   */
+  _tokenRequestFound() {
+    if (this._tokenFoundCache !== undefined) return this._tokenFoundCache;
+    this._tokenFoundCache = this._findTokenRequest();
+    return this._tokenFoundCache;
+  }
+
+  _findTokenRequest() {
+    if (!this.hasJwt || this.hasNtlm || (this.options.setupRequests || []).length) return null;
+    const requests = this.requests || [];
+    if (requests.length < 2) return null;
+    const sent = (r) => JSON.stringify([r.url, (r.headers || []).filter((h) => !/^dpop(-pf)?$/i.test(String(h.key || "").trim())), r.body, r.auth]);
+    const tokens = requests.filter((r) => /grant_type/.test(sent(r)));
+    if (tokens.length !== 1) return null;
+    const token = tokens[0];
+    if (!/grant_type(=|"\s*,\s*"value"\s*:\s*")client_credentials/.test(sent(token))) return null;
+    const own = this.perRequestJwt && this.perRequestJwt.get(token.name);
+    const ownVar = own && own.outputvar;
+    const sendsOwn = !!ownVar && sent(token).includes("{{" + ownVar + "}}");
+    if (!this.requestSendsPrimaryJwt(token) && !sendsOwn) return null;
+    if (!sendsOwn && this.perRequestJwt && this.perRequestJwt.size) return null;
+    if ((token.preScripts || []).length || (token.postScripts || []).length) return null;
+    if (this.perRequestVars && [...this.perRequestVars.keys()].some((v) => this.requestUsesVar(token, v))) return null;
+    const auth = requestAuth(token, this.collection);
+    if (auth && auth.kind === "digest") return null;
+    // the answer must give the access token, under the name the other requests read
+    if (!this.getProducedCorrelations(token).some((c) => this.sanitizeVarName(c.name) === "access_token")) return null;
+    const jwtVars = sendsOwn ? [ownVar] : (this.jwtVarNames || []).filter(Boolean);
+    return requests.some((r) => r !== token && jwtVars.some((v) => sent(r).includes("{{" + v + "}}"))) ? null : token;
+  }
+
+  /** The token request is sent only when the access token is about to run out (the default); "every" sends it on every iteration. */
+  _reusesToken(request) {
+    return this.options.jwtMode !== "every" && !!request && request === this._tokenRequestFound();
+  }
+
+  /** Code of the token request and its transaction, inside the check that skips it while the access token is still good. */
+  _guardToken(request, text) {
+    if (!this._reusesToken(request)) return text;
+    return "\n    // The access token is reused until it is about to run out (60 s before expires_in); the request, its JWT and its transaction run only then\n" +
+      "    if (!load.global.access_token || Date.now() >= (load.global._access_token_expires_at || 0)) {" + text + "\n    }";
   }
 
   /** True for a request that sends the primary JWT (the one kept in load.global and renewed by jwt_expires_at), not a request's own JWT. */
@@ -2817,7 +2881,7 @@ ${this.indent(`if (${expVar} > 0) load.global.jwt_expires_at = Math.min(load.glo
     }
 
     // the request that sends the primary JWT keeps its response body, to read expires_in (no extractor: a response without it is no error)
-    if (this.requestSendsPrimaryJwt(request)) options.returnBody = true;
+    if (this._reusesToken(request) || (this.requestSendsPrimaryJwt(request) && /grant_type/.test(JSON.stringify(request.body || null)))) options.returnBody = true;
 
     // Add AWS signing if needed
     const authConfig = this.findAuthConfig(request);

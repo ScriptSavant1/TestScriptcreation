@@ -9,6 +9,7 @@
  *     serverNames  JSON { server: name } — the server as the preview lists it (host, or host:port)
  *     values       JSON { variable: value } — a value given on the page for a variable the requests send
  *     lreEngine    "native" = JWT / DPoP / PKCE signed with the product's own OpenSSL library only: no lre-utils.dat, no fallback (VuGen scripts); "auto" = the same with the built-in path as the fallback (lre-utils.dat kept); absent = the built-in text only
+ *     jwtMode      "every" = the token request is sent on every iteration with a JWT signed for it (admin testing); absent = the access token is reused until its expires_in
  *   applyValues(collection, environmentVars, values) → environmentVars
  *                                    each given value goes where the script reads it: the collection's / test plan's own
  *                                    variable when it has one (the environment only fills gaps), else the environment;
@@ -102,6 +103,9 @@ function settingsOptions(body) {
   if (vars) out.varNames = vars;
   // the JWT / DPoP engine: only the exact value auto turns the native OpenSSL path on; anything else, or nothing, is the built-in text as before
   if (b.lreEngine === "native" || b.lreEngine === "auto") out.lreEngine = b.lreEngine;
+  // how the JWT and the access token are renewed: only the exact value every means "a new JWT and a new token request on every iteration"
+  // (admin testing); anything else, or nothing, is the default: the access token is reused until its expires_in
+  if (b.jwtMode === "every") out.jwtMode = "every";
   // which uploaded file signs the JWT: a file name, or "none"; absent = decided by the file names (core/certFiles.js)
   if (typeof b.signingKey === "string" && b.signingKey && b.signingKey.length <= 200) out.signingKey = b.signingKey;
   return out;

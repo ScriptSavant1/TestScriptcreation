@@ -36,7 +36,7 @@
     var p = prefs || {}, ok = function (v, list, d) { return list.indexOf(v) >= 0 ? v : d; };
     return {
       fmt: ok(p.fmt, ["devweb", "web-http"], "devweb"), mode: ok(p.mode, ["single", "multi"], "single"), tt: ok(p.tt, [1, 2, 3, 5], 1),
-      ll: ok(p.ll, ["info", "debug"], "info"), wlm: p.wlm !== false, lre: ok(p.lre, ["builtin", "native"], "native"),
+      ll: ok(p.ll, ["info", "debug"], "info"), wlm: p.wlm !== false, lre: ok(p.lre, ["builtin", "native"], "native"), jwt: ok(p.jwt, ["reuse", "every"], "reuse"),
       adv: { corr: (p.adv || {}).corr !== false, param: (p.adv || {}).param !== false, auth: (p.adv || {}).auth !== false, cmt: (p.adv || {}).cmt !== false },
       out: [], name: "", names: {}, varNames: {}, values: {},
     };
@@ -171,6 +171,8 @@
   // the plain fields, in the order the page always sent them
   function plainFields(kind, c) {
     var lre = c.lre === "native" && c.fmt === "web-http" ? [["lreEngine", "native"]] : [];   // JWT / DPoP signed with the product's own OpenSSL library (VuGen scripts)
+    // JWT mode: only "every" (a new JWT and a new token request on every iteration, admin testing) is sent; the default is the access token reused until it expires
+    if (c.jwt === "every") lre = lre.concat([["jwtMode", "every"]]);
     if (kind === "jmx") return [["protocol", c.fmt], ["thinkTime", c.tt], ["generateWlmExcel", c.wlm], ["mode", c.mode], ["useTransactions", "true"], ["useCorrelation", "true"], ["useParameterization", "true"], ["useAuthentication", "true"], ["addComments", "true"]].concat(lre);
     return [["protocol", c.fmt], ["mode", c.mode], ["thinkTime", c.tt], ["logLevel", c.ll], ["useCorrelation", c.adv.corr], ["useParameterization", c.adv.param], ["useAuthentication", c.adv.auth], ["addComments", c.adv.cmt]].concat(lre);
   }
@@ -272,8 +274,10 @@
     return out + esc(l.slice(at));
   }
   // a script that signs a JWT or a DPoP proof has lre_helpers.h in its files (written only when a helper is called): only then is there a signing choice
+  // the answer holds a JWT helper: VuGen lre_helpers.h or DevWeb jwt-helper.js (the choice of how the access token is renewed is shown then)
+  function jwtIn(preview) { return !!(preview && (preview.files || []).some(function (f) { return /(^|\/)(lre_helpers\.h|jwt-helper\.js)$/i.test(f.path); })); }
   function signsIn(preview) { return !!(preview && (preview.files || []).some(function (f) { return /(^|\/)lre_helpers\.h$/i.test(f.path); })); }
-  var api = { signsIn: signsIn, zipName: zipName, signingOf: signingOf, usesFor: usesFor, esc: esc, plural: plural, serverKey: serverKey, cleanName: cleanName, freshChoices: freshChoices, keepSettings: keepSettings, filterRequests: filterRequests, groupRequests: groupRequests, stateOf: stateOf, needed: needed, tgText: tgText, mainFiles: mainFiles, fileOf: fileOf, tabFiles: tabFiles, fileGroups: fileGroups, codeRange: codeRange, valueGroups: valueGroups, sourceOf: sourceOf, howOf: howOf, domainNames: domainNames, shortAddress: shortAddress, choiceFields: choiceFields, plainFields: plainFields, errorText: errorText, readAs: readAs, usesFor: usesFor, placeAdded: placeAdded, colorLine: colorLine };
+  var api = { signsIn: signsIn, jwtIn: jwtIn, zipName: zipName, signingOf: signingOf, usesFor: usesFor, esc: esc, plural: plural, serverKey: serverKey, cleanName: cleanName, freshChoices: freshChoices, keepSettings: keepSettings, filterRequests: filterRequests, groupRequests: groupRequests, stateOf: stateOf, needed: needed, tgText: tgText, mainFiles: mainFiles, fileOf: fileOf, tabFiles: tabFiles, fileGroups: fileGroups, codeRange: codeRange, valueGroups: valueGroups, sourceOf: sourceOf, howOf: howOf, domainNames: domainNames, shortAddress: shortAddress, choiceFields: choiceFields, plainFields: plainFields, errorText: errorText, readAs: readAs, usesFor: usesFor, placeAdded: placeAdded, colorLine: colorLine };
   if (typeof document === "undefined") return api;
 
   // ── the page ──
@@ -293,7 +297,7 @@
   function load(k) { try { return JSON.parse(localStorage.getItem(k) || "{}") || {}; } catch (e) { return {}; } }
   function save(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage blocked */ } }
   ui.hide = ui.hide || {}; ui.fold = ui.fold || {}; ui.vfold = ui.vfold || { collection: 1, environment: 1, data: 1, builtin: 1 };
-  var NAMES = { pm: { fmt: "setProto", mode: "setMode", tt: "setTT", ll: "setLL", lre: "setLreNative" }, jmx: { fmt: "setJmxProto", mode: "setJmxMode", tt: "setJmxTT", wlm: "setJmxWlm", lre: "setJmxLreNative" } }, ADV = { corr: "opt-corr", param: "opt-param", auth: "opt-auth", cmt: "opt-cmt" };
+  var NAMES = { pm: { fmt: "setProto", mode: "setMode", tt: "setTT", ll: "setLL", lre: "setLreNative", jwt: "setJwtMode" }, jmx: { fmt: "setJmxProto", mode: "setJmxMode", tt: "setJmxTT", wlm: "setJmxWlm", lre: "setJmxLreNative", jwt: "setJmxJwtMode" } }, ADV = { corr: "opt-corr", param: "opt-param", auth: "opt-auth", cmt: "opt-cmt" };
   function startChoices(kind) {
     var p = { adv: {} }; Object.keys(NAMES[kind]).forEach(function (k) { p[k] = prefs[NAMES[kind][k]]; });
     if (kind === "pm") Object.keys(ADV).forEach(function (k) { p.adv[k] = prefs[ADV[k]]; });
@@ -574,6 +578,7 @@
       '<div class="cx-tools"><span class="cx-set"><span class="cx-lbl">Format</span>' + seg("fmt", [["web-http", "<i>C</i>Web HTTP/HTML", FT[kind]["web-http"]], ["devweb", "<i>JS</i>DevWeb", FT[kind].devweb]], t.c.fmt, "Script format") + '</span><span class="cx-set"><span class="cx-lbl">Scripts</span>' +
       seg("mode", kind === "pm" ? [["single", "Single"], ["multi", "Multi-script", "One script per top-level folder"]] : [["single", "Single"], ["multi", "Per thread group"]], t.c.mode, "Script mode") + '</span><span class="cx-set"><span class="cx-lbl" title="The pause between steps">Think time</span>' + seg("tt", [[1, "1 s"], [2, "2 s"], [3, "3 s"], [5, "5 s"]], t.c.tt, "Think time: the pause between steps") + '</span>' +
       (t.c.fmt === "web-http" && signsIn(P(kind)) ? '<span class="cx-set" title="Native signs with the OpenSSL library VuGen already has: much faster, and the script needs no extra file. Built-in signs with its own JavaScript file (lre-utils.dat), as before."><span class="cx-lbl">JWT and DPoP signing</span>' + seg("lre", [["native", "Native"], ["builtin", "Built-in"]], t.c.lre, "JWT and DPoP signing") + "</span>" : "") +
+      (jwtIn(P(kind)) ? '<span class="cx-set" title="Reuse: the access token is kept until its expires_in runs out and the JWT is signed again only to fetch a new one (what real users do). New JWT every iteration: the token request is sent on every iteration with a new JWT (for admin testing)."><span class="cx-lbl">Access token</span>' + seg("jwt", [["reuse", "Reuse until it expires"], ["every", "New JWT every iteration"]], t.c.jwt, "Access token and JWT") + "</span>" : "") +
       '<span class="cx-grow"></span><button type="button" class="ds-btn ds-btn-sm" data-dlg="sett">' + i("sliders") + "Settings</button></div>";
   }
   function noticesHtml(kind) {
