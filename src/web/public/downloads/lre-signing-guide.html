@@ -86,6 +86,7 @@
   .pill { font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 999px; white-space: nowrap; }
   .pill.auto { background: var(--ok-soft); color: var(--ok); }
   .pill.hand { background: var(--warn-soft); color: var(--warn); }
+  .small { font-size: 14.5px; color: var(--muted); }
   .tag { font-size: 11.5px; font-weight: 700; padding: 1px 7px; border-radius: 6px; background: var(--brand-soft); color: var(--brand-text); white-space: nowrap; vertical-align: 1px; }
 
   ol.steps { list-style: none; counter-reset: s; padding: 0; margin: 12px 0; }
@@ -165,10 +166,10 @@
   <a href="#case5">5. A script you write</a>
   <h2>Reference</h2>
   <a href="#setup">Set up</a>
+  <a href="#example">Ready-to-paste scripts</a>
   <a href="#keys">Which key goes where</a>
   <a href="#rules">Rules for every function</a>
   <a href="#functions">Functions</a>
-  <a href="#example">Ready-to-paste scripts</a>
   <a href="#errors">Error lines</a>
   <a href="#limits">Limits</a>
 </nav>
@@ -180,7 +181,7 @@
 
 <details class="toc-m"><summary>On this page</summary><div>
   <a href="#start">What do you have?</a><a href="#case1">Case 1</a><a href="#case2">Case 2</a><a href="#case3">Case 3</a><a href="#case4">Case 4</a><a href="#case5">Case 5</a>
-  <a href="#setup">Set up</a><a href="#keys">Which key</a><a href="#rules">Rules</a><a href="#functions">Functions</a><a href="#example">Scripts</a><a href="#errors">Error lines</a><a href="#limits">Limits</a>
+  <a href="#setup">Set up</a><a href="#example">Scripts</a><a href="#keys">Which key</a><a href="#rules">Rules</a><a href="#functions">Functions</a><a href="#errors">Error lines</a><a href="#limits">Limits</a>
 </div></details>
 
 <h2 id="start">What do you have?</h2>
@@ -204,19 +205,12 @@
     <li>Next to <b>Think time</b> choose <b>Access token</b>. <b>Reuse until it expires</b> is the default and what real users do. <b>New JWT every iteration</b> is for admin testing. Both are explained below.</li>
     <li>Download the ZIP and run it.</li>
   </ol>
-  <h4>Three different things</h4>
-  <p>The <b>client assertion JWT</b> is signed with your private key and proves who you are. It is sent to the token endpoint, and a strict server accepts each one only once. The <b>access token</b> is what the server answers with (<code>access_token</code>, with <code>expires_in</code>); every API call sends it. A <b>DPoP proof</b> is made for each request that carries one (Case 3). They are not the same and are never swapped for each other.</p>
-  <h4>Reuse until it expires (default)</h4>
+  <p><b>Access token</b> has two choices:</p>
   <ul>
-    <li>The token request is sent only when there is no access token yet or the one you hold is about to run out: <b>60 seconds before its <code>expires_in</code></b> (half way for a lifetime of two minutes or less; 10 minutes when the answer has no <code>expires_in</code>). A new client assertion JWT is signed only then, so a strict server never sees one twice.</li>
-    <li><span class="tag">VuGen</span> The request is written once as <code>get_token()</code> in <code>globals.h</code>. When the token request is the first request, it is called at the end of <code>vuser_init</code> and at the top of <code>Action</code>. When it comes after another request (a registration, for example), it is called at its own place in <code>Action</code>, so what comes before it still runs first. This needs <b>Native</b> signing; with Built-in the token request is sent on every iteration.</li>
-    <li><span class="tag">DevWeb</span> The token request, its JWT and its transaction run inside a check on the access token and its expiry.</li>
-    <li>A JWT that another request sends (a registration, for example) is kept and signed again 30 seconds before its own <code>exp</code>, at most every 9 minutes. <code>expires_in</code> is read only from the token request's own answer.</li>
+    <li><b>Reuse until it expires</b> (default, for load tests). The token request is sent only when there is no token or it is about to run out: 60 seconds before its <code>expires_in</code> (half way for two minutes or less; 10 minutes without <code>expires_in</code>). A new JWT is signed only then. <span class="tag">VuGen</span> needs Native signing: the request is <code>get_token()</code> in <code>globals.h</code>, called in <code>vuser_init</code> and at the top of <code>Action</code> when it is the first request, else at its own place in <code>Action</code> (after a registration, for example). With Built-in signing it is sent on every iteration. <span class="tag">DevWeb</span> runs the request inside a check on the token and its expiry.</li>
+    <li><b>New JWT every iteration</b> (admin testing of the token server). The token request is sent on every iteration with a newly signed JWT.</li>
   </ul>
-  <h4>New JWT every iteration (admin testing)</h4>
-  <p>The token request is sent on every iteration with a client assertion JWT signed for it, and no <code>get_token()</code> is written. Use it to test the token server itself, not to model users.</p>
-  <h4>Where the JWT is made</h4>
-  <p>The JWT is signed at the point where the request that needs it is sent, not once in <code>vuser_init</code>. The first access token is fetched in <code>vuser_init</code> only when the token request is the first request of the collection.</p>
+  <p class="small">A JWT that another request sends (a registration) is kept and signed again 30 seconds before its own <code>exp</code>, at most every 9 minutes. <code>expires_in</code> is read only from the token request's answer. The client assertion JWT (your proof of identity, accepted once by a strict server), the access token and a DPoP proof (Case 3) are three different things.</p>
   <div class="check"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><div><b>Check it worked.</b> The token request passes (HTTP 200) and the next request that sends the token is not refused with 401. With <b>Reuse until it expires</b> there are fewer token requests than iterations; that is expected. In a <span class="tag">VuGen</span> script the log has no line that starts with <code>lre:</code>; a problem there is always one such line, and it never holds a key, a password or a token (see <a href="#errors">Error lines</a>).</div></div>
   </div>
 </section>
@@ -286,160 +280,6 @@
   <li>In <code>globals.h</code>, add <code>#include "lre_helpers.h"</code> after the product's own includes (a generated script already has the line).</li>
   <li>Add <code>lre_helpers.h</code> and any key files to the script: Solution Explorer &gt; Extra Files.</li>
 </ol>
-
-<h2 id="keys">Which key goes where</h2>
-<p>A test often has more than one key or certificate. They do different jobs.</p>
-<div class="tw"><table>
-  <tr><th>What you have</th><th>What it is for</th><th>How to use it</th></tr>
-  <tr><td class="w">A private key as text (for example the <code>secret</code> value of a Postman environment file)</td><td class="w">Signing the JWT</td><td class="w">Keep it in a parameter and pass the parameter's name: <code>lre_jwt(..., "private_key")</code>. The key must not have a password.</td></tr>
-  <tr><td class="w">A private key file, with or without a password (<code>.pem</code> or <code>.key</code>)</td><td class="w">Signing the JWT</td><td class="w"><a href="#lre_key_file"><code>lre_key_file</code></a> once, then pass the same parameter name.</td></tr>
-  <tr><td class="w">A client certificate and its key (<code>.pem</code>, <code>.crt</code> + <code>.key</code>)</td><td class="w">Mutual TLS: proving who is connecting</td><td class="w">VuGen's own <code>web_set_certificate_ex</code>. This does not sign anything for you.</td></tr>
-  <tr><td class="w">A <code>.p12</code> or <code>.pfx</code> file</td><td class="w">Usually mutual TLS</td><td class="w"><code>web_set_certificate_ex</code>. The lre_ functions read PEM keys only.</td></tr>
-</table></div>
-<p>If the signing key and the TLS certificate are two different pairs, check which file is which before you run. A token signed with the TLS key is refused by the server with a signature error.</p>
-
-<h2 id="rules">Rules for every function</h2>
-<ul>
-  <li>A function returns <code>0</code> when it worked and <code>-1</code> when it did not, after one error line that starts with <code>lre:</code>. Error lines never contain a key, a password, a token or a proof.</li>
-  <li><code>{name}</code> in an argument means the value of the parameter <code>name</code>.</li>
-  <li>A signing key is passed by the <b>name</b> of its parameter: <code>"private_key"</code> or <code>"{private_key}"</code>.</li>
-  <li>The result is saved in a parameter, which you send as <code>{name}</code>.</li>
-</ul>
-
-<h2 id="functions">Functions</h2>
-<ul class="chips">
-  <li><a href="#lre_token_needed">lre_token_needed</a></li><li><a href="#lre_token_needed">lre_token_save</a></li><li><a href="#lre_key_file">lre_key_file</a></li>
-  <li><a href="#lre_jwt">lre_jwt</a></li><li><a href="#lre_jwt_every_call">lre_jwt_every_call</a></li><li><a href="#lre_jwt_claims">lre_jwt_claims</a></li>
-  <li><a href="#lre_jwt_claims_every_call">lre_jwt_claims_every_call</a></li><li><a href="#lre_jwt_expiry">lre_jwt_expiry</a></li><li><a href="#lre_dpop">lre_dpop</a></li><li><a href="#lre_pkce">lre_pkce</a></li>
-</ul>
-
-<div class="fn" id="lre_token_needed">
-<h3>lre_token_needed and lre_token_save: reuse the access token</h3>
-<div class="code"><pre><code>int lre_token_needed(void);
-int lre_token_save(void);</code></pre></div>
-<p>Write your token request <b>once</b>, in a function in <code>globals.h</code> below the include. Call <code>lre_token_needed</code> before it and <code>lre_token_save</code> after it. Your claims and your request go in between.</p>
-<div class="code"><pre><code>int get_token()
-{
-    if (!lre_token_needed()) return 0;          /* still valid: nothing happens */
-
-    /* your claims */
-    lre_claim_text("iss", "{client_id}");
-    lre_claim_text("sub", "{client_id}");
-    lre_claim_text("aud", "https://auth.example.com/token");
-    if (lre_jwt_claims_every_call("jwt", "my-key-id", "private_key") != 0) return -1;
-
-    /* your token request */
-    web_submit_data("token",
-        "Action=https://auth.example.com/token",
-        "Method=POST",
-        "Mode=HTTP",
-        ITEMDATA,
-        "Name=grant_type", "Value=client_credentials", ENDITEM,
-        "Name=client_assertion_type", "Value=urn:ietf:params:oauth:client-assertion-type:jwt-bearer", ENDITEM,
-        "Name=client_assertion", "Value={jwt}", ENDITEM,
-        LAST);
-
-    return lre_token_save();
-}</code></pre></div>
-<p>Call <code>get_token();</code> in <code>vuser_init</code> after the key is loaded, and at the start of <code>Action</code>:</p>
-<div class="code"><pre><code>if (get_token() != 0) lr_exit(LR_EXIT_ITERATION_AND_CONTINUE, LR_FAIL);
-/* your requests, sending {access_token} */</code></pre></div>
-<ul>
-  <li>The response must be JSON with <code>access_token</code>. The token is saved in the parameter <code>access_token</code>.</li>
-  <li>A new one is fetched 60 seconds before <code>expires_in</code> runs out (half way for a lifetime of two minutes or less; 600 seconds is assumed when there is no <code>expires_in</code>).</li>
-  <li>One token for each script. If an iteration is very long, call <code>get_token();</code> again before a late request.</li>
-  <li>The token request then runs far less often than the iterations, so its transaction has fewer passes. That is expected.</li>
-  <li>Native signing only.</li>
-</ul>
-</div>
-
-<div class="fn" id="lre_key_file">
-<h3>lre_key_file: read a signing key from a file</h3>
-<div class="code"><pre><code>int lre_key_file(const char *key_param, const char *file, const char *password);</code></pre></div>
-<div class="tw"><table>
-  <tr><th>Argument</th><th>Meaning</th></tr>
-  <tr><td><code>key_param</code></td><td class="w">The name you will give to <code>lre_jwt</code> or <code>lre_jwt_claims</code> afterwards.</td></tr>
-  <tr><td><code>file</code></td><td class="w">A PEM private key file. Use the file name only, so it works on every load generator.</td></tr>
-  <tr><td><code>password</code></td><td class="w">The key's password, or <code>""</code>. <code>{name}</code> takes it from a parameter; any other text is used exactly as written.</td></tr>
-</table></div>
-<p>Call it in <code>vuser_init</code>. The key is read once for the Vuser and kept. A later call with the same parameter and file does not read it again. The parameter holds only a short reference, not the key. Up to four different key parameters can be used in one script.</p>
-<div class="code"><pre><code>/* mask the password in VuGen first, so it is not readable in the script */
-if (lre_key_file("private_key", "client_signing.pem", lr_unmask("&lt;masked password&gt;")) != 0) {
-    lr_exit(LR_EXIT_VUSER, LR_FAIL);
-}</code></pre></div>
-</div>
-
-<div class="fn" id="lre_jwt">
-<h3>lre_jwt: a client assertion with the standard claims</h3>
-<div class="code"><pre><code>int lre_jwt(const char *out_param, const char *client_id, const char *aud,
-            const char *scope, const char *kid, const char *key_param);</code></pre></div>
-<div class="tw"><table>
-  <tr><th>Argument</th><th>Meaning</th></tr>
-  <tr><td><code>out_param</code></td><td class="w">The parameter that receives the token.</td></tr>
-  <tr><td><code>client_id</code></td><td class="w">Written as both <code>iss</code> and <code>sub</code>.</td></tr>
-  <tr><td><code>aud</code></td><td class="w">The audience, usually the token address.</td></tr>
-  <tr><td><code>scope</code></td><td class="w">The scopes, separated by spaces.</td></tr>
-  <tr><td><code>kid</code></td><td class="w">The key ID written in the header.</td></tr>
-  <tr><td><code>key_param</code></td><td class="w">The name of the key's parameter.</td></tr>
-</table></div>
-<p><code>iat</code>, <code>exp</code> (300 seconds) and a new <code>jti</code> are added for you. The token is kept and signed again only shortly before it expires.</p>
-</div>
-
-<div class="fn" id="lre_jwt_every_call">
-<h3>lre_jwt_every_call</h3>
-<p>The same arguments as <code>lre_jwt</code>, but a new token is signed on every call.</p>
-</div>
-
-<div class="fn" id="lre_jwt_claims">
-<h3>lre_jwt_claims: a JWT with your own claims</h3>
-<div class="code"><pre><code>int lre_jwt_claims(const char *out_param, const char *kid, const char *key_param);</code></pre></div>
-<p>Add the claims first, one line each, then call it.</p>
-<div class="tw"><table>
-  <tr><th>Function</th><th>The claim's value</th></tr>
-  <tr><td><code>lre_claim_text(name, text)</code></td><td class="w">A text; <code>{name}</code> inside it is replaced.</td></tr>
-  <tr><td><code>lre_claim_literal(name, text)</code></td><td class="w">A text written exactly as it is.</td></tr>
-  <tr><td><code>lre_claim_param(name, param)</code></td><td class="w">The value of a parameter, given by name. No claim when the parameter is not set.</td></tr>
-  <tr><td><code>lre_claim_number(name, value)</code></td><td class="w">A number.</td></tr>
-</table></div>
-<p><code>iat</code>, <code>exp</code> and <code>jti</code> are added for you, so do not add them. Three names are settings, not claims: <code>_expOffset</code> (lifetime in seconds, default 300), <code>_typ</code> (header <code>typ</code>, default <code>JWT</code>) and <code>_alg</code> (header <code>alg</code> text; the signature is always PS256, so leave it alone).</p>
-<div class="code"><pre><code>lre_claim_text("iss", "{client_id}");
-lre_claim_text("sub", "{client_id}");
-lre_claim_text("aud", "https://auth.example.com/as/token.oauth2");
-lre_claim_text("scope", "accounts:read");
-lre_claim_number("_expOffset", 600);
-if (lre_jwt_claims("jwt", "my-key-id", "private_key") != 0) {
-    lr_exit(LR_EXIT_ITERATION_AND_CONTINUE, LR_FAIL);
-}</code></pre></div>
-</div>
-
-<div class="fn" id="lre_jwt_claims_every_call">
-<h3>lre_jwt_claims_every_call</h3>
-<p>The same as <code>lre_jwt_claims</code>, but a new token is signed on every call.</p>
-</div>
-
-<div class="fn" id="lre_jwt_expiry">
-<h3>lre_jwt_expiry: follow the server's lifetime</h3>
-<div class="code"><pre><code>int lre_jwt_expiry(void);</code></pre></div>
-<p>Save <code>expires_in</code> from the token response in the parameter <code>_jwt_expires_in</code>, then call this after the request. It can only bring the next renewal earlier.</p>
-</div>
-
-<div class="fn" id="lre_dpop">
-<h3>lre_dpop: a DPoP proof</h3>
-<div class="code"><pre><code>int lre_dpop(const char *out_param, const char *url, const char *method, const char *access_token);</code></pre></div>
-<div class="tw"><table>
-  <tr><th>Argument</th><th>Meaning</th></tr>
-  <tr><td><code>url</code></td><td class="w">The address of the request. The query is left out of the proof for you.</td></tr>
-  <tr><td><code>method</code></td><td class="w"><code>GET</code>, <code>POST</code> …</td></tr>
-  <tr><td><code>access_token</code></td><td class="w"><code>"{access_token}"</code> when the request sends the token, else <code>""</code>.</td></tr>
-</table></div>
-<p>Make one proof right before each request that sends one. Never send a proof twice. The DPoP key is made for you and kept for the Vuser.</p>
-</div>
-
-<div class="fn" id="lre_pkce">
-<h3>lre_pkce</h3>
-<div class="code"><pre><code>int lre_pkce(void);</code></pre></div>
-<p>Saves a new pair in the parameters <code>pkce_verifier</code> and <code>pkce_challenge</code> (method S256).</p>
-</div>
 
 <h2 id="example">Ready-to-paste scripts</h2>
 <p>Replace the values in the examples: <code>my-client-id</code>, <code>https://auth.example.com/token</code>, <code>accounts:read</code>, <code>my-key-id</code>, <code>client_signing.pem</code> and the API request. If the key is text instead of a file, leave out <code>lre_key_file</code> and let the parameter <code>private_key</code> hold the key text (a key with a password needs <code>lre_key_file</code>).</p>
@@ -574,6 +414,134 @@ int get_token()
     return 0;
 }</code></pre></div>
 
+
+<h2 id="keys">Which key goes where</h2>
+<p>A test often has more than one key or certificate. They do different jobs.</p>
+<div class="tw"><table>
+  <tr><th>What you have</th><th>What it is for</th><th>How to use it</th></tr>
+  <tr><td class="w">A private key as text (for example the <code>secret</code> value of a Postman environment file)</td><td class="w">Signing the JWT</td><td class="w">Keep it in a parameter and pass the parameter's name: <code>lre_jwt(..., "private_key")</code>. The key must not have a password.</td></tr>
+  <tr><td class="w">A private key file, with or without a password (<code>.pem</code> or <code>.key</code>)</td><td class="w">Signing the JWT</td><td class="w"><a href="#lre_key_file"><code>lre_key_file</code></a> once, then pass the same parameter name.</td></tr>
+  <tr><td class="w">A client certificate and its key (<code>.pem</code>, <code>.crt</code> + <code>.key</code>)</td><td class="w">Mutual TLS: proving who is connecting</td><td class="w">VuGen's own <code>web_set_certificate_ex</code>. This does not sign anything for you.</td></tr>
+  <tr><td class="w">A <code>.p12</code> or <code>.pfx</code> file</td><td class="w">Usually mutual TLS</td><td class="w"><code>web_set_certificate_ex</code>. The lre_ functions read PEM keys only.</td></tr>
+</table></div>
+<p>If the signing key and the TLS certificate are two different pairs, check which file is which before you run. A token signed with the TLS key is refused by the server with a signature error.</p>
+
+<h2 id="rules">Rules for every function</h2>
+<ul>
+  <li>A function returns <code>0</code> when it worked and <code>-1</code> when it did not, after one error line that starts with <code>lre:</code>. Error lines never contain a key, a password, a token or a proof.</li>
+  <li><code>{name}</code> in an argument means the value of the parameter <code>name</code>.</li>
+  <li>A signing key is passed by the <b>name</b> of its parameter: <code>"private_key"</code> or <code>"{private_key}"</code>.</li>
+  <li>The result is saved in a parameter, which you send as <code>{name}</code>.</li>
+</ul>
+
+<h2 id="functions">Functions</h2>
+<ul class="chips">
+  <li><a href="#lre_token_needed">lre_token_needed</a></li><li><a href="#lre_token_needed">lre_token_save</a></li><li><a href="#lre_key_file">lre_key_file</a></li>
+  <li><a href="#lre_jwt">lre_jwt</a></li><li><a href="#lre_jwt_every_call">lre_jwt_every_call</a></li><li><a href="#lre_jwt_claims">lre_jwt_claims</a></li>
+  <li><a href="#lre_jwt_claims_every_call">lre_jwt_claims_every_call</a></li><li><a href="#lre_jwt_expiry">lre_jwt_expiry</a></li><li><a href="#lre_dpop">lre_dpop</a></li><li><a href="#lre_pkce">lre_pkce</a></li>
+</ul>
+
+<div class="fn" id="lre_token_needed">
+<h3>lre_token_needed and lre_token_save: reuse the access token</h3>
+<div class="code"><pre><code>int lre_token_needed(void);
+int lre_token_save(void);</code></pre></div>
+<p>Write your token request <b>once</b>, in a function in <code>globals.h</code>. Call <code>lre_token_needed</code> first and <code>lre_token_save</code> last. The complete <code>get_token()</code>, with the calls in <code>vuser_init</code> and <code>Action</code>, is in <a href="#scenario-a">Scenario A</a>. For your own claims, replace its <code>lre_jwt_every_call</code> with <code>lre_claim_text</code> and its relatives, then <code>lre_jwt_claims_every_call</code>.</p>
+<ul>
+  <li>The response must be JSON with <code>access_token</code>. The token is saved in the parameter <code>access_token</code>.</li>
+  <li>A new one is fetched 60 seconds before <code>expires_in</code> runs out (half way for a lifetime of two minutes or less; 600 seconds is assumed when there is no <code>expires_in</code>).</li>
+  <li>One token for each script. If an iteration is very long, call <code>get_token();</code> again before a late request.</li>
+  <li>The token request then runs far less often than the iterations, so its transaction has fewer passes. That is expected.</li>
+  <li>Native signing only.</li>
+</ul>
+</div>
+
+<div class="fn" id="lre_key_file">
+<h3>lre_key_file: read a signing key from a file</h3>
+<div class="code"><pre><code>int lre_key_file(const char *key_param, const char *file, const char *password);</code></pre></div>
+<div class="tw"><table>
+  <tr><th>Argument</th><th>Meaning</th></tr>
+  <tr><td><code>key_param</code></td><td class="w">The name you will give to <code>lre_jwt</code> or <code>lre_jwt_claims</code> afterwards.</td></tr>
+  <tr><td><code>file</code></td><td class="w">A PEM private key file. Use the file name only, so it works on every load generator.</td></tr>
+  <tr><td><code>password</code></td><td class="w">The key's password, or <code>""</code>. <code>{name}</code> takes it from a parameter; any other text is used exactly as written.</td></tr>
+</table></div>
+<p>Call it in <code>vuser_init</code>. The key is read once for the Vuser and kept. A later call with the same parameter and file does not read it again. The parameter holds only a short reference, not the key. Up to four different key parameters can be used in one script.</p>
+<div class="code"><pre><code>/* mask the password in VuGen first, so it is not readable in the script */
+if (lre_key_file("private_key", "client_signing.pem", lr_unmask("&lt;masked password&gt;")) != 0) {
+    lr_exit(LR_EXIT_VUSER, LR_FAIL);
+}</code></pre></div>
+</div>
+
+<div class="fn" id="lre_jwt">
+<h3>lre_jwt: a client assertion with the standard claims</h3>
+<div class="code"><pre><code>int lre_jwt(const char *out_param, const char *client_id, const char *aud,
+            const char *scope, const char *kid, const char *key_param);</code></pre></div>
+<div class="tw"><table>
+  <tr><th>Argument</th><th>Meaning</th></tr>
+  <tr><td><code>out_param</code></td><td class="w">The parameter that receives the token.</td></tr>
+  <tr><td><code>client_id</code></td><td class="w">Written as both <code>iss</code> and <code>sub</code>.</td></tr>
+  <tr><td><code>aud</code></td><td class="w">The audience, usually the token address.</td></tr>
+  <tr><td><code>scope</code></td><td class="w">The scopes, separated by spaces.</td></tr>
+  <tr><td><code>kid</code></td><td class="w">The key ID written in the header.</td></tr>
+  <tr><td><code>key_param</code></td><td class="w">The name of the key's parameter.</td></tr>
+</table></div>
+<p><code>iat</code>, <code>exp</code> (300 seconds) and a new <code>jti</code> are added for you. The token is kept and signed again only shortly before it expires.</p>
+</div>
+
+<div class="fn" id="lre_jwt_every_call">
+<h3>lre_jwt_every_call</h3>
+<p>The same arguments as <code>lre_jwt</code>, but a new token is signed on every call.</p>
+</div>
+
+<div class="fn" id="lre_jwt_claims">
+<h3>lre_jwt_claims: a JWT with your own claims</h3>
+<div class="code"><pre><code>int lre_jwt_claims(const char *out_param, const char *kid, const char *key_param);</code></pre></div>
+<p>Add the claims first, one line each, then call it.</p>
+<div class="tw"><table>
+  <tr><th>Function</th><th>The claim's value</th></tr>
+  <tr><td><code>lre_claim_text(name, text)</code></td><td class="w">A text; <code>{name}</code> inside it is replaced.</td></tr>
+  <tr><td><code>lre_claim_literal(name, text)</code></td><td class="w">A text written exactly as it is.</td></tr>
+  <tr><td><code>lre_claim_param(name, param)</code></td><td class="w">The value of a parameter, given by name. No claim when the parameter is not set.</td></tr>
+  <tr><td><code>lre_claim_number(name, value)</code></td><td class="w">A number.</td></tr>
+</table></div>
+<p><code>iat</code>, <code>exp</code> and <code>jti</code> are added for you, so do not add them. Three names are settings, not claims: <code>_expOffset</code> (lifetime in seconds, default 300), <code>_typ</code> (header <code>typ</code>, default <code>JWT</code>) and <code>_alg</code> (header <code>alg</code> text; the signature is always PS256, so leave it alone).</p>
+<div class="code"><pre><code>lre_claim_text("iss", "{client_id}");
+lre_claim_text("sub", "{client_id}");
+lre_claim_text("aud", "https://auth.example.com/as/token.oauth2");
+lre_claim_text("scope", "accounts:read");
+lre_claim_number("_expOffset", 600);
+if (lre_jwt_claims("jwt", "my-key-id", "private_key") != 0) {
+    lr_exit(LR_EXIT_ITERATION_AND_CONTINUE, LR_FAIL);
+}</code></pre></div>
+</div>
+
+<div class="fn" id="lre_jwt_claims_every_call">
+<h3>lre_jwt_claims_every_call</h3>
+<p>The same as <code>lre_jwt_claims</code>, but a new token is signed on every call.</p>
+</div>
+
+<div class="fn" id="lre_jwt_expiry">
+<h3>lre_jwt_expiry: follow the server's lifetime</h3>
+<div class="code"><pre><code>int lre_jwt_expiry(void);</code></pre></div>
+<p>Save <code>expires_in</code> from the token response in the parameter <code>_jwt_expires_in</code>, then call this after the request. It can only bring the next renewal earlier.</p>
+</div>
+
+<div class="fn" id="lre_dpop">
+<h3>lre_dpop: a DPoP proof</h3>
+<div class="code"><pre><code>int lre_dpop(const char *out_param, const char *url, const char *method, const char *access_token);</code></pre></div>
+<div class="tw"><table>
+  <tr><th>Argument</th><th>Meaning</th></tr>
+  <tr><td><code>url</code></td><td class="w">The address of the request. The query is left out of the proof for you.</td></tr>
+  <tr><td><code>method</code></td><td class="w"><code>GET</code>, <code>POST</code> …</td></tr>
+  <tr><td><code>access_token</code></td><td class="w"><code>"{access_token}"</code> when the request sends the token, else <code>""</code>.</td></tr>
+</table></div>
+<p>Make one proof right before each request that sends one. Never send a proof twice. The DPoP key is made for you and kept for the Vuser.</p>
+</div>
+
+<div class="fn" id="lre_pkce">
+<h3>lre_pkce</h3>
+<div class="code"><pre><code>int lre_pkce(void);</code></pre></div>
+<p>Saves a new pair in the parameters <code>pkce_verifier</code> and <code>pkce_challenge</code> (method S256).</p>
+</div>
 
 <h2 id="errors">Error lines</h2>
 <div class="tw"><table>

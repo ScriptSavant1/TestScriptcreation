@@ -494,7 +494,7 @@ async function guideScripts() {
   const re = /<p class="fname">([^<]+)<\/p>\s*<div class="code"><pre><code>([\s\S]*?)<\/code><\/pre>/g;
   const sec = (id) => { const a = html.indexOf('id="' + id + '"'); const b = html.indexOf('<h3', a + 10); return html.slice(a, b < 0 ? undefined : b); };
   for (const [label, id] of [['A', 'scenario-a'], ['B', 'scenario-b']]) {
-    const part = id === 'scenario-a' ? html.slice(html.indexOf('id="scenario-a"'), html.indexOf('id="scenario-b"')) : html.slice(html.indexOf('id="scenario-b"'), html.indexOf('<h2 id="errors"'));
+    const part = id === 'scenario-a' ? html.slice(html.indexOf('id="scenario-a"'), html.indexOf('id="scenario-b"')) : html.slice(html.indexOf('id="scenario-b"'), html.indexOf('<h2', html.indexOf('id="scenario-b"')));
     blocks[label] = {}; let m; re.lastIndex = 0;
     while ((m = re.exec(part))) if (!/\(/.test(m[1])) blocks[label][m[1]] = un(m[2]);
   }
