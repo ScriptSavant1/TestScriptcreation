@@ -48,6 +48,26 @@ describe('withTokenRequests', () => {
     expect(names(withTokenRequests([reg, t3, a], [a], null).requests)).toEqual(['Register', 'Token', 'accounts']);
   });
 
+  test('a refresh_token request is never copied: client_credentials is, else nothing', () => {
+    const refresh = flat(token('Refresh'), 'Sign in');
+    refresh.body = { mode: 'urlencoded', urlencoded: [{ key: 'grant_type', value: 'refresh_token' }] };
+    expect(names(withTokenRequests([t, refresh, a], [a], null).requests)).toEqual(['Access token', 'accounts']);
+    expect(names(withTokenRequests([refresh, a], [a], null).requests)).toEqual(['accounts']);
+  });
+
+  test('client_credentials is preferred to password', () => {
+    const pw = flat(token('Password'), 'Sign in');
+    pw.body = { mode: 'urlencoded', urlencoded: [{ key: 'grant_type', value: 'password' }] };
+    expect(names(withTokenRequests([t, pw, a], [a], null).requests)).toEqual(['Access token', 'accounts']);
+    expect(names(withTokenRequests([pw, a], [a], null).requests)).toEqual(['Password', 'accounts']);
+  });
+
+  test('a value the environment gives is not fetched for the token request', () => {
+    const reg = flat({ name: 'Register', event: [test_('registration_id')], request: { method: 'POST', header: [], url: { raw: 'https://auth.example.com/register' } } }, 'Sign in');
+    const t3 = flat(token('Token', [{ key: 'client_id', value: '{{registration_id}}' }]), 'Sign in');
+    expect(names(withTokenRequests([reg, t3, a], [a], null, { registration_id: 'r1' }).requests)).toEqual(['Token', 'accounts']);
+  });
+
   test('a value that no token request gives is not copied', () => {
     const list = flat({ name: 'list', event: [test_('accountId')], request: { method: 'GET', header: [], url: { raw: 'https://api.example.com/list' } } }, 'A');
     const one = flat({ name: 'one', request: { method: 'GET', header: [], url: { raw: 'https://api.example.com/item/{{accountId}}' } } }, 'B');

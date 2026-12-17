@@ -95,7 +95,7 @@ All notable changes, newest first. "Not released yet" lists changes in the curre
 
 #### Multi-script: every script that sends a token fetches it
 
-- Postman / Bruno, one script for each folder: a folder that sends a token got by a token request in another folder now gets its own copy of that request, before the first request that needs it, and reuses the token as a single script does. Before, those scripts sent an empty token.
+- Postman / Bruno, one script for each folder: a folder that sends a token got by a token request in another folder now gets its own copy of that request, before the first request that needs it, and reuses the token as a single script does. Only a `client_credentials` request (else a `password` one) is copied, never one that needs a user sign-in first. The copied request is a transaction of that script, so the numbers of the requests after it move up by one. Before, those scripts sent an empty token.
 - DevWeb: when a token is renewed, a new JWT is signed for the token request; the one already sent was sent again.
 - Proof on both engines: `lrenative.js --multi`.
 

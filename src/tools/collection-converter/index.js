@@ -235,7 +235,7 @@ class BrunoDevWebConverter {
       const covered = new Set();   // "variable::folder": the folder's script got its own token request
       for (const folderName of folderNames) {
         // a folder that sends another folder's token gets its own token request (src/core/folderTokens.js, BUG-205)
-        const withToken = withTokenRequests(requests, folderGroups[folderName], parser.collection);
+        const withToken = withTokenRequests(requests, folderGroups[folderName], parser.collection, environmentVars);
         const folderRequests = withToken.requests;
         withToken.variables.forEach((v) => covered.add(`${v}::${folderName}`));
         const safeFolderName = folderName.replace(/[<>:"/\\|?*]/g, "_");
