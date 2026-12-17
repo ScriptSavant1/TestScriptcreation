@@ -366,6 +366,7 @@ class WebServer {
     const PROJECT_ROOT = path.join(__dirname, "..", "..");
     const cryptoFileRoutes = [
       { name: "dpop-helper.js" },
+      { name: "jwt-helper.js" },
       { name: "lre-utils-helper.js", fallback: "lre-utils.js" },
     ];
 

@@ -118,7 +118,7 @@ describe("files the pages load", () => {
     }
   });
 
-  test.each([["/dpop-helper.js", "not_found"], ["/lre-utils-helper.js", "not_found"]])("%s at both addresses", async (p, missing) => {
+  test.each([["/dpop-helper.js", "not_found"], ["/jwt-helper.js", "not_found"], ["/lre-utils-helper.js", "not_found"]])("%s at both addresses", async (p, missing) => {
     for (const u of BOTH(p)) {
       const r = await get(u);
       if (r.status === 404) expect((await r.json()).error).toBe(missing); // its own answer, not the catch-all

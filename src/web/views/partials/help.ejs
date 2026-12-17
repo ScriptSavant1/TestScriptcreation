@@ -941,16 +941,18 @@
 
         <h3 class="help-h3">Case 5. A script you write by hand</h3>
         <ol class="help-steps-list">
-          <li>Download <strong>lre_helpers.h</strong> and the guide below, copy the header into the script folder, add it and your key file to Extra Files, and add <code>#include "lre_helpers.h"</code> to <code>globals.h</code>.</li>
-          <li>Choose how the script behaves. <strong>Scenario A, reuse the access token until it expires</strong> (a load test): write the token request once as <code>get_token()</code> in <code>globals.h</code>, using <code>lre_token_needed</code> and <code>lre_token_save</code>, read the key once in <code>vuser_init</code> with <code>lre_key_file</code>, and call <code>get_token()</code> at the end of <code>vuser_init</code> and at the top of <code>Action</code> (or at its own place in <code>Action</code> when a registration must run first). <strong>Scenario B, a new JWT every iteration</strong> (admin testing): call <code>lre_jwt_every_call</code> and send the token request in <code>Action</code> on every iteration.</li>
-          <li>The guide has both scenarios as complete files, <code>globals.h</code>, <code>vuser_init.c</code> and <code>Action.c</code>, to copy and change. For your own claims use <code>lre_claim_text</code> and its relatives with <code>lre_jwt_claims_every_call</code>; for DPoP use <code>lre_dpop</code>, for PKCE <code>lre_pkce</code>. Send the result as <code>{name}</code>.</li>
+          <li>Download the guide below. Pick what your API needs – <strong>JWT only</strong>, <strong>DPoP only</strong> or <strong>JWT and DPoP</strong> – and your protocol, <strong>VuGen Web HTTP/HTML</strong> or <strong>DevWeb</strong>. You see only that page.</li>
+          <li>Add the files it names: for VuGen <code>lre_helpers.h</code>; for DevWeb <code>jwt-helper.js</code> and <code>dpop-helper.js</code>; for a JWT also your key file.</li>
+          <li>Copy the complete script (<code>globals.h</code>, <code>vuser_init.c</code> and <code>Action.c</code>, or <code>main.js</code>) and change the values listed under it. As written, the access token is used again until it is about to expire; the page says what to change for a new token on every iteration.</li>
+          <li>For your own claims use <code>lre_claim_text</code> and its relatives with <code>lre_jwt_claims_every_call</code>; for PKCE use <code>lre_pkce</code>. The guide’s Reference part lists every function.</li>
         </ol>
         <div class="help-callout help-callout-green">
           <strong>Check it worked, in every case.</strong> Run one Vuser for one iteration first. The token request passes, the next request that sends the token is not refused with 401, and, in a VuGen script, the log has no line that starts with <code>lre:</code>. A signature error from the server usually means the TLS key was used for signing, or the claims (<code>aud</code>, <code>iss</code>, <code>kid</code>) differ from what the server expects.
         </div>
         <ul class="help-list">
           <li><a href="<%= basePath %>/downloads/lre-helpers" download>Download lre_helpers.h</a> – every function in one file</li>
-          <li><a href="<%= basePath %>/downloads/lre-guide" download>Download the signing guide</a> – one page with every case above, each function, an example, and the error lines</li>
+          <li><a href="<%= basePath %>/downloads/lre-guide" download>Download the signing guide</a> – what the tools do, complete scripts for JWT, DPoP or both in either protocol, each function, and the error lines</li>
+          <li>For DevWeb scripts written by hand: <a href="<%= basePath %>/jwt-helper.js" download>jwt-helper.js</a> and <a href="<%= basePath %>/dpop-helper.js" download>dpop-helper.js</a></li>
         </ul>
       </div>
     </div>

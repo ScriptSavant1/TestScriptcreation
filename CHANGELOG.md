@@ -93,6 +93,18 @@ All notable changes, newest first. "Not released yet" lists changes in the curre
 
 ### Script generation
 
+#### Multi-script: every script that sends a token fetches it
+
+- Postman / Bruno, one script for each folder: a folder that sends a token got by a token request in another folder now gets its own copy of that request, before the first request that needs it, and reuses the token as a single script does. Before, those scripts sent an empty token.
+- DevWeb: when a token is renewed, a new JWT is signed for the token request; the one already sent was sent again.
+- Proof on both engines: `lrenative.js --multi`.
+
+#### Signing guide: pick what you need, get one page
+
+- The downloadable signing guide is rebuilt. With PerfX Studio: one short table. For a script written by hand: choose **JWT only**, **DPoP only** or **JWT and DPoP**, and **VuGen Web HTTP/HTML** or **DevWeb**; one page shows the files to add, the complete script, the values to change, how a new token is fetched and what to check when it is refused. Keys, functions, error lines and limits are in a folded Reference part.
+- `jwt-helper.js` can be downloaded from the portal, as `dpop-helper.js` can.
+- `lrenative.js --guide` takes all six scripts from the page and runs them on the real engines against the strict provider, with the token reused and with a new token every iteration.
+
 #### Access token: reused until it expires, or a new JWT every iteration
 
 - The converter page has an **Access token** choice next to Think time (shown when the script signs a JWT): **Reuse until it expires** (default, what real users do) and **New JWT every iteration** (admin testing). Only `every` is sent (`jwtMode`); the answer is otherwise as before.

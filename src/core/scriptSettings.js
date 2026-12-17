@@ -196,7 +196,7 @@ function applyServerNames(hostVarMap, serverNames, extra) {
 
 // what a generator decided, for the preview (converter.previewSource): each server's parameter name and the
 // correlations it found — merged over the scripts of a multi-script conversion
-function noteGenerated(previewSource, generator, analysis) {
+function noteGenerated(previewSource, generator, analysis, borrowed) {
   if (!previewSource || !generator) return;
   const servers = previewSource.servers || (previewSource.servers = {});
   for (const [host, name] of generator.hostVarMap || []) { const k = serverKey(host); if (!servers[k]) servers[k] = name; }
@@ -205,7 +205,8 @@ function noteGenerated(previewSource, generator, analysis) {
   (generator.requests || []).forEach((r, i) => {
     const t = generator.requestTxMap && generator.requestTxMap.get ? (generator.requestTxMap.get(r) || {}).txName : null;
     const name = t || (generator.transactionNames || [])[i];
-    if (name) tx.set(r, name);
+    // a request copied into another folder's script keeps the transaction of its own folder
+    if (name && !(borrowed && borrowed.has(r) && tx.has(r))) tx.set(r, name);
   });
   const made = previewSource.made || (previewSource.made = []);
   for (const name of (generator.perRequestVars && generator.perRequestVars.keys()) || []) if (!made.includes(name)) made.push(name);

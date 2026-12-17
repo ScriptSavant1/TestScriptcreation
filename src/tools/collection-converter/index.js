@@ -12,6 +12,7 @@ function reportOptions(options) {
   return Object.fromEntries(Object.entries(options || {}).filter(([k]) => !PRIVATE_OPTIONS.includes(k)));
 }
 const { keepSelected, readLeaveOut } = require("../../core/requestSelection");
+const { withTokenRequests } = require("../../core/folderTokens");
 const BrunoParser = require("../../parsers/brunoParser");
 const { bruEnvironment } = require("../../parsers/brunoFormat");
 const { applyQueryKeys } = require("../../core/requestAuth");
@@ -231,8 +232,12 @@ class BrunoDevWebConverter {
       const scriptSummaries = [];
 
       const total = { uses: 0, values: new Set(), params: new Set() };   // every script
+      const covered = new Set();   // "variable::folder": the folder's script got its own token request
       for (const folderName of folderNames) {
-        const folderRequests = folderGroups[folderName];
+        // a folder that sends another folder's token gets its own token request (src/core/folderTokens.js, BUG-205)
+        const withToken = withTokenRequests(requests, folderGroups[folderName], parser.collection);
+        const folderRequests = withToken.requests;
+        withToken.variables.forEach((v) => covered.add(`${v}::${folderName}`));
         const safeFolderName = folderName.replace(/[<>:"/\\|?*]/g, "_");
         const scriptOutputDir = path.join(
           this.options.outputDir,
@@ -246,6 +251,9 @@ class BrunoDevWebConverter {
         console.log(`${"─".repeat(60)}`);
 
         await fs.mkdir(scriptOutputDir, { recursive: true });
+        if (withToken.borrowed.length) {
+          console.log(`   + included from another folder: ${withToken.borrowed.map((r) => r.name).join(", ")}`);
+        }
 
         // Create generator with only this folder's requests
         const isWebHttp = this.options.protocol === "web-http";
@@ -260,7 +268,7 @@ class BrunoDevWebConverter {
 
         // Generate script and mandatory files
         const { script, analysis } = await generator.generate(scriptOutputDir);
-        noteGenerated(this.previewSource, generator, analysis);
+        noteGenerated(this.previewSource, generator, analysis, new Set(withToken.borrowed));
 
         let mainScriptPath;
         if (isWebHttp) {
@@ -275,7 +283,7 @@ class BrunoDevWebConverter {
 
           // Write cross-folder dependency comments if any
           const folderWarnings = crossFolderWarnings.filter(
-            (w) => w.consumerFolder === folderName,
+            (w) => w.consumerFolder === folderName && !covered.has(`${w.variable}::${folderName}`),
           );
           if (folderWarnings.length > 0) {
             const depComment = this.generateDependencyComment(folderWarnings);
@@ -296,11 +304,12 @@ class BrunoDevWebConverter {
         });
       }
 
-      // Step 6: Print cross-folder warnings (deduplicated)
-      if (crossFolderWarnings.length > 0) {
+      // Step 6: Print cross-folder warnings (deduplicated); the ones solved by a borrowed token request are gone
+      const open = crossFolderWarnings.filter((w) => !covered.has(`${w.variable}::${w.consumerFolder}`));
+      if (open.length > 0) {
         // Deduplicate for console output
         const seen = new Set();
-        const uniqueWarnings = crossFolderWarnings.filter((w) => {
+        const uniqueWarnings = open.filter((w) => {
           const key = `${w.variable}::${w.producerFolder}::${w.consumerFolder}`;
           if (seen.has(key)) return false;
           seen.add(key);
@@ -325,7 +334,7 @@ class BrunoDevWebConverter {
       // Deduplicate warnings for result summary
       const uniqueWarningStrings = [
         ...new Set(
-          crossFolderWarnings.map(
+          open.map(
             (w) => `${w.variable}: ${w.producerFolder}/ → ${w.consumerFolder}/`,
           ),
         ),

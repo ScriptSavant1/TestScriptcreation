@@ -2175,6 +2175,9 @@ ${jwtBlock}${dpopBlock}${ntlmBlock}
           const tokenCall = this._jwtClaimMapNeedsTokenFromMap(cm)
             ? `getJwtTokenFromMap(${cmJson}, _jwtParams)`
             : `getJwtToken(_jwtParams, ${cmJson})`;
+          // a new token is fetched with a new JWT: the kept one was already sent (_guardToken, BUG-206)
+          const freshCall = this._jwtClaimMapNeedsTokenFromMap(cm) ? tokenCall : `getJwtToken(_jwtParams, ${cmJson}, true)`;
+          this._signForToken = `\n        const _jwtParams = Object.assign({}, load.params, (load.config && load.config.user && load.config.user.args) || {});\n${audLine}        load.global.${jwtOutVar} = ${freshCall};   // a new JWT for this token request`;
           return `
     if (!load.global.${jwtOutVar} || Date.now() >= load.global.jwt_expires_at) {
         const _jwtParams = Object.assign({}, load.params, (load.config && load.config.user && load.config.user.args) || {});
@@ -2617,7 +2620,8 @@ ${this.indent(`if (${expVar} > 0) load.global.jwt_expires_at = Math.min(load.glo
   _guardToken(request, text) {
     if (!this._reusesToken(request)) return text;
     return "\n    // The access token is reused until it is about to run out (60 s before expires_in); the request, its JWT and its transaction run only then\n" +
-      "    if (!load.global.access_token || Date.now() >= (load.global._access_token_expires_at || 0)) {" + text + "\n    }";
+      "    if (!load.global.access_token || Date.now() >= (load.global._access_token_expires_at || 0)) {" +
+      (this.requestSendsPrimaryJwt(request) ? this._signForToken || "" : "") + text + "\n    }";
   }
 
   /** True for a request that sends the primary JWT (the one kept in load.global and renewed by jwt_expires_at), not a request's own JWT. */

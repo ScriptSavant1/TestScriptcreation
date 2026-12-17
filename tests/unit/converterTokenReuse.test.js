@@ -181,6 +181,11 @@ describe('DevWeb: a registration first, then a token request with its own JWT', 
     expect(m).toMatch(/getJwtToken\(_jwtParams_token_assertion, \{[^}]*\}, true\)/);
     expect(m).not.toMatch(/_jwtExpiresIn_|jwt_expires_at = Math\.min/);
   });
+  test('one JWT in the collection: a new one is signed inside the check that fetches a new token (BUG-206)', async () => {
+    const m = await dev([token(), api()]);
+    const guard = m.slice(m.indexOf('if (!load.global.access_token ||'), m.indexOf('TS01.start()'));
+    expect(guard).toMatch(/load\.global\.\w+ = getJwtToken\(_jwtParams, \{[^\n]*\}, true\);/);
+  });
   test('every iteration: no guard', async () => {
     const m = await dev([registration(), ownToken(), api()], 'every');
     expect(m).not.toContain('_access_token_expires_at');

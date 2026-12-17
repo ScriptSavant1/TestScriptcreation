@@ -13,6 +13,7 @@ const b64j = (s) => JSON.parse(Buffer.from(s, 'base64url').toString('utf8'));
 
 /**
  * opts.clients { clientId: { kid: publicKeyObject } }
+ * opts.secrets { clientId: secret }: the token endpoint takes client_id + client_secret instead of a client assertion
  * opts.skew (seconds, 60), opts.maxLife (seconds an assertion may live, 900)
  * opts.expiresIn (600): the lifetime the token endpoint answers with
  * opts.delayMs (0): every answer waits this long, so a run lasts as long as a real one (the renewal test)
@@ -101,8 +102,13 @@ function create(opts) {
       if (u.pathname === '/as/token.oauth2' && req.method === 'POST') {
         const f = new URLSearchParams(body);
         if (f.get('grant_type') !== 'client_credentials') return send(400, fail('token', 'unsupported_grant_type'));
-        if (f.get('client_assertion_type') !== 'urn:ietf:params:oauth:client-assertion-type:jwt-bearer') return send(401, fail('token', 'assertion_type'));
-        const err = checkAssertion(f.get('client_assertion'), base);
+        let err = null;
+        if (opts.secrets) {
+          if (!f.get('client_id') || opts.secrets[f.get('client_id')] !== f.get('client_secret')) err = 'client_secret';
+        } else {
+          if (f.get('client_assertion_type') !== 'urn:ietf:params:oauth:client-assertion-type:jwt-bearer') return send(401, fail('token', 'assertion_type'));
+          err = checkAssertion(f.get('client_assertion'), base);
+        }
         if (err) return send(401, fail('token', err));
         const r = opts.noDpop ? { jkt: 'none' } : checkProof(req.headers['dpop'], 'POST', base);
         if (r.error) return send(400, fail('token', r.error));
