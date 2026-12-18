@@ -14,6 +14,7 @@
 const { applyScriptName, noteGenerated, applyValues, applyVarNames } = require('../../core/scriptSettings');
 const { runtimeNames } = require('../../web/convertPreview');
 const { keepSelected, readLeaveOut } = require('../../core/requestSelection');
+const { withTokenRequests } = require('../../core/folderTokens');
 const path                  = require('path');
 const fs                    = require('fs').promises;
 const JmxParser             = require('../../parsers/jmxParser');
@@ -195,6 +196,16 @@ class JmxConverter {
     const scripts       = [];
     let   firstAnalysis = null;
     const total = { requests: 0, uses: 0, values: new Set(), params: new Set() };   // every thread group
+    const crossWarnings = [];   // values another thread group sets for this one that the script cannot get by itself
+    // properties set by a script (props.put) in each thread group: a way JMeter shares a value between groups
+    const propsSetBy = new Map();
+    const groupName = new Map(requests.map(r => [r.threadGroupIndex, r.threadGroupName]));
+    for (const r of requests) {
+      for (const m of JSON.stringify([r.preScripts, r.postScripts]).matchAll(/props\.put\s*\(\s*\\?["']([^"'\\]+)/g)) {
+        if (!propsSetBy.has(m[1])) propsSetBy.set(m[1], new Set());
+        propsSetBy.get(m[1]).add(r.threadGroupIndex);
+      }
+    }
 
     for (const [tgName, tgAll] of tgRequestsMap) {
       const tgReqs = tgAll.filter(r => kept.has(r));
@@ -204,10 +215,23 @@ class JmxConverter {
       const tgIndex = tgReqs[0]?.threadGroupIndex ?? -1;
       const tgType  = tgReqs[0]?.threadGroupType  ?? 'Standard';
 
+      // ── A group that sends a token another group's request gets: its own copy of that request (BUG-207, src/core/folderTokens.js) ──
+      // (setUp / tearDown groups run in initialize / finalize and are left as they are)
+      const takesToken = tgType !== 'SetUp' && tgType !== 'TearDown';
+      const withToken = takesToken ? withTokenRequests(requests, tgReqs, collection, environmentVars) : { requests: tgReqs, borrowed: [], variables: [] };
+      const scriptReqs = withToken.requests;
+      const uses = (r, name) => JSON.stringify([r.url, r.headers, r.body, r.auth]).includes('{{' + name + '}}');
+
       // ── Per-TG CSVDataSet filtering ──────────────────────────────────────
       const tgCsvDataSets = csvDataSets.filter(csv =>
         csv.threadGroupIndex === -1 || csv.threadGroupIndex === tgIndex
       );
+      // the data file of the group a copied request comes from, when the request reads one of its columns
+      for (const csv of csvDataSets) {
+        if (tgCsvDataSets.includes(csv)) continue;
+        const cols = String(csv.variableNames || '').split(',').map(c => c.trim()).filter(Boolean);
+        if (withToken.borrowed.some(r => r.threadGroupIndex === csv.threadGroupIndex && cols.some(c => uses(r, c)))) tgCsvDataSets.push(csv);
+      }
 
       // ── Per-TG variable map ───────────────────────────────────────────────
       const tgLocalVars  = parser.getThreadGroupVars(tgIndex);
@@ -222,6 +246,10 @@ class JmxConverter {
       const tgEnvVars = {};
       for (const [k, v] of Object.entries(environmentVars)) {
         if (!otherTgCsvCols.has(k)) tgEnvVars[k] = v;
+      }
+      // what a copied request reads from the variables of its own group
+      for (const r of withToken.borrowed) {
+        for (const [k, v] of Object.entries(parser.getThreadGroupVars(r.threadGroupIndex))) if (!(k in tgEnvVars)) tgEnvVars[k] = v;
       }
       Object.assign(tgEnvVars, tgLocalVars);
 
@@ -272,7 +300,7 @@ class JmxConverter {
         generatorOpts.teardownScripts  = [];
       }
 
-      const mainReqsForTg = (isSetUp || isTearDown) ? [] : tgReqs;
+      const mainReqsForTg = (isSetUp || isTearDown) ? [] : scriptReqs;
       const generator = new GeneratorClass(
         mainReqsForTg,
         collection,
@@ -283,16 +311,33 @@ class JmxConverter {
         throw new Error(`Generator class ${GeneratorClass.name} does not expose a generate() method. Check that the module exported correctly.`);
       }
       const { script, analysis } = await generator.generate(tgOutputDir);
-      noteGenerated(this.previewSource, generator, analysis);
+      noteGenerated(this.previewSource, generator, analysis, new Set(withToken.borrowed));
       if (!firstAnalysis) firstAnalysis = analysis;
       total.requests += tgReqs.length;
       total.uses     += (analysis.correlations && analysis.correlations.totalCorrelations) || 0;
       for (const c of generator.correlations || []) total.values.add(c.name);
       for (const name of (generator.parameters && generator.parameters.keys()) || []) total.params.add(name);
 
-      if (!isWebHttp) {
-        await fs.writeFile(path.join(tgOutputDir, 'main.js'), script, 'utf8');
+      // a value another group sets by a property (props.put) is not fetched by this script: say so in the script and in the result
+      let note = '';
+      if (takesToken) {
+        const own = new Set(scriptReqs.flatMap(r => [...JSON.stringify([r.preScripts, r.postScripts]).matchAll(/props\.put\s*\(\s*\\?["']([^"'\\]+)/g)].map(m => m[1])));
+        for (const [name, groups] of propsSetBy) {
+          if (own.has(name) || !scriptReqs.some(r => uses(r, name))) continue;
+          const from = [...groups].map(i => groupName.get(i)).filter(Boolean);
+          const line = `${name}: set by a script (props.put) in thread group "${from.join('", "')}", read by "${tgName}"`;
+          crossWarnings.push(line);
+          note += ` *   - ${line}\n`;
+        }
       }
+      if (note) note = `/*\n * ⚠  VALUES FROM ANOTHER THREAD GROUP:\n${note} * Each script runs on its own, so nothing sets them here. Fetch the value in this script (copy the request that gives it),\n * or give it as a parameter.\n */\n`;
+      if (!isWebHttp) {
+        await fs.writeFile(path.join(tgOutputDir, 'main.js'), note + script, 'utf8');
+      } else if (note) {
+        const actionFile = path.join(tgOutputDir, 'Action.c');
+        await fs.writeFile(actionFile, note + await fs.readFile(actionFile, 'utf8'), 'utf8');
+      }
+      if (withToken.borrowed.length) console.log(`   + ${tgName}: included from another thread group: ${withToken.borrowed.map(r => r.name).join(', ')}`);
 
       // DevWeb only: append CSV vars to parameters.yml (VuGen handles it in generator)
       if (tgCsvDataSets.length && this.options.useParameterization && !isWebHttp) {
@@ -315,7 +360,7 @@ class JmxConverter {
         threadGroupType: tgType,
         outputDir:       tgOutputDir,
         safeDirName:     safeName,
-        requestCount:    tgReqs.length,
+        requestCount:    scriptReqs.length,
         analysis,
       });
     }
@@ -344,6 +389,7 @@ class JmxConverter {
       threadGroups,
       csvDataSets,
       excelBuffer,
+      crossFolderWarnings: [...new Set(crossWarnings)],
     };
   }
 

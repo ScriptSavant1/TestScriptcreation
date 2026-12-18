@@ -26,7 +26,7 @@ const b64j = (s) => JSON.parse(Buffer.from(s, 'base64url').toString('utf8'));
  */
 function create(opts) {
   const skew = opts.skew === undefined ? 60 : opts.skew, maxLife = opts.maxLife || 900;
-  const stats = { token: { ok: 0, bad: 0 }, api: { ok: 0, bad: 0 }, pkce: { ok: 0, bad: 0 }, register: { ok: 0, bad: 0 }, reasons: {}, assertions: new Set(), jkts: new Set(), challenges: new Set(), verifiers: new Set(), timeline: [] };
+  const stats = { token: { ok: 0, bad: 0 }, api: { ok: 0, bad: 0 }, pkce: { ok: 0, bad: 0 }, register: { ok: 0, bad: 0 }, reasons: {}, assertions: new Set(), jkts: new Set(), challenges: new Set(), verifiers: new Set(), timeline: [], apiCalls: [] };
   let t0 = 0;
   const seenAssertion = new Set(), seenProof = new Set(), bound = new Map(), codes = new Map();
   const fail = (where, reason) => { stats[where].bad++; stats.reasons[reason] = (stats.reasons[reason] || 0) + 1; return { ok: false, error: reason }; };
@@ -115,6 +115,7 @@ function create(opts) {
         const tok = crypto.randomBytes(24).toString('hex');
         bound.set(tok, r.jkt);
         stats.token.ok++;
+        if (opts.wrap) return send(200, { data: { token: tok, ttl: opts.expiresIn || 600 } });   // an answer with other field names
         return send(200, { access_token: tok, token_type: 'DPoP', expires_in: opts.expiresIn || 600 });
       }
       // PKCE (RFC 7636), strict: /pkce/authorize binds a one-time code to the challenge (S256 only, 43 characters of base64url);
@@ -158,7 +159,7 @@ function create(opts) {
         const a = String(req.headers['authorization'] || '').split(' ');
         if (a[0] !== 'Bearer' || !a[1]) return send(401, fail('api', 'api_not_bearer_scheme'));
         if (!bound.has(a[1])) return send(401, fail('api', 'api_unknown_token'));
-        stats.api.ok++;
+        stats.api.ok++; stats.apiCalls.push(req.method + ' ' + u.pathname);
         return send(200, { ok: true });
       }
       if (u.pathname.startsWith('/api/')) {
@@ -169,7 +170,7 @@ function create(opts) {
         const r = checkProof(req.headers['dpop'], req.method, base, a[1]);
         if (r.error) return send(401, fail('api', r.error));
         if (r.jkt !== want) return send(401, fail('api', 'api_key_not_bound_to_token'));
-        stats.api.ok++;
+        stats.api.ok++; stats.apiCalls.push(req.method + ' ' + u.pathname);
         return send(200, { ok: true });
       }
       send(404, { error: 'not_found' });

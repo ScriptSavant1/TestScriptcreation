@@ -98,6 +98,15 @@ All notable changes, newest first. "Not released yet" lists changes in the curre
 - Postman / Bruno, one script for each folder: a folder that sends a token got by a token request in another folder now gets its own copy of that request, before the first request that needs it, and reuses the token as a single script does. Only a `client_credentials` request (else a `password` one) is copied, never one that needs a user sign-in first. The copied request is a transaction of that script, so the numbers of the requests after it move up by one. Before, those scripts sent an empty token.
 - DevWeb: when a token is renewed, a new JWT is signed for the token request; the one already sent was sent again.
 - Proof on both engines: `lrenative.js --multi`.
+- JMeter, one script for each thread group: the same fix. A group that sends a token fetched in another group (a normal or a setUp group, shared by a variable) gets its own copy of the token request, with the variables, CSV columns and form values it needs. A token shared through a property (`props.put` / `${__P()}`) is not copied: the script starts with a warning and the answer lists it. Proof on both engines: `lrenative.js --jmxmulti`.
+
+#### Signing guide: how the scripts work, three DPoP requests, a different token request
+
+- New section "How the scripts work": the one function that asks for the token, what is kept and where, and that no `refresh_token` is used (renewal is a new token request); what the converter writes for you.
+- The DPoP and JWT-and-DPoP scripts send three API requests (GET, POST with a body, GET with a query string), each with its own proof; what is made once per Vuser, once per token and before every request.
+- New section "If your token request is different": another token address (a parameter / user argument), other field names in the answer, more fields, the secret, and a sketch for a `refresh_token` (not run on the engines).
+- All six scripts: the settings (token address, client id, scope, key id, secret) are in one place (`vuser_init` in VuGen, the top of `main.js` in DevWeb) and the token address is no longer written into the request. Each step is numbered in the code and explained below it; "Where is expires_in set?" says the server sends it and the helper reads it; the code of `lre_token_needed` / `lre_token_save` is shown in the guide.
+- Proof: `lrenative.js --guide` runs all scripts on both engines (21 runs, including the field-name and user-argument changes the guide describes) and checks that the code shown is the code in `lre_helpers.h`.
 
 #### Signing guide: pick what you need, get one page
 

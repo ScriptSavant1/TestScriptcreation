@@ -153,6 +153,10 @@
   .panel > h2 { margin-top: 28px; }
   @media (min-width: 700px) { .panel td:first-child { min-width: 230px; } }
   details.ref { border-top: 1px solid var(--line); margin-top: 48px; }
+  details#helpercode { margin-top: 16px; }
+  details#helpercode > summary { font-size: 16px; }
+  ol.walk { max-width: 780px; list-style: none; padding-left: 0; }
+  h4 { font-size: 16px; margin: 22px 0 6px; }
   details.ref > summary { cursor: pointer; font-size: 21px; font-weight: 700; padding: 14px 0; }
   @media print { .choose { display: none; } .panel { display: block !important; } }
 </style>
@@ -177,12 +181,68 @@
 <h2 id="tool">With PerfX Studio</h2>
 <div class="tw"><table>
   <tr><th>You have</th><th>What you do</th></tr>
-  <tr><td class="w">A Postman, Bruno or JMeter file whose script signs a JWT</td><td class="w">Converter page: add the file and its environment, choose Web HTTP/HTML or DevWeb, download. <b>Access token</b>: <b>Reuse until it expires</b> (load test) or <b>New JWT every iteration</b> (testing the token server). Reuse applies when the file has one <code>client_credentials</code> token request; with Web HTTP/HTML it needs Native signing. <b>Multi-script</b> (Postman / Bruno): each script that sends the token gets the <code>client_credentials</code> (or <code>password</code>) token request.</td></tr>
+  <tr><td class="w">A Postman, Bruno or JMeter file whose script signs a JWT</td><td class="w">Converter page: add the file and its environment, choose Web HTTP/HTML or DevWeb, download. <b>Access token</b>: <b>Reuse until it expires</b> (load test) or <b>New JWT every iteration</b> (testing the token server). Reuse applies when the file has one <code>client_credentials</code> token request; with Web HTTP/HTML it needs Native signing. <b>Multi-script</b> (Postman / Bruno) and <b>Per thread group</b> (JMeter): each script that sends the token gets the <code>client_credentials</code> (or <code>password</code>) token request.</td></tr>
   <tr><td class="w">The same, with the key in a <code>.pem</code> or <code>.key</code> file</td><td class="w">Add the file too. A name with <code>sign</code> in it is taken as the signing key, else choose <b>Use as &rsaquo; Signing key (JWT)</b>. A key password goes in <code>signing_key_password</code> (Runtime Settings &rsaquo; Additional attributes, or a DevWeb user argument). A password for the TLS key goes in <code>transport_key_password</code>.</td></tr>
   <tr><td class="w">A recording with DPoP headers or PKCE</td><td class="w">Open it in Script Studio and download. There is nothing to choose. If the PKCE code exchange is refused with <code>invalid_grant</code>, the verifier does not match the challenge sent earlier.</td></tr>
   <tr><td class="w">A recording where the page itself built a JWT</td><td class="w">Script Studio, Web HTTP/HTML only: in Correlate press <b>Review</b> on the token, choose <b>Sign a JWT</b>, give the key id and your key.</td></tr>
 </table></div>
 
+<h2 id="how">How the scripts work</h2>
+<p>All six scripts below follow one plan. Read this once, then copy the script you need.</p>
+<ol class="steps">
+<li><b>One function asks for the token.</b> It is <code>get_token()</code> (VuGen, in <code>globals.h</code>) or <code>getToken()</code> (DevWeb, in <code>main.js</code>). It holds <b>everything about the token request</b>: its address, its fields, the signed JWT or the DPoP proof. If your token request looks different, this is the only place you change.</li>
+<li><b>It first checks whether the token is still good.</b> If it is, it does nothing and the request is not sent.</li>
+<li><b>If not, it sends the token request and reads two values from the answer:</b> <code>access_token</code> and <code>expires_in</code> (the lifetime in seconds). In VuGen, <code>lre_token_needed()</code> sets up the two reads before the request and <code>lre_token_save()</code> stores them after it. In DevWeb the script reads <code>response.jsonBody</code> itself.</li>
+<li><b>Every API request sends the token</b> in its <code>Authorization</code> header, read from <code>{access_token}</code> (VuGen) or <code>load.global.access_token</code> (DevWeb).</li>
+<li><b>Renewing is calling the same function again.</b> <code>Action</code> calls it at the start of every iteration. It sends a token request only when the token is about to expire: 60 seconds before, or half way for a lifetime of two minutes or less.</li>
+</ol>
+<div class="tw"><table>
+  <tr><th>Where the values live</th><th>VuGen Web HTTP/HTML</th><th>DevWeb</th></tr>
+  <tr><td class="w">The access token</td><td class="w">the parameter <code>access_token</code></td><td class="w"><code>load.global.access_token</code></td></tr>
+  <tr><td class="w">When to ask again</td><td class="w">the parameters <code>_lre_token_at</code> (when it was got) and <code>_lre_token_life</code> (its lifetime). <code>lre_token_save()</code> sets them. You never write to them.</td><td class="w"><code>load.global.renew_at</code> (a time in milliseconds), set in <code>getToken()</code></td></tr>
+  <tr><td class="w">What the answer's <code>expires_in</code> is read into</td><td class="w">the parameter <code>_lre_token_expires_in</code> (filled by <code>lre_token_needed()</code>'s read)</td><td class="w">a local value in <code>getToken()</code></td></tr>
+</table></div>
+<div class="note"><b>Is there a refresh token?</b> No. These scripts never use a <code>refresh_token</code>. A <code>client_credentials</code> answer does not contain one. When the token is about to expire, the script asks for a <b>new token in the same way as the first time</b>, with a new signed JWT if a JWT is used. The <code>refresh_token</code> grant belongs to a user's sign-in. If your API gives one, see <a href="#different">If your token request is different</a>.</div>
+<p><b>When PerfX Studio makes the script.</b> The converter page (Postman, Bruno, JMeter) writes <code>get_token()</code> for you from the token request in your file: its address, its fields and the signing. It writes the <code>expires_in</code> reading for you too. <code>lre_helpers.h</code> is the same for every script: it holds the <code>lre_</code> functions and knows nothing about your server. The scripts below are what the tool writes, with your own values left for you to fill in.</p>
+
+<details class="ref" id="helpercode"><summary>The code of lre_token_needed and lre_token_save (inside lre_helpers.h)</summary>
+<p>You do not edit these. They are in <code>lre_helpers.h</code>; this is the text, so you can see what they do. <code>expires_in</code> is read by the second <code>web_reg_save_param_json</code> in <code>lre_token_needed</code>, and used by <code>lre_token_save</code>.</p>
+<div class="code"><pre><code>/* ---- access token: lre_token_needed() before your token request, lre_token_save() after it ---- */
+static int lre_token_needed(void)
+{
+    char *v;
+    long at, life, early;
+    v = lr_eval_string("{_lre_token_at}");
+    at = v[0] == '{' ? 0 : atol(v);
+    v = lr_eval_string("{_lre_token_life}");
+    life = v[0] == '{' ? 0 : atol(v);
+    early = life &gt; 120 ? 60 : life / 2;
+    if (at != 0 &amp;&amp; (long)time(NULL) - at &lt; life - early) return 0;
+    lr_save_string("", "access_token");
+    lr_save_string("", "_lre_token_expires_in");
+    web_reg_save_param_json("ParamName=access_token", "QueryString=$.access_token", "NotFound=Warning", LAST);
+    web_reg_save_param_json("ParamName=_lre_token_expires_in", "QueryString=$.expires_in", "NotFound=Warning", LAST);
+    return 1;
+}
+
+static int lre_token_save(void)
+{
+    char *v;
+    long life;
+    v = lr_eval_string("{access_token}");
+    if (web_get_int_property(HTTP_INFO_RETURN_CODE) != 200 || v[0] == 0 || v[0] == '{') {
+        lr_save_string("0", "_lre_token_at");
+        lr_error_message("lre: the token request gave no access token");
+        return -1;
+    }
+    life = atol(lr_eval_string("{_lre_token_expires_in}"));
+    if (life &lt;= 0) life = 600;
+    lr_param_sprintf("_lre_token_life", "%ld", life);
+    lr_param_sprintf("_lre_token_at", "%ld", (long)time(NULL));
+    return 0;
+}
+</code></pre></div>
+</details>
 <h2 id="write">Write it yourself</h2>
 <p>The scripts sign in with the <code>client_credentials</code> grant and call one API request. Not sure what you need? Look at a working request: a <code>client_assertion</code> field means JWT; a <code>DPoP</code> header means DPoP.</p>
 <div class="choose">
@@ -194,8 +254,8 @@
 <h2>JWT only <span class="n">VuGen Web HTTP/HTML</span></h2>
 <p>The token request sends a signed <code>client_assertion</code>. The API then takes <code>Authorization: Bearer &lt;token&gt;</code>.</p>
 <h3>1. Files to add</h3>
-<ul><li><code>lre_helpers.h</code> (PerfX Studio: <code>/converter/downloads/lre-helpers</code>)</li><li><code>client_signing.pem</code>: your private key</li></ul>
-<p class="small">Copy them into the script folder and add them to the script (Solution Explorer &gt; Extra Files).</p>
+<ul><li><code>lre_helpers.h</code> (download it from your PerfX Studio portal: <code>/converter/downloads/lre-helpers</code>)</li><li><code>client_signing.pem</code>: your private key</li></ul>
+<p class="small">Copy them into the script folder and add them to the script (VuGen: Solution Explorer &gt; Extra Files).</p>
 <h3>2. The script</h3>
 <p class="fname">globals.h</p>
 <div class="code"><pre><code>#ifndef _GLOBALS_H
@@ -207,18 +267,25 @@
 
 #include "lre_helpers.h"
 
-/* Gets an access token and keeps it in {access_token}. */
+/* Gets an access token and keeps it in {access_token}.
+   It is called at the start of every iteration. It sends the token request
+   only when the token is about to expire. */
 int get_token()
 {
+    /* (1) Is the saved token still good? Then there is nothing to do.
+           If not, this also prepares VuGen to read "access_token" and
+           "expires_in" from the answer of the request below. */
     if (!lre_token_needed()) return 0;   /* REUSE: keep the token until it is about to expire */
 
-    /* a new client assertion JWT */
-    if (lre_jwt_every_call("jwt", "my-client-id", "https://auth.example.com/token",
-                           "accounts:read", "my-key-id", "private_key") != 0) return -1;
+    /* (2) A new signed client assertion, kept in {jwt}.
+           The values come from your settings in vuser_init. */
+    if (lre_jwt_every_call("jwt", "{client_id}", "{token_url}",
+                           "{scope}", "{key_id}", "private_key") != 0) return -1;
 
+    /* (3) The token request itself. Its address is {token_url}. */
     lr_start_transaction("Get_token");
     web_submit_data("token",
-        "Action=https://auth.example.com/token",
+        "Action={token_url}",
         "Method=POST",
         "Mode=HTTP",
         ITEMDATA,
@@ -228,13 +295,21 @@ int get_token()
         LAST);
     lr_end_transaction("Get_token", LR_AUTO);
 
-    return lre_token_save();   /* reads access_token and expires_in from the answer */
+    /* (4) Keep the token. This reads "access_token" and "expires_in" from the answer and remembers
+           when to ask again. You do not set expires_in yourself: the server sends it. */
+    return lre_token_save();
 }
 
 #endif</code></pre></div>
 <p class="fname">vuser_init.c</p>
 <div class="code"><pre><code>vuser_init()
 {
+    /* ===== Your settings: change these lines ===== */
+    lr_save_string("https://auth.example.com/token", "token_url");   /* token request address */
+    lr_save_string("my-client-id", "client_id");
+    lr_save_string("accounts:read", "scope");
+    lr_save_string("my-key-id", "key_id");                           /* the key id (kid) your server knows */
+
     /* the signing key, read once for this Vuser */
     if (lre_key_file("private_key", "client_signing.pem", "") != 0) {
         lr_exit(LR_EXIT_VUSER, LR_FAIL);
@@ -256,8 +331,11 @@ int get_token()
 
     return 0;
 }</code></pre></div>
+<h4>What each step does</h4>
+<ol class="walk"><li><b>(1) <code>lre_token_needed()</code></b> returns 0 while the saved token is still good, so <code>get_token()</code> ends and no request is sent. Otherwise it returns 1 and prepares VuGen to read two values from the answer of the token request: <code>access_token</code> and <code>expires_in</code>.</li><li><b>(2) <code>lre_jwt_every_call</code></b> signs a new JWT with your key and saves it in <code>{jwt}</code>. Its values are the settings from <code>vuser_init</code>.</li><li><b>(3) The token request.</b> An ordinary VuGen request. Its address is <code>{token_url}</code>: the one value you changed in <code>vuser_init</code>.</li><li><b>(4) <code>lre_token_save()</code></b> keeps the token in <code>{access_token}</code>, reads how long it lasts and remembers when to ask again.</li></ol>
+<div class="note"><b>Where is <code>expires_in</code> set?</b> You do not set it. The token server sends it in its answer, for example <code>"expires_in": 300</code> (seconds). Step (1) has VuGen read it from that answer and the last step stores it. The next <code>get_token()</code> sends a new token request about a minute before it runs out (half way for a lifetime of two minutes or less). If the server sends none, 10 minutes is assumed. <code>lre_token_needed</code> and <code>lre_token_save</code> are in <code>lre_helpers.h</code>, the file you added; <a href="#helpercode">their code is shown here</a>. If your server names the fields differently, see <a href="#different">If your token request is different</a>.</div>
 <h3>3. Change these values</h3>
-<div class="tw"><table><tr><th>In the script</th><th>Replace with</th></tr><tr><td class="w"><code>https://auth.example.com/token</code></td><td class="w">Your token address</td></tr><tr><td class="w"><code>https://api.example.com/accounts</code></td><td class="w">Your API request</td></tr><tr><td class="w"><code>my-client-id</code></td><td class="w">Your client id</td></tr><tr><td class="w"><code>accounts:read</code></td><td class="w">Your scopes</td></tr><tr><td class="w"><code>my-key-id</code></td><td class="w">The key id (<code>kid</code>) your server knows</td></tr><tr><td class="w"><code>client_signing.pem</code></td><td class="w">Your key file. A key with a password: give it as the third value of <code>lre_key_file</code>.</td></tr></table></div>
+<div class="tw"><table><tr><th>In the script</th><th>Replace with</th></tr><tr><td class="w"><code>https://auth.example.com/token</code></td><td class="w">Your token address, in <code>vuser_init</code>. The script uses it for the token request and as the audience of the JWT.</td></tr><tr><td class="w"><code>https://api.example.com/accounts</code></td><td class="w">Your first API request, in the last part of the script</td></tr><tr><td class="w"><code>my-client-id</code></td><td class="w">Your client id, in <code>vuser_init</code></td></tr><tr><td class="w"><code>accounts:read</code></td><td class="w">Your scopes, in <code>vuser_init</code></td></tr><tr><td class="w"><code>my-key-id</code></td><td class="w">The key id (<code>kid</code>) your server knows, in <code>vuser_init</code></td></tr><tr><td class="w"><code>client_signing.pem</code></td><td class="w">Your key file. A key with a password: give it as the third value of <code>lre_key_file</code>.</td></tr></table></div>
 <h3>4. Getting a new token</h3>
 <p><b>As written (load test):</b> the token is used again and again, and a new one is fetched shortly before <code>expires_in</code> runs out: 60 seconds before, or half way for a lifetime of two minutes or less.</p>
 <p><b>A new token on every iteration (testing the token server):</b> two changes, both on lines marked <code>REUSE</code>. In <code>get_token()</code> change <code>if (!lre_token_needed()) return 0;</code> to <code>lre_token_needed();</code> (keep the call: it makes the next request save the token). In <code>vuser_init</code> delete <code>get_token();</code>.</p>
@@ -270,16 +348,19 @@ int get_token()
 <h2>JWT only <span class="n">DevWeb</span></h2>
 <p>The token request sends a signed <code>client_assertion</code>. The API then takes <code>Authorization: Bearer &lt;token&gt;</code>.</p>
 <h3>1. Files to add</h3>
-<ul><li><code>jwt-helper.js</code> (PerfX Studio: <code>/converter/jwt-helper.js</code>)</li><li><code>client_signing.pem</code>: your private key</li></ul>
-<p class="small">Copy them into the script folder and add them to the script (Solution Explorer &gt; Extra Files).</p>
+<ul><li><code>jwt-helper.js</code> (download it from your PerfX Studio portal: <code>/converter/jwt-helper.js</code>)</li><li><code>client_signing.pem</code>: your private key</li></ul>
+<p class="small">Copy them into the script folder, next to <code>main.js</code>.</p>
 <h3>2. The script</h3>
 <p class="fname">main.js</p>
 <div class="code"><pre><code>const fs = require('fs');
 const { generateJWT } = require('./jwt-helper.js');
 
-const TOKEN_URL = 'https://auth.example.com/token';
+// ===== Your settings: change these lines =====
+const TOKEN_URL = load.config.user.args['token_url'] || 'https://auth.example.com/token';   // the address of the token request
 const API_URL = 'https://api.example.com/accounts';
 const CLIENT_ID = 'my-client-id';
+const SCOPE = 'accounts:read';
+const KEY_ID = 'my-key-id';   // the key id (kid) your server knows
 
 load.initialize('Initialize', async function () {
     load.global.privateKey = fs.readFileSync(load.config.script.directory + '/client_signing.pem', 'utf8');
@@ -290,17 +371,20 @@ load.initialize('Initialize', async function () {
 function makeJwt() {
     const now = Math.floor(Date.now() / 1000);
     return generateJWT(
-        { alg: 'PS256', typ: 'JWT', kid: 'my-key-id' },
-        { iss: CLIENT_ID, sub: CLIENT_ID, aud: TOKEN_URL, scope: 'accounts:read',
+        { alg: 'PS256', typ: 'JWT', kid: KEY_ID },
+        { iss: CLIENT_ID, sub: CLIENT_ID, aud: TOKEN_URL, scope: SCOPE,
           iat: now, exp: now + 300, jti: load.utils.uuid() },
         load.global.privateKey);
 }
 
-// gets an access token and keeps it in load.global.access_token
+// Gets an access token and keeps it in load.global.access_token.
+// It is called at the start of every iteration and sends the token request only when the token is about to expire.
 function getToken() {
+    // (1) Is the saved token still good? Then there is nothing to do.
     if (load.global.access_token &amp;&amp; Date.now() &lt; load.global.renew_at) return true;   // REUSE: keep the token until it is about to expire
 
     const headers = { 'content-type': 'application/x-www-form-urlencoded' };
+    // (2) The token request itself. Its address is TOKEN_URL.
     const transaction = new load.Transaction('Get_token');
     transaction.start();
     const response = new load.WebRequest({
@@ -309,10 +393,12 @@ function getToken() {
         headers: headers,
         body: 'grant_type=client_credentials'
             + '&amp;client_assertion_type=' + encodeURIComponent('urn:ietf:params:oauth:client-assertion-type:jwt-bearer')
-            + '&amp;client_assertion=' + makeJwt(),
+            + '&amp;client_assertion=' + makeJwt(),   // a new signed JWT every time
         returnBody: true
     }).sendSync();
 
+    // (3) Keep the token. expires_in is the lifetime in seconds that the server sends in its answer
+    // (for example {"expires_in": 300}). You do not set it. Ask again before it runs out; 600 seconds if there is none.
     const ok = response.status === 200 &amp;&amp; !!response.jsonBody.access_token;
     transaction.stop(ok ? load.TransactionStatus.Passed : load.TransactionStatus.Failed);
     load.global.access_token = ok ? response.jsonBody.access_token : '';
@@ -333,8 +419,11 @@ load.action('Action', async function () {
     const response = new load.WebRequest({ url: API_URL, method: 'GET', headers: headers }).sendSync();
     transaction.stop(response.status === 200 ? load.TransactionStatus.Passed : load.TransactionStatus.Failed);
 });</code></pre></div>
+<h4>What each step does</h4>
+<ol class="walk"><li><b>(1)</b> If the saved token is still good, <code>getToken()</code> ends and no request is sent.</li><li><b>(2)</b> The token request itself. <code>makeJwt()</code> signs a new JWT for it. Its address is <code>TOKEN_URL</code>: the one value you changed at the top.</li><li><b>(3)</b> Keep the token and work out when to ask again from <code>expires_in</code>.</li></ol>
+<div class="note"><b>Where is <code>expires_in</code> set?</b> You do not set it. The token server sends it in its answer, for example <code>"expires_in": 300</code> (seconds). <code>getToken()</code> reads it from <code>response.jsonBody.expires_in</code> and asks for a new token about a minute before it runs out (half way for a lifetime of two minutes or less). If the server sends none, 10 minutes is assumed. If your server names the fields differently, see <a href="#different">If your token request is different</a>.</div>
 <h3>3. Change these values</h3>
-<div class="tw"><table><tr><th>In the script</th><th>Replace with</th></tr><tr><td class="w"><code>https://auth.example.com/token</code></td><td class="w">Your token address</td></tr><tr><td class="w"><code>https://api.example.com/accounts</code></td><td class="w">Your API request</td></tr><tr><td class="w"><code>my-client-id</code></td><td class="w">Your client id</td></tr><tr><td class="w"><code>accounts:read</code></td><td class="w">Your scopes</td></tr><tr><td class="w"><code>my-key-id</code></td><td class="w">The key id (<code>kid</code>) your server knows</td></tr><tr><td class="w"><code>client_signing.pem</code></td><td class="w">Your key file, without a password. A key with a password is not covered by this script.</td></tr></table></div>
+<div class="tw"><table><tr><th>In the script</th><th>Replace with</th></tr><tr><td class="w"><code>https://auth.example.com/token</code></td><td class="w">Your token address, at the top of <code>main.js</code>. The script uses it for the token request.</td></tr><tr><td class="w"><code>https://api.example.com/accounts</code></td><td class="w">Your first API request, in the last part of the script</td></tr><tr><td class="w"><code>my-client-id</code></td><td class="w">Your client id, at the top of <code>main.js</code></td></tr><tr><td class="w"><code>accounts:read</code></td><td class="w">Your scopes, at the top of <code>main.js</code></td></tr><tr><td class="w"><code>my-key-id</code></td><td class="w">The key id (<code>kid</code>) your server knows, at the top of <code>main.js</code></td></tr><tr><td class="w"><code>client_signing.pem</code></td><td class="w">Your key file, without a password. For a key with a password use <code>useSigningKeyFile</code> and <code>getJwtToken</code> from <code>jwt-helper.js</code>.</td></tr></table></div>
 <h3>4. Getting a new token</h3>
 <p><b>As written (load test):</b> the token is used again and again, and a new one is fetched shortly before <code>expires_in</code> runs out: 60 seconds before, or half way for a lifetime of two minutes or less.</p>
 <p><b>A new token on every iteration (testing the token server):</b> delete the line marked <code>REUSE</code>.</p>
@@ -345,10 +434,10 @@ load.action('Action', async function () {
 </section>
 <section class="panel" id="dpop-vugen" data-sc="dpop" data-proto="vugen">
 <h2>DPoP only <span class="n">VuGen Web HTTP/HTML</span></h2>
-<p>The token request and every API request carry a <code>DPoP</code> header. The client signs in with a client secret, and the API takes <code>Authorization: DPoP &lt;token&gt;</code>.</p>
+<p>The token request and every API request carry a <code>DPoP</code> header (the examples send three API requests). The client signs in with a client secret, and the API takes <code>Authorization: DPoP &lt;token&gt;</code>.</p>
 <h3>1. Files to add</h3>
-<ul><li><code>lre_helpers.h</code> (PerfX Studio: <code>/converter/downloads/lre-helpers</code>)</li></ul>
-<p class="small">Copy them into the script folder and add them to the script (Solution Explorer &gt; Extra Files).</p>
+<ul><li><code>lre_helpers.h</code> (download it from your PerfX Studio portal: <code>/converter/downloads/lre-helpers</code>)</li></ul>
+<p class="small">Copy it into the script folder and add it to the script (VuGen: Solution Explorer &gt; Extra Files).</p>
 <h3>2. The script</h3>
 <p class="fname">globals.h</p>
 <div class="code"><pre><code>#ifndef _GLOBALS_H
@@ -360,34 +449,45 @@ load.action('Action', async function () {
 
 #include "lre_helpers.h"
 
-/* Gets an access token and keeps it in {access_token}. */
+/* Gets an access token and keeps it in {access_token}.
+   It is called at the start of every iteration. It sends the token request
+   only when the token is about to expire. */
 int get_token()
 {
+    /* (1) Is the saved token still good? Then there is nothing to do.
+           If not, this also prepares VuGen to read "access_token" and
+           "expires_in" from the answer of the request below. */
     if (!lre_token_needed()) return 0;   /* REUSE: keep the token until it is about to expire */
 
-    /* a DPoP proof for the token request: no access token yet, so "" */
-    if (lre_dpop("proof", "https://auth.example.com/token", "POST", "") != 0) return -1;
+    /* (2) A DPoP proof for the token request: no access token yet, so "" */
+    if (lre_dpop("proof", "{token_url}", "POST", "") != 0) return -1;
 
+    /* (3) The token request itself. Its address is {token_url}. */
     lr_start_transaction("Get_token");
     web_add_header("DPoP", "{proof}");
     web_submit_data("token",
-        "Action=https://auth.example.com/token",
+        "Action={token_url}",
         "Method=POST",
         "Mode=HTTP",
         ITEMDATA,
         "Name=grant_type", "Value=client_credentials", ENDITEM,
-        "Name=client_id", "Value=my-client-id", ENDITEM,
+        "Name=client_id", "Value={client_id}", ENDITEM,
         "Name=client_secret", "Value={client_secret}", ENDITEM,
         LAST);
     lr_end_transaction("Get_token", LR_AUTO);
 
-    return lre_token_save();   /* reads access_token and expires_in from the answer */
+    /* (4) Keep the token. This reads "access_token" and "expires_in" from the answer and remembers
+           when to ask again. You do not set expires_in yourself: the server sends it. */
+    return lre_token_save();
 }
 
 #endif</code></pre></div>
 <p class="fname">vuser_init.c</p>
 <div class="code"><pre><code>vuser_init()
 {
+    /* ===== Your settings: change these lines ===== */
+    lr_save_string("https://auth.example.com/token", "token_url");   /* token request address */
+    lr_save_string("my-client-id", "client_id");
     /* better: mask the secret in VuGen and use lr_unmask(), or take it from a parameter file */
     lr_save_string("my-client-secret", "client_secret");
 
@@ -400,21 +500,61 @@ int get_token()
     /* sends the token request only when a token is needed */
     if (get_token() != 0) lr_exit(LR_EXIT_ITERATION_AND_CONTINUE, LR_FAIL);
 
-    /* one new proof right before each request; it is bound to the access token */
+    /* Request 1: GET. A new proof, then the request. */
     if (lre_dpop("proof", "https://api.example.com/accounts", "GET", "{access_token}") != 0) {
         lr_exit(LR_EXIT_ITERATION_AND_CONTINUE, LR_FAIL);
     }
-
     lr_start_transaction("Accounts");
     web_add_header("Authorization", "DPoP {access_token}");
     web_add_header("DPoP", "{proof}");
     web_url("accounts", "URL=https://api.example.com/accounts", "Mode=HTTP", LAST);
     lr_end_transaction("Accounts", LR_AUTO);
 
+    /* Request 2: POST with a body. Its own proof: another address, another method. */
+    if (lre_dpop("proof", "https://api.example.com/orders", "POST", "{access_token}") != 0) {
+        lr_exit(LR_EXIT_ITERATION_AND_CONTINUE, LR_FAIL);
+    }
+    lr_start_transaction("Create_order");
+    web_add_header("Authorization", "DPoP {access_token}");
+    web_add_header("DPoP", "{proof}");
+    web_custom_request("create_order",
+        "URL=https://api.example.com/orders",
+        "Method=POST",
+        "EncType=application/x-www-form-urlencoded",
+        "Body=item=book&amp;qty=1",
+        "Mode=HTTP",
+        LAST);
+    lr_end_transaction("Create_order", LR_AUTO);
+
+    /* Request 3: GET with a query string. The proof leaves the query out for you. */
+    if (lre_dpop("proof", "https://api.example.com/orders/1001?expand=items", "GET", "{access_token}") != 0) {
+        lr_exit(LR_EXIT_ITERATION_AND_CONTINUE, LR_FAIL);
+    }
+    lr_start_transaction("Order");
+    web_add_header("Authorization", "DPoP {access_token}");
+    web_add_header("DPoP", "{proof}");
+    web_url("order", "URL=https://api.example.com/orders/1001?expand=items", "Mode=HTTP", LAST);
+    lr_end_transaction("Order", LR_AUTO);
+
     return 0;
 }</code></pre></div>
+<h4>What each step does</h4>
+<ol class="walk"><li><b>(1) <code>lre_token_needed()</code></b> returns 0 while the saved token is still good, so <code>get_token()</code> ends and no request is sent. Otherwise it returns 1 and prepares VuGen to read two values from the answer of the token request: <code>access_token</code> and <code>expires_in</code>.</li><li><b>(2) <code>lre_dpop</code></b> makes the DPoP proof for the token request and saves it in <code>{proof}</code>.</li><li><b>(3) The token request.</b> An ordinary VuGen request. Its address is <code>{token_url}</code>: the one value you changed in <code>vuser_init</code>.</li><li><b>(4) <code>lre_token_save()</code></b> keeps the token in <code>{access_token}</code>, reads how long it lasts and remembers when to ask again.</li></ol>
+<div class="note"><b>Where is <code>expires_in</code> set?</b> You do not set it. The token server sends it in its answer, for example <code>"expires_in": 300</code> (seconds). Step (1) has VuGen read it from that answer and the last step stores it. The next <code>get_token()</code> sends a new token request about a minute before it runs out (half way for a lifetime of two minutes or less). If the server sends none, 10 minutes is assumed. <code>lre_token_needed</code> and <code>lre_token_save</code> are in <code>lre_helpers.h</code>, the file you added; <a href="#helpercode">their code is shown here</a>. If your server names the fields differently, see <a href="#different">If your token request is different</a>.</div>
+<h3>What the three requests show</h3>
+<div class="tw"><table><tr><th>When</th><th>What is made</th></tr>
+<tr><td class="w">Once for each Vuser</td><td class="w">The DPoP key. It is made with the first proof and kept. Every proof, and the token itself, is tied to it.</td></tr>
+<tr><td class="w">Once for each token</td><td class="w">The access token, from <code>get_token()</code>. All three requests use it until it is about to expire.</td></tr>
+<tr><td class="w">Before <b>every</b> request</td><td class="w">A new proof for that request: its address, its method and the access token.</td></tr></table></div>
+<ul>
+<li>The <b>same</b> <code>Authorization: DPoP {access_token}</code> header goes on all three requests. The proof is what differs.</li>
+<li>Each request gets <b>its own</b> proof. Do not send one proof on two requests: the server refuses a proof it has seen, and a proof for another address or method.</li>
+<li>Request 3 has a query string. <code>lre_dpop</code> leaves it out of the proof for you.</li>
+<li><code>web_add_header</code> works for the next request only, so both headers are added again before each request.</li>
+<li>A request sent again after a failure needs a new proof for the second try.</li>
+</ul>
 <h3>3. Change these values</h3>
-<div class="tw"><table><tr><th>In the script</th><th>Replace with</th></tr><tr><td class="w"><code>https://auth.example.com/token</code></td><td class="w">Your token address</td></tr><tr><td class="w"><code>https://api.example.com/accounts</code></td><td class="w">Your API request</td></tr><tr><td class="w"><code>my-client-id</code></td><td class="w">Your client id</td></tr><tr><td class="w"><code>my-client-secret</code></td><td class="w">Your client secret</td></tr></table></div>
+<div class="tw"><table><tr><th>In the script</th><th>Replace with</th></tr><tr><td class="w"><code>https://auth.example.com/token</code></td><td class="w">Your token address, in <code>vuser_init</code>. The script uses it for the token request.</td></tr><tr><td class="w"><code>https://api.example.com/accounts</code></td><td class="w">Your first API request</td></tr><tr><td class="w"><code>https://api.example.com/orders</code></td><td class="w">Your other API requests. Each one needs its own <code>lre_dpop</code> line with its own address and method.</td></tr><tr><td class="w"><code>my-client-id</code></td><td class="w">Your client id, in <code>vuser_init</code></td></tr><tr><td class="w"><code>my-client-secret</code></td><td class="w">Your client secret, in <code>vuser_init</code></td></tr></table></div>
 <h3>4. Getting a new token</h3>
 <p><b>As written (load test):</b> the token is used again and again, and a new one is fetched shortly before <code>expires_in</code> runs out: 60 seconds before, or half way for a lifetime of two minutes or less. The DPoP key stays the same for the Vuser, so the kept token keeps working. A proof is made new for every request.</p>
 <p><b>A new token on every iteration (testing the token server):</b> two changes, both on lines marked <code>REUSE</code>. In <code>get_token()</code> change <code>if (!lre_token_needed()) return 0;</code> to <code>lre_token_needed();</code> (keep the call: it makes the next request save the token). In <code>vuser_init</code> delete <code>get_token();</code>.</p>
@@ -425,16 +565,18 @@ int get_token()
 </section>
 <section class="panel" id="dpop-devweb" data-sc="dpop" data-proto="devweb">
 <h2>DPoP only <span class="n">DevWeb</span></h2>
-<p>The token request and every API request carry a <code>DPoP</code> header. The client signs in with a client secret, and the API takes <code>Authorization: DPoP &lt;token&gt;</code>.</p>
+<p>The token request and every API request carry a <code>DPoP</code> header (the examples send three API requests). The client signs in with a client secret, and the API takes <code>Authorization: DPoP &lt;token&gt;</code>.</p>
 <h3>1. Files to add</h3>
-<ul><li><code>dpop-helper.js</code> (PerfX Studio: <code>/converter/dpop-helper.js</code>)</li></ul>
-<p class="small">Copy them into the script folder and add them to the script (Solution Explorer &gt; Extra Files).</p>
+<ul><li><code>dpop-helper.js</code> (download it from your PerfX Studio portal: <code>/converter/dpop-helper.js</code>)</li></ul>
+<p class="small">Copy it into the script folder, next to <code>main.js</code>.</p>
 <h3>2. The script</h3>
 <p class="fname">main.js</p>
 <div class="code"><pre><code>const { getDpopProof } = require('./dpop-helper.js');
 
-const TOKEN_URL = 'https://auth.example.com/token';
+// ===== Your settings: change these lines =====
+const TOKEN_URL = load.config.user.args['token_url'] || 'https://auth.example.com/token';   // the address of the token request
 const API_URL = 'https://api.example.com/accounts';
+const ORDERS_URL = 'https://api.example.com/orders';
 const CLIENT_ID = 'my-client-id';
 const CLIENT_SECRET = load.config.user.args['client_secret'] || 'my-client-secret';
 
@@ -442,12 +584,16 @@ load.initialize('Initialize', async function () {
     load.global.access_token = '';
 });
 
-// gets an access token and keeps it in load.global.access_token
+// Gets an access token and keeps it in load.global.access_token.
+// It is called at the start of every iteration and sends the token request only when the token is about to expire.
 function getToken() {
+    // (1) Is the saved token still good? Then there is nothing to do.
     if (load.global.access_token &amp;&amp; Date.now() &lt; load.global.renew_at) return true;   // REUSE: keep the token until it is about to expire
 
     const headers = { 'content-type': 'application/x-www-form-urlencoded' };
-    headers['dpop'] = getDpopProof(TOKEN_URL, 'POST', load.global.dpop_jwk);   // the key is made on the first call and kept
+    // (2) A DPoP proof for the token request (the key is made on the first call and kept)
+    headers['dpop'] = getDpopProof(TOKEN_URL, 'POST', load.global.dpop_jwk);
+    // (3) The token request itself. Its address is TOKEN_URL.
     const transaction = new load.Transaction('Get_token');
     transaction.start();
     const response = new load.WebRequest({
@@ -460,6 +606,8 @@ function getToken() {
         returnBody: true
     }).sendSync();
 
+    // (4) Keep the token. expires_in is the lifetime in seconds that the server sends in its answer
+    // (for example {"expires_in": 300}). You do not set it. Ask again before it runs out; 600 seconds if there is none.
     const ok = response.status === 200 &amp;&amp; !!response.jsonBody.access_token;
     transaction.stop(ok ? load.TransactionStatus.Passed : load.TransactionStatus.Failed);
     load.global.access_token = ok ? response.jsonBody.access_token : '';
@@ -470,20 +618,48 @@ function getToken() {
     return ok;
 }
 
+// sends one API request with its own proof
+function callApi(name, method, url, body) {
+    const headers = {
+        'authorization': 'DPoP ' + load.global.access_token,
+        // a NEW proof for this request: its address (no query string), its method, the access token
+        'dpop': getDpopProof(url.split('?')[0], method, load.global.dpop_jwk, load.global.access_token)
+    };
+    const options = { url: url, method: method, headers: headers };
+    if (body) {
+        headers['content-type'] = 'application/x-www-form-urlencoded';
+        options.body = body;
+    }
+    const transaction = new load.Transaction(name);
+    transaction.start();
+    const response = new load.WebRequest(options).sendSync();
+    transaction.stop(response.status &gt;= 200 &amp;&amp; response.status &lt; 300 ? load.TransactionStatus.Passed : load.TransactionStatus.Failed);
+}
+
 load.action('Action', async function () {
     if (!getToken()) return false;   // no token: end this iteration
 
-    const headers = { 'authorization': 'DPoP ' + load.global.access_token };
-    // one new proof right before each request; the address without a query string
-    headers['dpop'] = getDpopProof(API_URL, 'GET', load.global.dpop_jwk, load.global.access_token);
-
-    const transaction = new load.Transaction('Accounts');
-    transaction.start();
-    const response = new load.WebRequest({ url: API_URL, method: 'GET', headers: headers }).sendSync();
-    transaction.stop(response.status === 200 ? load.TransactionStatus.Passed : load.TransactionStatus.Failed);
+    callApi('Accounts', 'GET', API_URL);                                          // request 1
+    callApi('Create_order', 'POST', ORDERS_URL, 'item=book&amp;qty=1');               // request 2: a body
+    callApi('Order', 'GET', ORDERS_URL + '/1001?expand=items');                   // request 3: a query string
 });</code></pre></div>
+<h4>What each step does</h4>
+<ol class="walk"><li><b>(1)</b> If the saved token is still good, <code>getToken()</code> ends and no request is sent.</li><li><b>(2)</b> The DPoP proof for the token request. The key is made on the first call and kept for the Vuser.</li><li><b>(3)</b> The token request itself. Its address is <code>TOKEN_URL</code>: the one value you changed at the top.</li><li><b>(4)</b> Keep the token and work out when to ask again from <code>expires_in</code>.</li></ol>
+<div class="note"><b>Where is <code>expires_in</code> set?</b> You do not set it. The token server sends it in its answer, for example <code>"expires_in": 300</code> (seconds). <code>getToken()</code> reads it from <code>response.jsonBody.expires_in</code> and asks for a new token about a minute before it runs out (half way for a lifetime of two minutes or less). If the server sends none, 10 minutes is assumed. If your server names the fields differently, see <a href="#different">If your token request is different</a>.</div>
+<h3>What the three requests show</h3>
+<div class="tw"><table><tr><th>When</th><th>What is made</th></tr>
+<tr><td class="w">Once for each Vuser</td><td class="w">The DPoP key. It is made with the first proof and kept. Every proof, and the token itself, is tied to it.</td></tr>
+<tr><td class="w">Once for each token</td><td class="w">The access token, from <code>get_token()</code>. All three requests use it until it is about to expire.</td></tr>
+<tr><td class="w">Before <b>every</b> request</td><td class="w">A new proof for that request: its address, its method and the access token.</td></tr></table></div>
+<ul>
+<li>The <b>same</b> <code>Authorization: DPoP {access_token}</code> header goes on all three requests. The proof is what differs.</li>
+<li>Each request gets <b>its own</b> proof. Do not send one proof on two requests: the server refuses a proof it has seen, and a proof for another address or method.</li>
+<li>Request 3 has a query string. The proof gets the address <b>without</b> it (<code>url.split('?')[0]</code>): <code>getDpopProof</code> does not remove it for you.</li>
+<li>One function, <code>callApi</code>, makes the proof and sends the request, so no request can go out without its own proof.</li>
+<li>A request sent again after a failure needs a new proof for the second try.</li>
+</ul>
 <h3>3. Change these values</h3>
-<div class="tw"><table><tr><th>In the script</th><th>Replace with</th></tr><tr><td class="w"><code>https://auth.example.com/token</code></td><td class="w">Your token address</td></tr><tr><td class="w"><code>https://api.example.com/accounts</code></td><td class="w">Your API request</td></tr><tr><td class="w"><code>my-client-id</code></td><td class="w">Your client id</td></tr><tr><td class="w"><code>my-client-secret</code></td><td class="w">Your client secret</td></tr></table></div>
+<div class="tw"><table><tr><th>In the script</th><th>Replace with</th></tr><tr><td class="w"><code>https://auth.example.com/token</code></td><td class="w">Your token address, at the top of <code>main.js</code>. The script uses it for the token request.</td></tr><tr><td class="w"><code>https://api.example.com/accounts</code></td><td class="w">Your first API request</td></tr><tr><td class="w"><code>https://api.example.com/orders</code></td><td class="w">Your other API requests. <code>callApi</code> makes the proof for each.</td></tr><tr><td class="w"><code>my-client-id</code></td><td class="w">Your client id, at the top of <code>main.js</code></td></tr><tr><td class="w"><code>my-client-secret</code></td><td class="w">Your client secret, at the top of <code>main.js</code></td></tr></table></div>
 <h3>4. Getting a new token</h3>
 <p><b>As written (load test):</b> the token is used again and again, and a new one is fetched shortly before <code>expires_in</code> runs out: 60 seconds before, or half way for a lifetime of two minutes or less. The DPoP key stays the same for the Vuser, so the kept token keeps working. A proof is made new for every request.</p>
 <p><b>A new token on every iteration (testing the token server):</b> delete the line marked <code>REUSE</code>.</p>
@@ -494,10 +670,10 @@ load.action('Action', async function () {
 </section>
 <section class="panel" id="both-vugen" data-sc="both" data-proto="vugen">
 <h2>JWT and DPoP <span class="n">VuGen Web HTTP/HTML</span></h2>
-<p>The token request sends a signed <code>client_assertion</code> <b>and</b> a <code>DPoP</code> header. Every API request carries <code>Authorization: DPoP &lt;token&gt;</code> and a new <code>DPoP</code> proof.</p>
+<p>The token request sends a signed <code>client_assertion</code> <b>and</b> a <code>DPoP</code> header. Every API request carries <code>Authorization: DPoP &lt;token&gt;</code> and a new <code>DPoP</code> proof (the examples send three API requests).</p>
 <h3>1. Files to add</h3>
-<ul><li><code>lre_helpers.h</code> (PerfX Studio: <code>/converter/downloads/lre-helpers</code>)</li><li><code>client_signing.pem</code>: your private key</li></ul>
-<p class="small">Copy them into the script folder and add them to the script (Solution Explorer &gt; Extra Files).</p>
+<ul><li><code>lre_helpers.h</code> (download it from your PerfX Studio portal: <code>/converter/downloads/lre-helpers</code>)</li><li><code>client_signing.pem</code>: your private key</li></ul>
+<p class="small">Copy them into the script folder and add them to the script (VuGen: Solution Explorer &gt; Extra Files).</p>
 <h3>2. The script</h3>
 <p class="fname">globals.h</p>
 <div class="code"><pre><code>#ifndef _GLOBALS_H
@@ -509,22 +685,29 @@ load.action('Action', async function () {
 
 #include "lre_helpers.h"
 
-/* Gets an access token and keeps it in {access_token}. */
+/* Gets an access token and keeps it in {access_token}.
+   It is called at the start of every iteration. It sends the token request
+   only when the token is about to expire. */
 int get_token()
 {
+    /* (1) Is the saved token still good? Then there is nothing to do.
+           If not, this also prepares VuGen to read "access_token" and
+           "expires_in" from the answer of the request below. */
     if (!lre_token_needed()) return 0;   /* REUSE: keep the token until it is about to expire */
 
-    /* a new client assertion JWT */
-    if (lre_jwt_every_call("jwt", "my-client-id", "https://auth.example.com/token",
-                           "accounts:read", "my-key-id", "private_key") != 0) return -1;
+    /* (2) A new signed client assertion, kept in {jwt}.
+           The values come from your settings in vuser_init. */
+    if (lre_jwt_every_call("jwt", "{client_id}", "{token_url}",
+                           "{scope}", "{key_id}", "private_key") != 0) return -1;
 
-    /* a DPoP proof for the token request: no access token yet, so "" */
-    if (lre_dpop("proof", "https://auth.example.com/token", "POST", "") != 0) return -1;
+    /* (3) A DPoP proof for the token request: no access token yet, so "" */
+    if (lre_dpop("proof", "{token_url}", "POST", "") != 0) return -1;
 
+    /* (4) The token request itself. Its address is {token_url}. */
     lr_start_transaction("Get_token");
     web_add_header("DPoP", "{proof}");
     web_submit_data("token",
-        "Action=https://auth.example.com/token",
+        "Action={token_url}",
         "Method=POST",
         "Mode=HTTP",
         ITEMDATA,
@@ -534,13 +717,21 @@ int get_token()
         LAST);
     lr_end_transaction("Get_token", LR_AUTO);
 
-    return lre_token_save();   /* reads access_token and expires_in from the answer */
+    /* (5) Keep the token. This reads "access_token" and "expires_in" from the answer and remembers
+           when to ask again. You do not set expires_in yourself: the server sends it. */
+    return lre_token_save();
 }
 
 #endif</code></pre></div>
 <p class="fname">vuser_init.c</p>
 <div class="code"><pre><code>vuser_init()
 {
+    /* ===== Your settings: change these lines ===== */
+    lr_save_string("https://auth.example.com/token", "token_url");   /* token request address */
+    lr_save_string("my-client-id", "client_id");
+    lr_save_string("accounts:read", "scope");
+    lr_save_string("my-key-id", "key_id");                           /* the key id (kid) your server knows */
+
     /* the signing key, read once for this Vuser */
     if (lre_key_file("private_key", "client_signing.pem", "") != 0) {
         lr_exit(LR_EXIT_VUSER, LR_FAIL);
@@ -555,21 +746,61 @@ int get_token()
     /* sends the token request only when a token is needed */
     if (get_token() != 0) lr_exit(LR_EXIT_ITERATION_AND_CONTINUE, LR_FAIL);
 
-    /* one new proof right before each request; it is bound to the access token */
+    /* Request 1: GET. A new proof, then the request. */
     if (lre_dpop("proof", "https://api.example.com/accounts", "GET", "{access_token}") != 0) {
         lr_exit(LR_EXIT_ITERATION_AND_CONTINUE, LR_FAIL);
     }
-
     lr_start_transaction("Accounts");
     web_add_header("Authorization", "DPoP {access_token}");
     web_add_header("DPoP", "{proof}");
     web_url("accounts", "URL=https://api.example.com/accounts", "Mode=HTTP", LAST);
     lr_end_transaction("Accounts", LR_AUTO);
 
+    /* Request 2: POST with a body. Its own proof: another address, another method. */
+    if (lre_dpop("proof", "https://api.example.com/orders", "POST", "{access_token}") != 0) {
+        lr_exit(LR_EXIT_ITERATION_AND_CONTINUE, LR_FAIL);
+    }
+    lr_start_transaction("Create_order");
+    web_add_header("Authorization", "DPoP {access_token}");
+    web_add_header("DPoP", "{proof}");
+    web_custom_request("create_order",
+        "URL=https://api.example.com/orders",
+        "Method=POST",
+        "EncType=application/x-www-form-urlencoded",
+        "Body=item=book&amp;qty=1",
+        "Mode=HTTP",
+        LAST);
+    lr_end_transaction("Create_order", LR_AUTO);
+
+    /* Request 3: GET with a query string. The proof leaves the query out for you. */
+    if (lre_dpop("proof", "https://api.example.com/orders/1001?expand=items", "GET", "{access_token}") != 0) {
+        lr_exit(LR_EXIT_ITERATION_AND_CONTINUE, LR_FAIL);
+    }
+    lr_start_transaction("Order");
+    web_add_header("Authorization", "DPoP {access_token}");
+    web_add_header("DPoP", "{proof}");
+    web_url("order", "URL=https://api.example.com/orders/1001?expand=items", "Mode=HTTP", LAST);
+    lr_end_transaction("Order", LR_AUTO);
+
     return 0;
 }</code></pre></div>
+<h4>What each step does</h4>
+<ol class="walk"><li><b>(1) <code>lre_token_needed()</code></b> returns 0 while the saved token is still good, so <code>get_token()</code> ends and no request is sent. Otherwise it returns 1 and prepares VuGen to read two values from the answer of the token request: <code>access_token</code> and <code>expires_in</code>.</li><li><b>(2) <code>lre_jwt_every_call</code></b> signs a new JWT with your key and saves it in <code>{jwt}</code>. Its values are the settings from <code>vuser_init</code>.</li><li><b>(3) <code>lre_dpop</code></b> makes the DPoP proof for the token request and saves it in <code>{proof}</code>.</li><li><b>(4) The token request.</b> An ordinary VuGen request. Its address is <code>{token_url}</code>: the one value you changed in <code>vuser_init</code>.</li><li><b>(5) <code>lre_token_save()</code></b> keeps the token in <code>{access_token}</code>, reads how long it lasts and remembers when to ask again.</li></ol>
+<div class="note"><b>Where is <code>expires_in</code> set?</b> You do not set it. The token server sends it in its answer, for example <code>"expires_in": 300</code> (seconds). Step (1) has VuGen read it from that answer and the last step stores it. The next <code>get_token()</code> sends a new token request about a minute before it runs out (half way for a lifetime of two minutes or less). If the server sends none, 10 minutes is assumed. <code>lre_token_needed</code> and <code>lre_token_save</code> are in <code>lre_helpers.h</code>, the file you added; <a href="#helpercode">their code is shown here</a>. If your server names the fields differently, see <a href="#different">If your token request is different</a>.</div>
+<h3>What the three requests show</h3>
+<div class="tw"><table><tr><th>When</th><th>What is made</th></tr>
+<tr><td class="w">Once for each Vuser</td><td class="w">The DPoP key. It is made with the first proof and kept. Every proof, and the token itself, is tied to it.</td></tr>
+<tr><td class="w">Once for each token</td><td class="w">The access token, from <code>get_token()</code>. All three requests use it until it is about to expire.</td></tr>
+<tr><td class="w">Before <b>every</b> request</td><td class="w">A new proof for that request: its address, its method and the access token.</td></tr></table></div>
+<ul>
+<li>The <b>same</b> <code>Authorization: DPoP {access_token}</code> header goes on all three requests. The proof is what differs.</li>
+<li>Each request gets <b>its own</b> proof. Do not send one proof on two requests: the server refuses a proof it has seen, and a proof for another address or method.</li>
+<li>Request 3 has a query string. <code>lre_dpop</code> leaves it out of the proof for you.</li>
+<li><code>web_add_header</code> works for the next request only, so both headers are added again before each request.</li>
+<li>A request sent again after a failure needs a new proof for the second try.</li>
+</ul>
 <h3>3. Change these values</h3>
-<div class="tw"><table><tr><th>In the script</th><th>Replace with</th></tr><tr><td class="w"><code>https://auth.example.com/token</code></td><td class="w">Your token address</td></tr><tr><td class="w"><code>https://api.example.com/accounts</code></td><td class="w">Your API request</td></tr><tr><td class="w"><code>my-client-id</code></td><td class="w">Your client id</td></tr><tr><td class="w"><code>accounts:read</code></td><td class="w">Your scopes</td></tr><tr><td class="w"><code>my-key-id</code></td><td class="w">The key id (<code>kid</code>) your server knows</td></tr><tr><td class="w"><code>client_signing.pem</code></td><td class="w">Your key file. A key with a password: give it as the third value of <code>lre_key_file</code>.</td></tr></table></div>
+<div class="tw"><table><tr><th>In the script</th><th>Replace with</th></tr><tr><td class="w"><code>https://auth.example.com/token</code></td><td class="w">Your token address, in <code>vuser_init</code>. The script uses it for the token request and as the audience of the JWT.</td></tr><tr><td class="w"><code>https://api.example.com/accounts</code></td><td class="w">Your first API request</td></tr><tr><td class="w"><code>https://api.example.com/orders</code></td><td class="w">Your other API requests. Each one needs its own <code>lre_dpop</code> line with its own address and method.</td></tr><tr><td class="w"><code>my-client-id</code></td><td class="w">Your client id, in <code>vuser_init</code></td></tr><tr><td class="w"><code>accounts:read</code></td><td class="w">Your scopes, in <code>vuser_init</code></td></tr><tr><td class="w"><code>my-key-id</code></td><td class="w">The key id (<code>kid</code>) your server knows, in <code>vuser_init</code></td></tr><tr><td class="w"><code>client_signing.pem</code></td><td class="w">Your key file. A key with a password: give it as the third value of <code>lre_key_file</code>.</td></tr></table></div>
 <h3>4. Getting a new token</h3>
 <p><b>As written (load test):</b> the token is used again and again, and a new one is fetched shortly before <code>expires_in</code> runs out: 60 seconds before, or half way for a lifetime of two minutes or less. The DPoP key stays the same for the Vuser, so the kept token keeps working. A proof is made new for every request.</p>
 <p><b>A new token on every iteration (testing the token server):</b> two changes, both on lines marked <code>REUSE</code>. In <code>get_token()</code> change <code>if (!lre_token_needed()) return 0;</code> to <code>lre_token_needed();</code> (keep the call: it makes the next request save the token). In <code>vuser_init</code> delete <code>get_token();</code>.</p>
@@ -580,19 +811,23 @@ int get_token()
 </section>
 <section class="panel" id="both-devweb" data-sc="both" data-proto="devweb">
 <h2>JWT and DPoP <span class="n">DevWeb</span></h2>
-<p>The token request sends a signed <code>client_assertion</code> <b>and</b> a <code>DPoP</code> header. Every API request carries <code>Authorization: DPoP &lt;token&gt;</code> and a new <code>DPoP</code> proof.</p>
+<p>The token request sends a signed <code>client_assertion</code> <b>and</b> a <code>DPoP</code> header. Every API request carries <code>Authorization: DPoP &lt;token&gt;</code> and a new <code>DPoP</code> proof (the examples send three API requests).</p>
 <h3>1. Files to add</h3>
-<ul><li><code>jwt-helper.js</code> (PerfX Studio: <code>/converter/jwt-helper.js</code>)</li><li><code>dpop-helper.js</code> (PerfX Studio: <code>/converter/dpop-helper.js</code>)</li><li><code>client_signing.pem</code>: your private key</li></ul>
-<p class="small">Copy them into the script folder and add them to the script (Solution Explorer &gt; Extra Files).</p>
+<ul><li><code>jwt-helper.js</code> (download it from your PerfX Studio portal: <code>/converter/jwt-helper.js</code>)</li><li><code>dpop-helper.js</code> (download it from your PerfX Studio portal: <code>/converter/dpop-helper.js</code>)</li><li><code>client_signing.pem</code>: your private key</li></ul>
+<p class="small">Copy them into the script folder, next to <code>main.js</code>.</p>
 <h3>2. The script</h3>
 <p class="fname">main.js</p>
 <div class="code"><pre><code>const fs = require('fs');
 const { generateJWT } = require('./jwt-helper.js');
 const { getDpopProof } = require('./dpop-helper.js');
 
-const TOKEN_URL = 'https://auth.example.com/token';
+// ===== Your settings: change these lines =====
+const TOKEN_URL = load.config.user.args['token_url'] || 'https://auth.example.com/token';   // the address of the token request
 const API_URL = 'https://api.example.com/accounts';
+const ORDERS_URL = 'https://api.example.com/orders';
 const CLIENT_ID = 'my-client-id';
+const SCOPE = 'accounts:read';
+const KEY_ID = 'my-key-id';   // the key id (kid) your server knows
 
 load.initialize('Initialize', async function () {
     load.global.privateKey = fs.readFileSync(load.config.script.directory + '/client_signing.pem', 'utf8');
@@ -603,18 +838,22 @@ load.initialize('Initialize', async function () {
 function makeJwt() {
     const now = Math.floor(Date.now() / 1000);
     return generateJWT(
-        { alg: 'PS256', typ: 'JWT', kid: 'my-key-id' },
-        { iss: CLIENT_ID, sub: CLIENT_ID, aud: TOKEN_URL, scope: 'accounts:read',
+        { alg: 'PS256', typ: 'JWT', kid: KEY_ID },
+        { iss: CLIENT_ID, sub: CLIENT_ID, aud: TOKEN_URL, scope: SCOPE,
           iat: now, exp: now + 300, jti: load.utils.uuid() },
         load.global.privateKey);
 }
 
-// gets an access token and keeps it in load.global.access_token
+// Gets an access token and keeps it in load.global.access_token.
+// It is called at the start of every iteration and sends the token request only when the token is about to expire.
 function getToken() {
+    // (1) Is the saved token still good? Then there is nothing to do.
     if (load.global.access_token &amp;&amp; Date.now() &lt; load.global.renew_at) return true;   // REUSE: keep the token until it is about to expire
 
     const headers = { 'content-type': 'application/x-www-form-urlencoded' };
-    headers['dpop'] = getDpopProof(TOKEN_URL, 'POST', load.global.dpop_jwk);   // the key is made on the first call and kept
+    // (2) A DPoP proof for the token request (the key is made on the first call and kept)
+    headers['dpop'] = getDpopProof(TOKEN_URL, 'POST', load.global.dpop_jwk);
+    // (3) The token request itself. Its address is TOKEN_URL.
     const transaction = new load.Transaction('Get_token');
     transaction.start();
     const response = new load.WebRequest({
@@ -623,10 +862,12 @@ function getToken() {
         headers: headers,
         body: 'grant_type=client_credentials'
             + '&amp;client_assertion_type=' + encodeURIComponent('urn:ietf:params:oauth:client-assertion-type:jwt-bearer')
-            + '&amp;client_assertion=' + makeJwt(),
+            + '&amp;client_assertion=' + makeJwt(),   // a new signed JWT every time
         returnBody: true
     }).sendSync();
 
+    // (4) Keep the token. expires_in is the lifetime in seconds that the server sends in its answer
+    // (for example {"expires_in": 300}). You do not set it. Ask again before it runs out; 600 seconds if there is none.
     const ok = response.status === 200 &amp;&amp; !!response.jsonBody.access_token;
     transaction.stop(ok ? load.TransactionStatus.Passed : load.TransactionStatus.Failed);
     load.global.access_token = ok ? response.jsonBody.access_token : '';
@@ -637,20 +878,48 @@ function getToken() {
     return ok;
 }
 
+// sends one API request with its own proof
+function callApi(name, method, url, body) {
+    const headers = {
+        'authorization': 'DPoP ' + load.global.access_token,
+        // a NEW proof for this request: its address (no query string), its method, the access token
+        'dpop': getDpopProof(url.split('?')[0], method, load.global.dpop_jwk, load.global.access_token)
+    };
+    const options = { url: url, method: method, headers: headers };
+    if (body) {
+        headers['content-type'] = 'application/x-www-form-urlencoded';
+        options.body = body;
+    }
+    const transaction = new load.Transaction(name);
+    transaction.start();
+    const response = new load.WebRequest(options).sendSync();
+    transaction.stop(response.status &gt;= 200 &amp;&amp; response.status &lt; 300 ? load.TransactionStatus.Passed : load.TransactionStatus.Failed);
+}
+
 load.action('Action', async function () {
     if (!getToken()) return false;   // no token: end this iteration
 
-    const headers = { 'authorization': 'DPoP ' + load.global.access_token };
-    // one new proof right before each request; the address without a query string
-    headers['dpop'] = getDpopProof(API_URL, 'GET', load.global.dpop_jwk, load.global.access_token);
-
-    const transaction = new load.Transaction('Accounts');
-    transaction.start();
-    const response = new load.WebRequest({ url: API_URL, method: 'GET', headers: headers }).sendSync();
-    transaction.stop(response.status === 200 ? load.TransactionStatus.Passed : load.TransactionStatus.Failed);
+    callApi('Accounts', 'GET', API_URL);                                          // request 1
+    callApi('Create_order', 'POST', ORDERS_URL, 'item=book&amp;qty=1');               // request 2: a body
+    callApi('Order', 'GET', ORDERS_URL + '/1001?expand=items');                   // request 3: a query string
 });</code></pre></div>
+<h4>What each step does</h4>
+<ol class="walk"><li><b>(1)</b> If the saved token is still good, <code>getToken()</code> ends and no request is sent.</li><li><b>(2)</b> The DPoP proof for the token request. The key is made on the first call and kept for the Vuser.</li><li><b>(3)</b> The token request itself. <code>makeJwt()</code> signs a new JWT for it. Its address is <code>TOKEN_URL</code>: the one value you changed at the top.</li><li><b>(4)</b> Keep the token and work out when to ask again from <code>expires_in</code>.</li></ol>
+<div class="note"><b>Where is <code>expires_in</code> set?</b> You do not set it. The token server sends it in its answer, for example <code>"expires_in": 300</code> (seconds). <code>getToken()</code> reads it from <code>response.jsonBody.expires_in</code> and asks for a new token about a minute before it runs out (half way for a lifetime of two minutes or less). If the server sends none, 10 minutes is assumed. If your server names the fields differently, see <a href="#different">If your token request is different</a>.</div>
+<h3>What the three requests show</h3>
+<div class="tw"><table><tr><th>When</th><th>What is made</th></tr>
+<tr><td class="w">Once for each Vuser</td><td class="w">The DPoP key. It is made with the first proof and kept. Every proof, and the token itself, is tied to it.</td></tr>
+<tr><td class="w">Once for each token</td><td class="w">The access token, from <code>get_token()</code>. All three requests use it until it is about to expire.</td></tr>
+<tr><td class="w">Before <b>every</b> request</td><td class="w">A new proof for that request: its address, its method and the access token.</td></tr></table></div>
+<ul>
+<li>The <b>same</b> <code>Authorization: DPoP {access_token}</code> header goes on all three requests. The proof is what differs.</li>
+<li>Each request gets <b>its own</b> proof. Do not send one proof on two requests: the server refuses a proof it has seen, and a proof for another address or method.</li>
+<li>Request 3 has a query string. The proof gets the address <b>without</b> it (<code>url.split('?')[0]</code>): <code>getDpopProof</code> does not remove it for you.</li>
+<li>One function, <code>callApi</code>, makes the proof and sends the request, so no request can go out without its own proof.</li>
+<li>A request sent again after a failure needs a new proof for the second try.</li>
+</ul>
 <h3>3. Change these values</h3>
-<div class="tw"><table><tr><th>In the script</th><th>Replace with</th></tr><tr><td class="w"><code>https://auth.example.com/token</code></td><td class="w">Your token address</td></tr><tr><td class="w"><code>https://api.example.com/accounts</code></td><td class="w">Your API request</td></tr><tr><td class="w"><code>my-client-id</code></td><td class="w">Your client id</td></tr><tr><td class="w"><code>accounts:read</code></td><td class="w">Your scopes</td></tr><tr><td class="w"><code>my-key-id</code></td><td class="w">The key id (<code>kid</code>) your server knows</td></tr><tr><td class="w"><code>client_signing.pem</code></td><td class="w">Your key file, without a password. For a key with a password use <code>useSigningKeyFile</code> and <code>getJwtToken</code> from <code>jwt-helper.js</code>.</td></tr></table></div>
+<div class="tw"><table><tr><th>In the script</th><th>Replace with</th></tr><tr><td class="w"><code>https://auth.example.com/token</code></td><td class="w">Your token address, at the top of <code>main.js</code>. The script uses it for the token request.</td></tr><tr><td class="w"><code>https://api.example.com/accounts</code></td><td class="w">Your first API request</td></tr><tr><td class="w"><code>https://api.example.com/orders</code></td><td class="w">Your other API requests. <code>callApi</code> makes the proof for each.</td></tr><tr><td class="w"><code>my-client-id</code></td><td class="w">Your client id, at the top of <code>main.js</code></td></tr><tr><td class="w"><code>accounts:read</code></td><td class="w">Your scopes, at the top of <code>main.js</code></td></tr><tr><td class="w"><code>my-key-id</code></td><td class="w">The key id (<code>kid</code>) your server knows, at the top of <code>main.js</code></td></tr><tr><td class="w"><code>client_signing.pem</code></td><td class="w">Your key file, without a password. For a key with a password use <code>useSigningKeyFile</code> and <code>getJwtToken</code> from <code>jwt-helper.js</code>.</td></tr></table></div>
 <h3>4. Getting a new token</h3>
 <p><b>As written (load test):</b> the token is used again and again, and a new one is fetched shortly before <code>expires_in</code> runs out: 60 seconds before, or half way for a lifetime of two minutes or less. The DPoP key stays the same for the Vuser, so the kept token keeps working. A proof is made new for every request.</p>
 <p><b>A new token on every iteration (testing the token server):</b> delete the line marked <code>REUSE</code>.</p>
@@ -659,6 +928,36 @@ load.action('Action', async function () {
 <p>Run one Vuser for one iteration first.</p>
 <div class="tw"><table><tr><th>You see</th><th>Look at</th></tr><tr><td class="w">Token request: 400 or 401</td><td class="w">The key, <code>kid</code>, client id or audience (the token address) is not what the server expects. An expired or "used too early" message means the machine clock is wrong.</td></tr><tr><td class="w"><code>invalid_dpop_proof</code></td><td class="w">The address or method in the proof differs from the request sent, or a proof was sent twice.</td></tr><tr><td class="w"><code>use_dpop_nonce</code></td><td class="w">Your server asks for a nonce. These scripts do not handle that.</td></tr><tr><td class="w">API request: 401</td><td class="w">The token expired or was not saved. Also check the scheme is <code>DPoP</code>, and the proof got <code>{access_token}</code>.</td></tr></table></div>
 </section>
+
+<h2 id="different">If your token request is different</h2>
+<p>Change only <code>get_token()</code> (VuGen) or <code>getToken()</code> (DevWeb). The rest of the script stays as it is.</p>
+<div class="tw"><table>
+  <tr><th>Your request</th><th>What to change</th></tr>
+  <tr><td class="w">The token address is not the same on every environment</td><td class="w">It is already one setting. <b>VuGen:</b> the <code>token_url</code> line in <code>vuser_init</code>. To use one value for each environment, make <code>token_url</code> a VuGen parameter and delete that line. <b>DevWeb:</b> pass it as a user argument <code>token_url</code>; it wins over the value in <code>main.js</code>.</td></tr>
+  <tr><td class="w">The answer has other field names than <code>access_token</code> and <code>expires_in</code> (for example <code>{"data": {"token": "…", "ttl": 300}}</code>)</td><td class="w"><b>DevWeb:</b> in <code>getToken()</code> change <code>jsonBody.access_token</code> to <code>jsonBody.data.token</code> (two places) and <code>jsonBody.expires_in</code> to <code>jsonBody.data.ttl</code>.<br><b>VuGen:</b> the built-in reads are fixed to <code>$.access_token</code> and <code>$.expires_in</code>. Read your own fields into other parameters and hand them over before <code>lre_token_save()</code>. The two blocks below do this.</td></tr>
+  <tr><td class="w">The token request has more fields (<code>scope</code>, <code>resource</code>, <code>audience</code>)</td><td class="w">Add them to the request body in the same function: another <code>"Name=…", "Value=…", ENDITEM</code> line in VuGen, another <code>&amp;name=value</code> in the DevWeb <code>body</code>.</td></tr>
+  <tr><td class="w">The client secret is not a fixed value</td><td class="w">Keep it in a parameter (VuGen: <code>{client_secret}</code>, ideally a masked or file parameter) or a user argument (DevWeb: <code>load.config.user.args['client_secret']</code>), never in a script you share.</td></tr>
+  <tr><td class="w">Another request must run before the token request</td><td class="w">See "Another request must run first" in the panel of your script.</td></tr>
+</table></div>
+<div id="fields-vugen">
+<p>VuGen, other field names. The first block goes in <code>get_token()</code> right before <code>lr_start_transaction("Get_token");</code>. The second replaces <code>return lre_token_save();</code>. Use your own paths instead of <code>$.data.token</code> and <code>$.data.ttl</code>.</p>
+<p class="fname">Before the token request</p>
+<div class="code"><pre><code>web_reg_save_param_json("ParamName=my_token", "QueryString=$.data.token", "NotFound=Warning", LAST);
+web_reg_save_param_json("ParamName=my_ttl", "QueryString=$.data.ttl", "NotFound=Warning", LAST);</code></pre></div>
+<p class="fname">Instead of return lre_token_save();</p>
+<div class="code"><pre><code>/* hand your values to the built-in save: it stores the token and works out when to ask again */
+lr_save_string(lr_eval_string("{my_token}"), "access_token");
+lr_save_string(lr_eval_string("{my_ttl}"), "_lre_token_expires_in");
+return lre_token_save();</code></pre></div>
+</div><!-- snippet-end -->
+<h3 id="refresh">If your API gives a refresh_token</h3>
+<p>A load test normally uses the <code>client_credentials</code> grant, which has no refresh token, and the scripts above are enough. A <code>refresh_token</code> exists only after a user has signed in (the authorization code flow), and a script cannot make that sign-in by itself. If you have one anyway, for example from the sign-in request in your script, this is where it goes:</p>
+<ol>
+<li><b>Where you get it:</b> from the answer of the sign-in or token request, next to <code>access_token</code>. VuGen: <code>web_reg_save_param_json("ParamName=refresh_token", "QueryString=$.refresh_token", "NotFound=Warning", LAST);</code> before that request. DevWeb: <code>load.global.refresh_token = response.jsonBody.refresh_token;</code>.</li>
+<li><b>Where you use it:</b> in <code>get_token()</code> / <code>getToken()</code>, when a token is needed and you have a refresh token, send <code>grant_type=refresh_token&amp;refresh_token=…</code> instead of the first request, and read the new <code>access_token</code> and <code>expires_in</code> exactly as before.</li>
+<li><b>Store the new one.</b> Many servers give a new <code>refresh_token</code> with every answer and accept each only once. Save it again from every answer, or the second renewal fails.</li>
+</ol>
+<p class="small">These lines have not been run on the engines. Try one Vuser for a few iterations, with a short token lifetime, before a test.</p>
 
 <details class="ref" id="reference"><summary>Reference: keys, functions, error lines, limits</summary>
 <h2 id="keys">Which key goes where</h2>
@@ -697,7 +996,7 @@ int lre_token_save(void);</code></pre></div>
   <li>A new one is fetched 60 seconds before <code>expires_in</code> runs out (half way for a lifetime of two minutes or less; 600 seconds is assumed when there is no <code>expires_in</code>).</li>
   <li>One token for each script. If an iteration is very long, call <code>get_token();</code> again before a late request.</li>
   <li>The token request then runs far less often than the iterations, so its transaction has fewer passes. That is expected.</li>
-  <li>Native signing only.</li>
+  <li>Needs the OpenSSL library (Native signing); a script made by PerfX Studio with Built-in signing has no token reuse.</li>
 </ul>
 </div>
 
@@ -792,7 +1091,7 @@ if (lre_jwt_claims("jwt", "my-key-id", "private_key") != 0) {
 <h2 id="errors">Error lines</h2>
 <div class="tw"><table>
   <tr><th>The log says</th><th>What to do</th></tr>
-  <tr><td class="w"><code>lre: the OpenSSL library (libcrypto-3) could not be loaded</code></td><td class="w">The machine has no usable OpenSSL 3 library for the script engine. Generate the script with the Built-in signing choice instead (it has no <code>lre_key_file</code>).</td></tr>
+  <tr><td class="w"><code>lre: the OpenSSL library (libcrypto-3) could not be loaded</code></td><td class="w">The machine has no usable OpenSSL 3 library for the script engine. The scripts on this page need that library (they use Native signing). Check this on the machine that runs the script (a load generator may differ from your own). Only a script made by PerfX Studio can be generated with the Built-in signing choice, which has no <code>lre_key_file</code> and no token reuse.<code>lre_key_file</code>).</td></tr>
   <tr><td class="w"><code>lre: the key file … could not be opened</code></td><td class="w">Add the file to the script's extra files and give the file name without a folder.</td></tr>
   <tr><td class="w"><code>lre: the key file … could not be read</code></td><td class="w">Wrong password, or the file is not a PEM private key (a certificate alone is not enough).</td></tr>
   <tr><td class="w"><code>lre: a JWT could not be made for …</code></td><td class="w">The key parameter is empty, not a private key, or has a password (use <code>lre_key_file</code>), or a value is too long.</td></tr>
@@ -803,7 +1102,8 @@ if (lre_jwt_claims("jwt", "my-key-id", "private_key") != 0) {
   <li>Signing is PS256 for JWTs and ES256 for DPoP. RS256 is not offered.</li>
   <li>One renewed JWT for each script: <code>lre_jwt</code> and <code>lre_jwt_claims</code> share one renewal time. Use the <code>_every_call</code> forms for a second token.</li>
   <li>A server that asks for a DPoP nonce (it answers <code>use_dpop_nonce</code>) is not handled.</li>
-  <li>Renewal means a new token request. The OAuth <code>refresh_token</code> grant of a user sign-in is not covered.</li>
+  <li>Renewal means a new token request. The OAuth <code>refresh_token</code> grant of a user sign-in is not built in: see <a href="#refresh">If your API gives a refresh_token</a>.</li>
+  <li>Not tried: sending a registration request before the first token as the guide describes, a DevWeb key with a password, many Vusers as threads, and a server that checks a DPoP nonce. Test them with one Vuser first.</li>
   <li>For the 32-bit script engine on Windows. Linux load generators have not been verified: try one Vuser there before a test.</li>
   <li>In a load test, log only on errors: tokens and proofs appear in an extended log.</li>
 </ul>

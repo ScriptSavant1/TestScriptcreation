@@ -67,7 +67,7 @@ describe('the server and the converters read what the page sends', () => {
     expect(cc.split('applyScriptName(parser.collection, this.options.scriptName);').length - 1).toBe(2); expect(jc).toContain('applyScriptName(collection, this.options.scriptName);');
     expect(cc.split('applyValues(parser.collection, await this.loadEnvironmentFile(), this.options.values)').length - 1).toBe(2); expect(jc).toContain('Object.assign(environmentVars, applyValues(collection, environmentVars, this.options.values));');
     expect(cc.split('this.options.varNames)').length - 1).toBe(2); expect(jc.split('this.options.varNames)').length - 1).toBe(1);
-    expect(cc.split('noteGenerated(this.previewSource, generator, analysis').length - 1).toBe(2); expect(jc.split('noteGenerated(this.previewSource, generator, analysis);').length - 1).toBe(2);
+    expect(cc.split('noteGenerated(this.previewSource, generator, analysis').length - 1).toBe(2); expect(jc.split('noteGenerated(this.previewSource, generator, analysis').length - 1).toBe(2);
     ['vugen', 'devweb'].forEach((g) => expect(read('src/generators/' + g + '/scriptGenerator.js')).toContain('ScriptSettings.applyServerNames(this.hostVarMap, this.options.serverNames, ['));
   });
   test('values are applied before names: both are kept under the names in the file', () => {

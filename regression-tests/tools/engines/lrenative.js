@@ -528,6 +528,49 @@ async function multiFolders() {
   process.exit(failures.length ? 1 : 0);
 }
 
+// --jmxmulti: a JMeter plan converted with one script for each thread group (BUG-207). The token is fetched by the first group (a normal one, or a
+// setUp group); the scripts of the other groups get their own copy of the token request. Each of them runs on the real engines against the strict
+// provider (a client secret, a bearer API): every API call must be accepted, with a token request on every iteration (no JWT, so no reuse).
+async function jmxMultiGroups() {
+  const failures = [], report = {}, iters = 6, secret = 's3cret-for-the-test';
+  const check = (name, ok, detail) => { if (!ok) failures.push(name + (detail !== undefined ? ' ' + JSON.stringify(detail) : '')); };
+  const sampler = (name, p, method, extra, inner) => '<HTTPSamplerProxy guiclass="HttpTestSampleGui" testclass="HTTPSamplerProxy" testname="' + name + '" enabled="true"><stringProp name="HTTPSampler.domain">idp.test.local</stringProp><stringProp name="HTTPSampler.protocol">http</stringProp><stringProp name="HTTPSampler.path">' + p + '</stringProp><stringProp name="HTTPSampler.method">' + method + '</stringProp>' + (extra || '') + '</HTTPSamplerProxy><hashTree>' + (inner || '') + '</hashTree>';
+  const body = '<boolProp name="HTTPSampler.postBodyRaw">true</boolProp><elementProp name="HTTPsampler.Arguments" elementType="Arguments"><collectionProp name="Arguments.arguments"><elementProp name="" elementType="HTTPArgument"><stringProp name="Argument.value">grant_type=client_credentials&amp;client_id=my-client&amp;client_secret=' + secret + '</stringProp></elementProp></collectionProp></elementProp>';
+  const json = '<JSONPostProcessor guiclass="JSONPostProcessorGui" testclass="JSONPostProcessor" testname="at" enabled="true"><stringProp name="JSONPostProcessor.referenceNames">access_token</stringProp><stringProp name="JSONPostProcessor.jsonPathExprs">$.access_token</stringProp></JSONPostProcessor><hashTree/>';
+  const hdr = '<HeaderManager guiclass="HeaderPanel" testclass="HeaderManager" testname="h" enabled="true"><collectionProp name="HeaderManager.headers"><elementProp name="" elementType="Header"><stringProp name="Header.name">Authorization</stringProp><stringProp name="Header.value">Bearer ${access_token}</stringProp></elementProp></collectionProp></HeaderManager><hashTree/>';
+  const group = (name, klass, inner) => '<' + klass + ' guiclass="' + klass + 'Gui" testclass="' + klass + '" testname="' + name + '" enabled="true"><stringProp name="ThreadGroup.num_threads">1</stringProp><stringProp name="ThreadGroup.ramp_time">1</stringProp></' + klass + '><hashTree>' + inner + '</hashTree>';
+  const plan = (g) => '<?xml version="1.0" encoding="UTF-8"?><jmeterTestPlan version="1.2" properties="5.0" jmeter="5.6.3"><hashTree><TestPlan guiclass="TestPlanGui" testclass="TestPlan" testname="P" enabled="true"/><hashTree>' + g + '</hashTree></hashTree></jmeterTestPlan>';
+  const token = sampler('Access token', '/as/token.oauth2', 'POST', body, json), items = (n) => sampler(n, '/api/' + n, 'GET', '', hdr);
+  const shapes = { normal: plan(group('SignIn', 'ThreadGroup', token) + group('Accounts', 'ThreadGroup', items('accounts')) + group('Cards', 'ThreadGroup', items('cards'))),
+    setup: plan(group('Auth', 'SetupThreadGroup', token) + group('Accounts', 'ThreadGroup', items('accounts')) + group('Cards', 'ThreadGroup', items('cards'))) };
+  const Converter = require(path.join(ROOT, 'src/tools/jmx-converter/index.js'));
+  for (const [shape, xml] of Object.entries(shapes)) for (const protocol of ['web-http', 'devweb']) {
+    if (protocol === 'devweb' && !fs.existsSync(DEVWEB)) { console.log('DevWeb is not installed: its half is skipped'); continue; }
+    const file = path.join(tmp, shape + '.jmx'), out = path.join(tmp, 'jm-' + shape + '-' + protocol);
+    fs.writeFileSync(file, xml);
+    const log0 = console.log, warn0 = console.warn; console.log = () => {}; console.warn = () => {};
+    try { await new Converter({ inputFile: file, outputDir: out, protocol, mode: 'multi', logLevel: 'error', lreEngine: 'native' }).convert(); } finally { console.log = log0; console.warn = warn0; }
+    for (const folder of ['Accounts', 'Cards']) {
+      const name = shape + ' ' + protocol + ' ' + folder, idp = create({ clients, secrets: { 'my-client': secret }, noDpop: true, bearer: true, delayMs: 300 }), port = await idp.listen();
+      let done = iters, text = '';
+      if (protocol === 'devweb') text = await runDevWeb(path.join(out, folder), 'jm-dw-' + shape + folder, port, iters);
+      else {
+        const run = path.join(tmp, 'jm-run-' + shape + folder);
+        await runEngine(path.join(out, folder), run, port, iters);
+        const file2 = path.join(run, 'engine', 'output.txt');
+        text = fs.existsSync(file2) ? fs.readFileSync(file2, 'utf8') : '';
+        done = (text.match(/Ending iteration \d+/g) || []).length;
+      }
+      await idp.close();
+      report[name] = { iterations: done, tokenRequests: idp.stats.token, apiRequests: idp.stats.api, refused: idp.stats.reasons };
+      check(name + ': every API call accepted, nothing refused', done === iters && idp.stats.api.ok === iters && idp.stats.api.bad === 0 && idp.stats.token.bad === 0, [report[name], text.slice(-400)]);
+    }
+  }
+  console.log(JSON.stringify(Object.assign(report, { failures }), null, 1));
+  if (!arg.keep) fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); else console.log('kept: ' + tmp);
+  process.exit(failures.length ? 1 : 0);
+}
+
 // --guide: the scripts printed in the signing guide (JWT only, DPoP only, both; VuGen Web HTTP/HTML and DevWeb) are taken out of the page,
 // their example values are replaced by the local provider's, and they run on the real engines against the strict provider: as printed (the
 // token is reused and renewed) and with the changes the guide gives for the lines marked REUSE (a new token on every iteration).
@@ -542,9 +585,10 @@ async function guideScripts() {
     let m; while ((m = re.exec(part))) out[m[1]] = un(m[2]) + '\n';
     return out;
   };
-  const fix = (t) => t.split('https://auth.example.com/token').join(TOKEN_URL).split('https://api.example.com/accounts').join(API_URL)
+  const fix = (t) => t.split('https://auth.example.com/token').join(TOKEN_URL).split('https://api.example.com/accounts').join(API_URL).split('https://api.example.com/orders').join('http://idp.test.local/api/orders')
     .split('my-client-id').join('my-client').split('my-key-id').join('kid-1').split('client_signing.pem').join('signing.pem').split('my-client-secret').join(secret);
   const provider = (sc, o) => create(Object.assign({ clients, delayMs: 700 }, sc === 'jwt' ? { noDpop: true, bearer: true } : {}, sc === 'dpop' ? { secrets: { 'my-client': secret } } : {}, o));
+  const life = (sc) => (sc === 'jwt' ? 4 : 12);   // seconds: a token lasts a few iterations (the DPoP scripts send three requests in one)
   const src = convert();
   // a DevWeb script folder to put the guide's main.js into
   const dwBase = path.join(tmp, 'dw-base');
@@ -564,7 +608,7 @@ async function guideScripts() {
     check(sc + ': the guide has the three VuGen files', ['globals.h', 'vuser_init.c', 'Action.c'].every((n) => vu[n]), Object.keys(vu));
     for (const newUser of [true, false]) {
       const name = sc + '-vugen-' + mode + (newUser ? '' : '-sameUser');
-      const idp = provider(sc, { expiresIn: 4 }), port = await idp.listen(), dir = scriptDir(src, 'native');
+      const idp = provider(sc, { expiresIn: life(sc) }), port = await idp.listen(), dir = scriptDir(src, 'native');
       fs.writeFileSync(path.join(dir, 'lre_helpers.h'), V.lreFullHelpers());
       fs.writeFileSync(path.join(dir, 'signing.pem'), rsa.privateKey);
       for (const [n, t] of Object.entries(vu)) fs.writeFileSync(path.join(dir, n), edit(t));
@@ -586,16 +630,51 @@ async function guideScripts() {
     fs.writeFileSync(path.join(dir, 'main.js'), edit(dw['main.js'] || ''));
     for (const h of ['jwt-helper.js', 'dpop-helper.js']) fs.copyFileSync(path.join(ROOT, h), path.join(dir, h));
     fs.writeFileSync(path.join(dir, 'signing.pem'), rsa.privateKey);
-    const idp = provider(sc, { expiresIn: 4 }), port = await idp.listen();
+    const idp = provider(sc, { expiresIn: life(sc) }), port = await idp.listen();
     const text = await runDevWeb(dir, name + '-run', port, iters);
     await idp.close();
     verdict(name, idp, mode, iters, text);
   }
   function verdict(name, idp, mode, done, text) {
     report[name] = { iterations: done, tokenRequests: idp.stats.token, apiRequests: idp.stats.api, refused: idp.stats.reasons };
-    check(name + ': every iteration ran, every API call accepted, nothing refused', done === iters && idp.stats.api.ok === iters && idp.stats.api.bad === 0 && idp.stats.token.bad === 0, text ? [report[name], text.slice(-600)] : report[name]);
+    const calls = /^(jwt|fields)/.test(name) ? 1 : 3;   // the JWT scripts send one API request, the DPoP ones three (accounts, create order, one order)
+    check(name + ': every iteration ran, every API call accepted, nothing refused', done === iters && idp.stats.api.ok === iters * calls && idp.stats.api.bad === 0 && idp.stats.token.bad === 0, text ? [report[name], text.slice(-600)] : report[name]);
+    if (calls === 3) for (const c of ['GET /api/items', 'POST /api/orders', 'GET /api/orders/1001']) check(name + ': ' + c + ' sent once on every iteration', idp.stats.apiCalls.filter((x) => x === c).length === iters, idp.stats.apiCalls);
     if (mode === 'reuse') check(name + ': the token was reused and also renewed', idp.stats.token.ok > 1 && idp.stats.token.ok < iters, idp.stats.token);
     else check(name + ': one token request on every iteration', idp.stats.token.ok === iters, idp.stats.token);
+  }
+  { const h = V.lreFullHelpers(), a = h.indexOf('/* ---- access token'), b = h.indexOf('\n}\n', h.indexOf('static int lre_token_save')) + 3;
+    check('the guide shows the code of lre_token_needed / lre_token_save as it is in lre_helpers.h', un(html).includes(h.slice(a, b).trimEnd())); }
+  // the changes of "If your token request is different": the guide's own words are applied to a script
+  const snip = (id) => { const from = html.indexOf('<div id="' + id + '"'), part = html.slice(from, html.indexOf('<!-- snippet-end -->', from)), out = []; const re = /<div class="code"><pre><code>([\s\S]*?)<\/code><\/pre>/g; let m; while ((m = re.exec(part))) out.push(un(m[1])); return out; };
+  const variants = [
+    { name: 'fields-vugen', sc: 'jwt', proto: 'vugen', opts: { wrap: true }, edit: (t) => { const s = snip('fields-vugen'); if (s.length !== 2) throw new Error('guide: two blocks expected for the field names'); return t.replace('    lr_start_transaction("Get_token");', s[0] + '\n    lr_start_transaction("Get_token");').replace('    return lre_token_save();', s[1].split('\n').map((l) => '    ' + l).join('\n')); } },
+    { name: 'fields-devweb', sc: 'jwt', proto: 'devweb', opts: { wrap: true }, edit: (t) => t.split('jsonBody.access_token').join('jsonBody.data.token').split('jsonBody.expires_in').join('jsonBody.data.ttl') },
+    // the token address is a setting: a user argument wins over the value in main.js (the VuGen scripts take it from vuser_init in every run above)
+    { name: 'urlparam-devweb', sc: 'both', proto: 'devweb', args: JSON.stringify({ token_url: TOKEN_URL }), edit: (t) => { const a = "|| '" + TOKEN_URL + "';"; if (!t.includes(a)) throw new Error('guide: TOKEN_URL line'); return t.replace(a, "|| 'http://wrong.invalid/token';"); } },
+  ];
+  for (const v of variants) {
+    if (v.proto === 'devweb' && !fs.existsSync(DEVWEB)) continue;
+    const files = panel(v.sc + '-' + v.proto), idp = provider(v.sc, Object.assign({ expiresIn: life(v.sc) }, v.opts)), port = await idp.listen();
+    let done = iters, text = '';
+    if (v.proto === 'vugen') {
+      const dir = scriptDir(src, 'native');
+      fs.writeFileSync(path.join(dir, 'lre_helpers.h'), V.lreFullHelpers()); fs.writeFileSync(path.join(dir, 'signing.pem'), rsa.privateKey);
+      for (const [n, c] of Object.entries(files)) fs.writeFileSync(path.join(dir, n), v.edit(fix(c), n));
+      const out = path.join(tmp, v.name);
+      await runEngine(dir, out, port, iters);
+      const log = fs.existsSync(path.join(out, 'engine', 'output.txt')) ? fs.readFileSync(path.join(out, 'engine', 'output.txt'), 'utf8') : '';
+      done = (log.match(/Ending iteration \d+/g) || []).length; text = log;
+      check(v.name + ': no lre: error line', !/lre: /.test(log), log.match(/lre: [^\n]*/g));
+    } else {
+      const dir = path.join(tmp, v.name); fs.rmSync(dir, { recursive: true, force: true }); fs.cpSync(dwBase, dir, { recursive: true });
+      fs.writeFileSync(path.join(dir, 'main.js'), v.edit(fix(files['main.js'])));
+      for (const h of ['jwt-helper.js', 'dpop-helper.js']) fs.copyFileSync(path.join(ROOT, h), path.join(dir, h));
+      fs.writeFileSync(path.join(dir, 'signing.pem'), rsa.privateKey);
+      text = await runDevWeb(dir, v.name + '-run', port, iters, v.args);
+    }
+    await idp.close();
+    verdict(v.name, idp, 'reuse', done, text);
   }
   console.log(JSON.stringify(Object.assign(report, { failures }), null, 1));
   if (!arg.keep) fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); else console.log('kept: ' + tmp);
@@ -756,6 +835,7 @@ async function pkceRun() {
   if (arg.registration) return registrationFirst();
   if (arg.guide) return guideScripts();
   if (arg.multi) return multiFolders();
+  if (arg.jmxmulti) return jmxMultiGroups();
   if (arg.keyfile) return keyFiles();
   if (arg.studio) return studioSign();
   if (arg.minutes) return renewal(+arg.minutes);

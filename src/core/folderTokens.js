@@ -1,7 +1,8 @@
 'use strict';
 
 /**
- * Multi-script conversion (one script for each top-level folder): a folder whose requests send a token that a token request of ANOTHER
+ * Multi-script conversion (one script for each top-level folder of a Postman / Bruno collection, one for each thread group of a
+ * JMeter plan): a folder whose requests send a token that a token request of ANOTHER
  * folder gets would be refused at run time, because each script runs on its own (BUG-205). Such a script gets its own copy of the token
  * request, just before the first request that needs the token, with the requests the token request itself needs values from.
  *
@@ -25,7 +26,9 @@ const grantOf = (r) => { const m = /grant_type(?:=|"\s*,\s*"value"\s*:\s*")(clie
  */
 function withTokenRequests(all, folder, collection, values) {
   const detector = new CorrelationDetector();
-  const made = new Map(all.map((r, i) => [r, new Set(detector.detectProducedValues(r, i).map((p) => p.name))]));
+  // a JMeter request keeps its extractors (JSON, regex, boundary ...) beside its scripts: they make values too
+  const extracted = (r) => (r.extractors || []).map((e) => e && e.extractor && e.extractor.name).filter(Boolean);
+  const made = new Map(all.map((r, i) => [r, new Set(detector.detectProducedValues(r, i).map((p) => p.name).concat(extracted(r)))]));
   const registry = new Map();
   for (const names of made.values()) for (const n of names) registry.set(n, []);
   const auth = (collection && collection.auth) || null;

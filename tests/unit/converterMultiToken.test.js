@@ -98,3 +98,80 @@ describe('the multi-script conversion', () => {
     expect(results.scripts.map((s) => s.requests)).toEqual([1, 2, 2]);
   });
 });
+
+// ── JMeter: one script for each thread group (BUG-207) ──────────────────────────
+const JmxConverter = require('../../src/tools/jmx-converter/index.js');
+const sampler = (name, p, method, extra, inner) => `<HTTPSamplerProxy guiclass="HttpTestSampleGui" testclass="HTTPSamplerProxy" testname="${name}" enabled="true"><stringProp name="HTTPSampler.domain">api.example.com</stringProp><stringProp name="HTTPSampler.protocol">https</stringProp><stringProp name="HTTPSampler.path">${p}</stringProp><stringProp name="HTTPSampler.method">${method}</stringProp>${extra || ''}</HTTPSamplerProxy><hashTree>${inner || ''}</hashTree>`;
+const arg = (n, v) => `<elementProp name="${n}" elementType="HTTPArgument"><boolProp name="HTTPArgument.always_encode">false</boolProp><stringProp name="Argument.name">${n}</stringProp><stringProp name="Argument.value">${v}</stringProp><stringProp name="Argument.metadata">=</stringProp></elementProp>`;
+const form = (args) => `<elementProp name="HTTPsampler.Arguments" elementType="Arguments"><collectionProp name="Arguments.arguments">${args}</collectionProp></elementProp>`;
+const raw = (text) => `<boolProp name="HTTPSampler.postBodyRaw">true</boolProp><elementProp name="HTTPsampler.Arguments" elementType="Arguments"><collectionProp name="Arguments.arguments"><elementProp name="" elementType="HTTPArgument"><stringProp name="Argument.value">${text}</stringProp></elementProp></collectionProp></elementProp>`;
+const jsonAt = '<JSONPostProcessor guiclass="JSONPostProcessorGui" testclass="JSONPostProcessor" testname="at" enabled="true"><stringProp name="JSONPostProcessor.referenceNames">access_token</stringProp><stringProp name="JSONPostProcessor.jsonPathExprs">$.access_token</stringProp></JSONPostProcessor><hashTree/>';
+const shareJs = '<JSR223PostProcessor guiclass="TestBeanGUI" testclass="JSR223PostProcessor" testname="share" enabled="true"><stringProp name="scriptLanguage">groovy</stringProp><stringProp name="script">props.put(&quot;shared_token&quot;, vars.get(&quot;access_token&quot;))</stringProp></JSR223PostProcessor><hashTree/>';
+const header = (v) => `<HeaderManager guiclass="HeaderPanel" testclass="HeaderManager" testname="h" enabled="true"><collectionProp name="HeaderManager.headers"><elementProp name="" elementType="Header"><stringProp name="Header.name">Authorization</stringProp><stringProp name="Header.value">Bearer ${v}</stringProp></elementProp></collectionProp></HeaderManager><hashTree/>`;
+const udv = '<Arguments guiclass="ArgumentsPanel" testclass="Arguments" testname="Auth vars" enabled="true"><collectionProp name="Arguments.arguments"><elementProp name="CLIENT_ID" elementType="Argument"><stringProp name="Argument.name">CLIENT_ID</stringProp><stringProp name="Argument.value">client-from-auth-group</stringProp><stringProp name="Argument.metadata">=</stringProp></elementProp></collectionProp></Arguments><hashTree/>';
+const csvSet = '<CSVDataSet guiclass="TestBeanGUI" testclass="CSVDataSet" testname="secrets" enabled="true"><stringProp name="filename">secrets.csv</stringProp><stringProp name="variableNames">secret_col</stringProp><boolProp name="ignoreFirstLine">false</boolProp><stringProp name="delimiter">,</stringProp><boolProp name="recycle">true</boolProp><boolProp name="stopThread">false</boolProp><stringProp name="shareMode">shareMode.all</stringProp></CSVDataSet><hashTree/>';
+const group = (name, klass, body) => `<${klass} guiclass="${klass}Gui" testclass="${klass}" testname="${name}" enabled="true"><stringProp name="ThreadGroup.num_threads">1</stringProp><stringProp name="ThreadGroup.ramp_time">1</stringProp></${klass}><hashTree>${body}</hashTree>`;
+const plan = (g) => `<?xml version="1.0" encoding="UTF-8"?><jmeterTestPlan version="1.2" properties="5.0" jmeter="5.6.3"><hashTree><TestPlan guiclass="TestPlanGui" testclass="TestPlan" testname="P" enabled="true"/><hashTree>${g}</hashTree></hashTree></jmeterTestPlan>`;
+const tokenRaw = (inner = jsonAt) => sampler('Access token', '/token', 'POST', raw('grant_type=client_credentials&amp;client_id=c1&amp;client_secret=s1'), inner);
+const accounts = (n, v = '${access_token}') => sampler(n, '/' + n, 'GET', '', header(v));
+
+async function jmx(label, xml, protocol, mode) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'jmx-multi-token-')), file = path.join(dir, 'p.jmx'), out = path.join(dir, 'out');
+  fs.writeFileSync(file, xml);
+  const log = console.log, warn = console.warn;
+  console.log = () => {}; console.warn = () => {};
+  let results;
+  try { results = await new JmxConverter({ inputFile: file, outputDir: out, protocol, mode, logLevel: 'error', lreEngine: 'native' }).convert(); } finally { console.log = log; console.warn = warn; }
+  const read = (...p) => fs.readFileSync(path.join(out, ...p), 'utf8');
+  return { out, results, read, exists: (...p) => fs.existsSync(path.join(out, ...p)), main: (g) => (protocol === 'devweb' ? read(g, 'main.js') : read(g, 'Action.c')) };
+}
+const count = (text, what) => text.split(what).length - 1;
+
+describe.each([['web-http'], ['devweb']])('JMeter, one script for each thread group, %s', (protocol) => {
+  const normal = plan(group('SignIn', 'ThreadGroup', tokenRaw()) + group('Accounts', 'ThreadGroup', accounts('accounts')) + group('Cards', 'ThreadGroup', accounts('cards')));
+  const setUp = plan(group('Auth', 'SetupThreadGroup', tokenRaw()) + group('Accounts', 'ThreadGroup', accounts('accounts')) + group('Cards', 'ThreadGroup', accounts('cards')));
+
+  test('a group that sends the token gets its own token request; the group that has it keeps one', async () => {
+    const r = await jmx('normal', normal, protocol, 'multi');
+    for (const g of ['Accounts', 'Cards']) {
+      const code = r.main(g);
+      expect(count(code, 'client_credentials')).toBe(1);
+      expect(code.indexOf('client_credentials')).toBeLessThan(code.lastIndexOf('access_token'));
+    }
+    expect(count(r.main('SignIn'), 'client_credentials')).toBe(1);
+    expect(r.results.scripts.map((s) => s.requestCount)).toEqual([1, 2, 2]);
+  });
+
+  test('a token request from a setUp group is copied into the action, not into the start of the script', async () => {
+    const r = await jmx('setup', setUp, protocol, 'multi');
+    const code = r.main('Accounts');
+    expect(count(code, 'client_credentials')).toBe(1);
+    if (protocol === 'devweb') expect(code.indexOf('client_credentials')).toBeGreaterThan(code.indexOf("load.action('Action'"));
+    else expect(r.read('Accounts', 'vuser_init.c')).not.toContain('client_credentials');
+    // the setUp group's own script is as before: its token request runs at the start (initialize / vuser_init)
+    expect(count(protocol === 'devweb' ? r.read('Auth', 'main.js') : r.read('Auth', 'vuser_init.c'), 'client_credentials')).toBe(1);
+  });
+
+  test('a single script is as before: the token request once', async () => {
+    const r = await jmx('single', normal, protocol, 'single');
+    expect(count(r.main(''), 'client_credentials')).toBe(1);
+  });
+
+  test('a form-style token request keeps the variables and the data file of its own group', async () => {
+    const tokenForm = sampler('Access token', '/token', 'POST', form(arg('grant_type', 'client_credentials') + arg('client_id', '${CLIENT_ID}') + arg('client_secret', '${secret_col}')), jsonAt);
+    const r = await jmx('form', plan(group('Auth', 'ThreadGroup', udv + csvSet + tokenForm) + group('Accounts', 'ThreadGroup', accounts('accounts'))), protocol, 'multi');
+    expect(count(r.main('Accounts'), 'client_credentials')).toBe(1);
+    expect(r.read('Accounts', protocol === 'devweb' ? 'rts.yml' : 'default.cfg')).toContain('CLIENT_ID=client-from-auth-group'.replace('=', protocol === 'devweb' ? ': ' : '='));
+    expect(r.read('Accounts', protocol === 'devweb' ? 'parameters.yml' : 'ParameterFile.prm')).toContain('secret_col');
+  });
+
+  test('a value another group sets by a property is not guessed: the script and the result say so', async () => {
+    const shared = plan(group('Auth', 'SetupThreadGroup', tokenRaw(shareJs + jsonAt)) + group('Accounts', 'ThreadGroup', accounts('accounts', '${__P(shared_token)}')));
+    const r = await jmx('property', shared, protocol, 'multi');
+    expect(r.main('Accounts')).toContain('VALUES FROM ANOTHER THREAD GROUP');
+    expect(r.main('Accounts')).toContain('shared_token: set by a script (props.put) in thread group "Auth", read by "Accounts"');
+    expect(r.main('Accounts')).not.toContain('client_credentials');
+    expect(r.results.crossFolderWarnings).toEqual(['shared_token: set by a script (props.put) in thread group "Auth", read by "Accounts"']);
+    expect(r.main('Auth')).not.toContain('VALUES FROM ANOTHER THREAD GROUP');
+  });
+});
